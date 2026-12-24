@@ -1,0 +1,41 @@
+# Breath of Fire IV Recomp
+
+**Breath of Fire IV** (PlayStation, USA, SLUS-01324) as a native game, built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
+
+**Status: just started.** Nothing runs yet and there is nothing to download.
+
+> **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
+
+## Planned
+
+- Uncut English: the four cut scenes, Identify and the Dengeki Store, each with its own switch
+- Widescreen, sharper 3D, crisp sprites and smooth motion
+- Free camera, and walls that fade when they hide you
+- Faster battles, encounter and experience options, minigame help
+- Music packs, hacks and translations from your own files
+- Randomizer, then Archipelago
+
+It will play like the original until you turn something on. Every option will be in the Breath of Fire IV Companion launcher and in the in-game menu.
+
+Breath of Fire IV is on sale at [GOG](https://www.gog.com/) and Steam. If you like it, please buy it. This port needs the PlayStation disc, not that version.
+
+## Credits
+
+- [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) by mstan and contributors: the toolkit
+- [bof4-recomp](https://github.com/plaught-armor/bof4-recomp) by plaught-armor: function list and documentation, used for facts only
+- [bof4-notes](https://github.com/glitch-in-the-herring/bof4-notes) by glitch-in-the-herring: game formulas and file notes
+- navarchos and FlamePurge, whose hacks showed how the cut content can come back
+
+Breath of Fire belongs to Capcom. This is an unofficial fan project.
+
+## Community and contact
+
+Discord: **chrono.trigger**
+
+[**R.A.I.D. — Retro AI Development**](https://discord.gg/Ad9BwSzctP) · a Discord for AI-assisted retro reverse-engineering, decomp & recomp. I post my work there; join to discuss this project and the others.
+
+[**Gaia Labs**](https://discord.gg/kmcDSSrYXD) · prefer games the old-fashioned way, with disassembly and ROM hacks? Check out my friends' Discord.
+
+## License
+
+This project's own source is under the license in `LICENSE`. The toolkit and other components have their own terms. None of them covers the game data, which is not distributed here.
