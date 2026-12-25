@@ -200,14 +200,17 @@ def main():
     for load, body in images:
         called |= calls(words(body))
 
-    extents = []
+    merged = {}
     for (load, body), image in images.items():
         first, end = code_run(body, load, called)
         image["run"] = load + first, load + end
         image["starts"] = starts(body, load, first, end)
-        extents.append({"file": image["file"], "address": hex(image["at"] + first), "size": hex(end - first),
-                        "load_addr": hex(load + first), "sha256": hashlib.sha256(body[first:end]).hexdigest(),
-                        "entries": [hex(e) for e in sorted(image["starts"])]})
+        # Files that differ only in their tables share their code: one entry, with the function starts of all of them.
+        extent = merged.setdefault((load + first, body[first:end]), {"file": image["file"], "at": image["at"] + first, "starts": set()})
+        extent["starts"] |= image["starts"]
+    extents = [{"file": e["file"], "address": hex(e["at"]), "size": hex(len(code)), "load_addr": hex(load),
+                "sha256": hashlib.sha256(code).hexdigest(), "entries": [hex(s) for s in sorted(e["starts"])]}
+               for (load, code), e in merged.items()]
     extents.sort(key=lambda e: (e["file"], int(e["address"], 16)))
 
     # The boot program: data, then code from two words before its entry point to its last return.
@@ -241,7 +244,7 @@ def main():
     text = json.dumps(profile, indent=1)
     text = re.sub(r'\[\s+("0x[^\]]*?)\s+\]', lambda m: "[" + re.sub(r"\s+", " ", m[1]) + "]", text)
     a.out.write_text(text + "\n", encoding="utf-8", newline="\n")
-    print(f"{len(extents)} code files, {sum(int(e['size'], 16) for e in extents)} bytes, "
+    print(f"{len(images)} code files, {len(extents)} different pieces of code, {sum(int(e['size'], 16) for e in extents)} bytes, "
           f"{sum(len(e['entries']) for e in extents)} function starts -> {a.out}")
 
 

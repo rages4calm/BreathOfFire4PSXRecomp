@@ -15,9 +15,9 @@ def main():
     p.add_argument("--disc", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--exe", type=Path, default=ROOT / "build" / "debug" / "BreathOfFire4PSXRecomp.exe")
-    p.add_argument("--frames", type=int, default=6000)
-    p.add_argument("--every", type=int, default=600)
-    p.add_argument("--press", nargs="*", default=[], help="frame:BUTTON")
+    p.add_argument("--frames", type=int, default=2700)
+    p.add_argument("--every", type=int, default=300)
+    p.add_argument("--press", nargs="*", default=["1800:START"], help="frame:BUTTON; the default skips the movie, to the title")
     a = p.parse_args()
     presses = sorted((int(f), b) for f, b in (x.split(":") for x in a.press))
     with bof4.Game(a.exe, a.disc, a.work) as g:
@@ -29,12 +29,12 @@ def main():
                 g.tap(button)
             else:
                 g.step(max(0, shots.pop(0) - g.frame))
-                g.shot(f"{g.frame:06}")
-                print(f"{g.frame:6} mode {g.u16(bof4.GAME_MODE)} title {g.u16(bof4.TITLE_MODE)}/{g.u16(bof4.TITLE_STEP)} "
+                screen = "on " if g.shot(f"{g.frame:06}") else "off"
+                print(f"{g.frame:6} screen {screen} mode {g.u16(bof4.GAME_MODE)} "
                       f"map {g.u16(bof4.MAP_ID):04x}", flush=True)
         g.save("end")
-        stats = g.cmd("dirty_ram_stats")
-        print({k: v for k, v in stats.items() if not isinstance(v, (list, dict))})
+        count, share, places = g.uncompiled()
+        print(f"uncompiled: {count} instructions, {share:.3%}; most at", *(f"{pc} ({n})" for pc, n in places))
 
 
 if __name__ == "__main__":

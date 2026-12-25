@@ -19,7 +19,6 @@ BUTTONS = {n: 1 << i for i, n in enumerate(
     "SELECT L3 R3 START UP RIGHT DOWN LEFT L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE".split())}
 
 GAME_MODE, FIELD_STATE = 0x80114850, 0x80114852        # (map) 1 loading, 2 field, 4 event, 5 battle, 6 camera turn, 7 shop
-TITLE_MODE, TITLE_STEP = 0x801148D8, 0x801148DA        # (map)
 GAME_FRAME, MAP_ID = 0x80116B20, 0x80116BC4            # (map)
 
 
@@ -140,14 +139,27 @@ class Game:
     def u16(self, a): return struct.unpack("<H", self.read(a, 2))[0]
     def u32(self, a): return struct.unpack("<I", self.read(a, 4))[0]
 
+    # --- how much ran uncompiled --------------------------------------------------------------
+    def uncompiled(self, top=12):
+        """Instructions that ran in the slow way so far, their share of all, and where most of them were."""
+        slow = self.cmd("dirty_ram_stats")
+        cycles = self.cmd("hr_counters")["cycles"]       # about one instruction each: close enough for a share
+        places = sorted(slow.get("per_pc", []), key=lambda p: -p["insns"])[:top]
+        return slow["insns_run"], slow["insns_run"] / max(cycles, 1), [(p["pc"], p["insns"]) for p in places]
+
     # --- pictures and states ----------------------------------------------------------------
     def shot(self, name):
+        """Save the picture. None: the game has the screen switched off (it does while loading)."""
         path = self.work / "shots" / f"{name}.png"
-        try:
-            self.cmd("screenshot_hires", path=path.as_posix())
-        except Stuck:                    # movies: only the plain picture can be read
-            self.cmd("screenshot", path=path.as_posix())
-        return path
+        for command in "screenshot_hires", "screenshot":          # movies: only the plain picture can be read
+            try:
+                self.cmd(command, path=path.as_posix())
+                return path
+            except Stuck as e:
+                if "display disabled" in str(e):
+                    return None
+                error = e
+        raise error
 
     def _slot(self, op):
         before = self.cmd("savestate_status")["generation"]

@@ -2,7 +2,7 @@
 
 **Breath of Fire IV** (PlayStation, USA, SLUS-01324) as a native game, built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
-**Status: early.** It builds on Windows, plays the opening movie and reaches the title screen. Nothing past that has been tested, and there is nothing to download.
+**Status: early.** It builds on Windows, plays the opening movie, shows the title screen and starts a new game up to the first scenes. Nothing past that has been tested, and there is nothing to download.
 
 > **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
 
@@ -30,6 +30,8 @@ python tools/build.py --disc "path/to/Breath of Fire IV (USA).cue"
 ```
 
 Your disc is only read, never copied or changed. No BIOS file is needed: the build uses the toolkit's free OpenBIOS. The game is written to `build/release`.
+
+Most of the game's code is loaded from the disc while you play. `aot/overlays.json` lists where that code is, so the build can compile all of it ahead of time. `tools/make_code_map.py` writes that list from your disc.
 
 ## Credits
 
