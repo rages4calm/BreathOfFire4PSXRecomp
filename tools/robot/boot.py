@@ -31,7 +31,7 @@ def main():
                 g.step(max(0, shots.pop(0) - g.frame))
                 screen = "on " if g.shot(f"{g.frame:06}") else "off"
                 print(f"{g.frame:6} screen {screen} mode {g.u16(bof4.GAME_MODE)} "
-                      f"map {g.u16(bof4.MAP_ID):04x}", flush=True)
+                      f"map {g.u16(bof4.MAP):04x}", flush=True)
         g.save("end")
         count, share, places = g.uncompiled()
         print(f"uncompiled: {count} instructions, {share:.3%}; most at", *(f"{pc} ({n})" for pc, n in places))

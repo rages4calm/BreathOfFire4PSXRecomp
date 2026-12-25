@@ -2,7 +2,7 @@
 
 **Breath of Fire IV** (PlayStation, USA, SLUS-01324) as a native game, built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
-**Status: early.** It builds on Windows, plays the opening movie, shows the title screen and starts a new game up to the first scenes. Nothing past that has been tested, and there is nothing to download.
+**Status: early.** It builds on Windows. A robot player gets from the title screen to the first camp by itself, saves there, restarts, loads the save, and wins a battle. Nothing past that has been tested, and there is nothing to download.
 
 > **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
 
@@ -33,10 +33,12 @@ Your disc is only read, never copied or changed. No BIOS file is needed: the bui
 
 Most of the game's code is loaded from the disc while you play. `aot/overlays.json` lists where that code is, so the build can compile all of it ahead of time. `tools/make_code_map.py` writes that list from your disc.
 
+[docs/FUNCTIONS.md](docs/FUNCTIONS.md) says which part of the game's code does what. [tools/robot](tools/robot/README.md) is the robot player that tests the port.
+
 ## Credits
 
 - [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) by mstan and contributors: the toolkit
-- [bof4-recomp](https://github.com/plaught-armor/bof4-recomp) by plaught-armor: function list and documentation, used for facts only
+- [bof4-recomp](https://github.com/plaught-armor/bof4-recomp) by plaught-armor: function names and documentation, used for facts only
 - [bof4-notes](https://github.com/glitch-in-the-herring/bof4-notes) by glitch-in-the-herring: game formulas and file notes
 - navarchos and FlamePurge, whose hacks showed how the cut content can come back
 

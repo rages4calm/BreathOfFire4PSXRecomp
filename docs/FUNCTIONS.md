@@ -1,0 +1,159 @@
+# Function map
+
+Where things happen in Breath of Fire IV (USA, SLUS-01324). For developers.
+
+**How sure is this?** Every function below was seen running in the game, in the scenes it should run in and with the
+rest of the game standing still or doing something else for comparison. `tools/robot/functions.py` plays those scenes
+and counts calls, so anyone can check it again. Most names and first descriptions come from the documentation of
+[bof4-recomp](https://github.com/plaught-armor/bof4-recomp) by plaught-armor (facts only, no code or text). Entries
+marked **(ours)** were found here.
+
+**Code that moves.** Only the program below `0x80180000` is always in memory. The rest is loaded from the disc when it
+is needed, and different code can sit at the same address: `0x801AA000` holds the battle in a battle and the menus in
+a menu. An address above `0x80180000` means nothing without its scene.
+
+## The main loop
+
+The game thinks once every two frames. One loop around `0x8018F42C` calls the function of the current game mode
+(u16 at `0x80114850`) from the table at `0x80199CD0`:
+
+| Mode | Function | What |
+|---|---|---|
+| 0 | `8018DC58` | the game begins: runs once after a save is loaded. The title screen itself runs outside this loop **(ours)** |
+| 1 | `8018DE00` | set up a map: runs once after every map change |
+| 2 | `8018E068` | the field and the world map |
+| 3 | `8018E45C` | the main menu **(ours)** |
+| 4 | `8018E7C4` | a message box is open **(ours)** |
+| 5 | `8018E880` | battle **(ours)** |
+| 6 | `8018EC24` | the camera is turning |
+| 7 | `8018EF48` | a full-screen shop-type screen: skills and masters in the tent **(ours)** |
+| 8 | `8018EFA8` | resting and saving **(ours)** |
+
+| Function | What |
+|---|---|
+| `80139BA8` | end of a frame: puts the drawing layers in order |
+| `8016F384` | next random number. The main loop asks for one every tick, so one tick more or less changes everything random after it |
+| `8013B6F4` | load a file from the disc, by number |
+| `8013EA54`, `8013F2D4` | play a sound, stop a sound |
+| `8018F474`, `8018F524`, `8018F880` | fade: draw it, one step of it, the menu's own |
+
+## Field
+
+| Function | What | Seen in |
+|---|---|---|
+| `801D10E0` | standing: reads the arrows and starts a step | still, walk |
+| `801D9948` | turns the pressed arrow into a map direction, using the camera's angle | walk |
+| `801D930C` | is the dash button held? | walk |
+| `801D60F8` | may the party step from this cell to that one? | walk |
+| `80153A3C` | the cell next to this one, in a direction | walk |
+| `801D1B30` | moves the party along during a step | walk |
+| `801541CC` | stops the movement | walk |
+| `801D5828` | does this step lead out of the map? | walk, world |
+| `801CFE5C`, `801CF598` | leave for another map: tell the story code, then ask for the map | door |
+| `801D728C` | counts steps down to a random battle | walk, world |
+| `801D7024`, `801D6EF0` | choose the next number of steps; which enemies live here | battle, door |
+| `801D91F0` | what kind of place this is (world map, saving allowed) | all |
+| `8014A8A0`, `8014A9CC` | height of the ground under a point | walk |
+| `801537F0`, `801497A0`, `80149764`, `80149728` | look up one cell's kind; the tables behind it | walk |
+| `801DFDBC`, `801DFDE8` | put a map's people in place | door |
+| `801DA4B0` | one tick of everybody's scripts, walking and animation | still |
+| `801CDBDC` | the others fade in as they step off the leader | door |
+| `801CE370` | the compass | still |
+
+## Text
+
+| Function | What | Seen in |
+|---|---|---|
+| `8014C090` | open the message box with a message number | talk |
+| `8014C0DC` | find a message's text | talk, menus |
+| `8014C840` | one tick of the message box: prints letters, waits, turns the page, asks a question | talk |
+| `8014C464` | draw the message box | talk |
+| `801516EC` | draw the speaker's portrait | talk only |
+| `80140B2C` | draw a line of text | everywhere |
+| `80141104` | draw a number | menus, battle |
+
+## Menus
+
+| Function | What | Seen in |
+|---|---|---|
+| `801AA578` | picks the main menu's page **(ours)** | menu |
+| `801B2BF0` | page Items, and Ability **(ours)** | items, abilities |
+| `801B512C` | page Equip **(ours)** | equip only |
+| `801B773C` | page Status **(ours)** | status only |
+| `801B88F8` | pages Order and Settings **(ours)** | order, settings |
+| `801AB538` | draws a window through a table of window kinds at `0x801B9600` **(ours)** | menu |
+| `80150CCC`, `801510E8`, `801521C4` | a window; the small side window; its title tab | menus |
+| `80151F54`, `8015241C` | the cursor; a line | menus |
+| `801AC448`, `801AC668`, `801E7610` | play time, money, the money sign | menu |
+| `80150018` | end of a menu's tick | menus |
+| `801ACB44` | put a save together | save only |
+| `801AB140` | the master screen **(ours)** | masters only |
+| `801961B4`, `80196324` | work out everyone's strength again from level and equipment | equip, rest |
+
+## Battle
+
+The battle's phase (u8 at `0x8011DED4`) picks a function from the table at `0x801C5E30`:
+
+| Phase | Function | What |
+|---|---|---|
+| 1 | `801CCA5C` | the player gives commands |
+| 2 | `801AB298` | a short wait, then the round's files are loaded |
+| 3 | `801CCBE0` | the round |
+| 5 | `801AB628` | about 40 frames, once in a battle. Not looked into |
+| 7 | `801CC9D0` | after the last blow: experience, money, items |
+| 8 | `801AC270` | about 30 frames on the way out |
+
+Phases 0, 4 and 6 (`801AA9D0`, `801AB520`, `801CC804`) have not been seen running.
+
+| Function | What | Seen in |
+|---|---|---|
+| `801CCC90`, `801C49EC` | the command menu: its tick, its picture | battle |
+| `801CFA20`, `801CFCD8` | the special list: opening it, moving in it | special only |
+| `801AED7C` | can this fighter be chosen as a target? | battle |
+| `801B0504` | who acts when, once per round | battle |
+| `801B222C` | does the next move combine with this one? | special |
+| `801D8ECC` | take damage off, or heal | battle |
+| `801AF9D8` | the numbers that pop up | battle |
+| `801D8208` | can this skill be learned from the enemy? | special |
+| `801BA2B4` | open a battle window | battle |
+
+## Picture and camera
+
+| Function | What |
+|---|---|
+| `8014307C` | builds the view from the camera's place and angle |
+| `801420A4`, `801CCCBC` | draw the scene: map, models, people |
+| `80143304`, `80143930`, `80145654` | one layer of the map: set up, its tiles, the layer itself |
+| `80145674`, `80145C08`, `80149EE0` | models on the map: draw them, are they in sight, are they hidden from this side |
+| `80141F1C`, `8014193C`, `80145958`, `801423F0` | people: put them on the list, draw them as pictures or as models, their shadow |
+| `801401B8` | background layers |
+| `8013AE34` | hand a finished piece to its drawing layer |
+| `80169E04`, `80169E34`, `8016C034` | the PlayStation library: set rotation, set position, draw everything |
+
+`80145C08` and `80149EE0` decide what is left out at the edges and behind walls. Widescreen and see-through walls
+start there.
+
+## Memory
+
+| Address | What |
+|---|---|
+| `80114850`, `80114870` | game mode; what the field is doing (0 walking, 2 message, 4 changing map) |
+| `80116B20` | the game's tick counter |
+| `8011C944`, `8011C946`, `8011C954` | map, section, the map's data |
+| `80116FB0` | the party on the map, 0xFC bytes each. +4 state (1 standing, 8 idle), +0x4C facing |
+| `801172AF`, `801172A7` | who leads; steps left to the next battle |
+| `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
+| `8013818E` | camera angle, 0x200 for each eighth of a turn |
+| `8011A94A` | bit 0: a menu covers the map |
+| `8011DECC` | the open message box |
+| `8011DED4` | battle state: +0 phase, +15 command cursor |
+| `801C6EC0`, `801C79B8` | enemies (0x1C8 bytes each) and party in battle (0x1A4 bytes each) |
+| `800FAE9C`, `8011B728` | world map: the places (20 bytes each), the one the party is at |
+| `8011A94C` to `8011C04B` | **everything a save holds**, 0x1700 bytes. In a save file it follows the 0x180-byte card header unchanged |
+| `8011AD80`, `8011AD90` | money; play time (hours, minutes, seconds, frames) |
+| `8011B6B4`, `8011B7D0` | party order; story flags |
+
+## Not mapped yet
+
+Dragons and what masters teach (the story has to get there first), shops, fishing, the minigames, Fou-Lu's part,
+music, and the choices enemies make.
