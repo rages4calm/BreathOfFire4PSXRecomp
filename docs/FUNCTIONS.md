@@ -349,6 +349,17 @@ The files `SCENARIO/SCE00` to `SCE29` hold what belongs to the story as a whole 
 story area. They are at `801F8800` while their area is being played. `SCE15` opens the roads around the jungle by the side
 the party leaves map `830` and `450` from. `SCE18` begins the evening at the camp (map `0x102E`) when the party leaves the place south of
 Kwanso (map `0x23C`) by its south side: a step of the story can hang on the way out of a map that says nothing about it **(ours)**.
+`SCE19` does the same twice: leaving Astana for the world (map `0x100A`, x 5, z 18 to 20) after the farewell from Elina starts
+the talk in map `0x233` and the night in the tent, and a strip in the streets of Chedo (map `0x1032`, x 57, z 10 to 15) starts
+the last scene there.
+
+**The Imperial Castle.** Three charms open its sealed doors and lie in the bag of important things (`8011B598`): Blue `15`,
+Yellow `16`, Red `17`. The statue in map 4A1 gives the blue one after its fight; the code that hands over the yellow one is in
+the program of map 4AE (`801F1628`), for the red one in that of 4AF (`801F0CE8`). Map 49E is the lift shaft on all eight floors,
+one section per floor: 5 fl, 4 fl, 3 fl, 2 fl, 1 fl, B1, B2, B3. Bits 99..102 at `8011B878` say the first lift waits in section
+0..3, bits 103..106 that the second waits in 0, 5, 6, 7; with none set a lift is on the first floor. Standing in the cage's inner
+corner opens the choice of floors (rectangles x 7, z 2 and x 7, z 8), with its texts at `801F181C` and the sections it leads to
+at `801F185C`, four per lift and floor.
 
 ## Shops, inns and minigames
 

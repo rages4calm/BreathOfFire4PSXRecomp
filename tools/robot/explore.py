@@ -16,13 +16,14 @@ from pathlib import Path
 import atlas
 import barrels
 import cubes
+import lifts
 import swamp
 import bof4
 import tower
 import wagons
 from bof4 import CHEST, WAYS, WORLD, Stuck
 
-DRAGONSLAYER = 0x56                          # the sword Lord Yuna hands over, the only one that cuts what holds Elina
+DRAGONSLAYER, IMPORTANT = 0x56, 0x8011B598                          # the sword Lord Yuna hands over, the only one that cuts what holds Elina
 CAMP = 0x101A                                           # where the party sits round the fire
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,9 @@ class Explorer:
         self.lifts, self.heard = set(), ""   # niches that led to another map; the last thing said in a long scene
         self.links, self.fresh = {}, {}      # which way led where, map by map; what there is to do and was never done
         self.led = set()                     # who went first since the story last moved
+        self.levers = set()                  # things to look at that raise or lower a bridge
+        self.treasure = None                 # the bag of important things as it was
+        self.sealed = {}                     # doors that ask for a charm, and where they are
         self.asked_who = set()                   # where and how far in the story the leader was chosen by what the map asks
         self.lost = {}                       # walks that ended half-way, as when a crate went down on the way
         self.last, self.start = game.story(), time.time()
@@ -62,6 +66,12 @@ class Explorer:
         for part, bits in now.items():       # some go out again, like that of an anchor let down and pulled up
             self.last[part] = sorted({*self.last.get(part, ()), *bits})
         if not new:
+            treasure = self.g.read(IMPORTANT, 0x80)
+            if self.treasure not in (None, treasure):
+                self.steps += 1
+                self.g.save(f"{self.name}_{self.steps}")
+                self.say(f"TREASURE {self.steps}: something new in the bag of important things, after {why}")
+            self.treasure = treasure
             return False
         self.steps += 1
         self.tried.clear()
@@ -197,8 +207,10 @@ class Explorer:
                 out.append((self.tried.get(key, 0) * 1000 + 350, key, ("clear", e)))
         for c, side, d in g.sights() if here[:2] != cubes.ROOM else ():        # things to look at or open; many work from one side only
             key = here, "look", c, side[2], d
-            if key not in self.tried or key in self.asking:
-                far = abs(side[0] - x) + abs(side[1] - z)
+            far = abs(side[0] - x) + abs(side[1] - z)
+            if key in self.levers:           # it may be needed again and again
+                out.append((480 + 150 * self.visits.get(key, 0) + far, key, ("look", side, d)))
+            elif key not in self.tried or key in self.asking:
                 out.append((self.tried.get(key, 0) * 1000 + 150 + 900 * (key in self.ever) + far, key, ("look", side, d)))
         for p in g.people() if here[0] == LAVA else ():
             c = round(p["x"]), round(p["z"])
@@ -254,6 +266,10 @@ class Explorer:
         if here[0] == wagons.GATE and z > 20 and 9 in g.story().get(14, ()):
             key = here, "wagons"
             out.append((self.tried.get(key, 0) * 700 - 90, key, ("wagons",)))
+        for cage, floor in lifts.rides(g):
+            key = here, "ride", cage, floor
+            cost = 430 + 500 * ((here[0], floor) in self.fresh)      # everything within reach on foot comes first
+            out.append((self.tried.get(key, 0) * 1000 + cost + 150 * self.visits.get(key, 0), key, ("ride", cage, floor)))
         for n, c, d in tower.ledges(g):      # to be jumped from, with the wind and without
             for wind in 1, 0:
                 key = here, "leap", n, wind
@@ -262,7 +278,8 @@ class Explorer:
             quiet = not p["talks"] or any(k[:3] == (here, "talk", p["message"]) for k in self.lost)
             if p["kind"] != "person" or p["type"] in (CHEST, barrels.BARREL) or not (quiet or p["type"] == 1):
                 continue
-            spots = [(abs(c[0] - x) + abs(c[1] - z), c, d) for c in heights for d in range(0, 8, 2) if abs(heights[c] - p["h"]) < 1
+            spots = [(abs(c[0] - x) + abs(c[1] - z), c, d) for c in heights for d in range(0, 8, 2)
+                     if abs(heights[c] - p["h"]) < (2.5 if p["type"] == 1 else 1)         # a jug on a cabinet comes down when Ershin butts it
                      and abs(c[0] + WAYS[d][0] - p["x"]) < 0.9 and abs(c[1] + WAYS[d][1] - p["z"]) < 0.9]
             for who in (g.party() if quiet else [0]) if spots else ():     # type 1 is a thing one can ask about; a sword may do more
                 key = here, "skill", p["slot"], who
@@ -292,6 +309,10 @@ class Explorer:
         # the wings of a door are people to walk into, too, but behind them is a way out, and that is on the list already
         out = [o for o in out if o[2][0] != "push" or o[1] in self.lifts or tuple(o[2][1][i] + WAYS[o[2][2]][i] for i in (0, 1)) not in out_there]
         return sorted(out, key=lambda o: o[0])
+
+    def bridges(self):
+        """How high the parts of the place stand that levers move."""
+        return {p["slot"]: round(p["h"] / 2) for p in self.g.people() if p["kind"] == "person" and p["type"] == 0}
 
     def detour(self, here, options, rank):
         """Nothing new here: the first step of the shortest way to a map with something new. (option, answer to give) or None."""
@@ -357,6 +378,8 @@ class Explorer:
         if what[0] == "look":
             g.use(what[1], what[2])
             return f"looking {'north east south west'.split()[what[2] // 2]} from {what[1]}"
+        if what[0] == "ride":
+            return f"the lift to {lifts.NAMES[what[2]]}" + " in vain" * (not lifts.ride(g, *what[1:]))
         if what[0] == "leap":
             self.fine = tower.leap(g, *what[1:])
             return f"jumping {'north east south west'.split()[what[2] // 2]} from {what[1]} {'with' if what[3] else 'without'} the wind"
@@ -418,17 +441,17 @@ class Explorer:
                 raise Stuck("nothing to do here")
             start = self.g.state()
             here = self.where(start)
-            if left and left[0] != here and (left[2] in ("exit", "push", "leap") or left[1][1] == "on") and WORLD not in (here[0], left[0][0]):
+            if left and left[0] != here and (left[2] in ("exit", "push", "leap", "ride") or left[1][1] == "on") and WORLD not in (here[0], left[0][0]):
                 self.links.setdefault(left[0], {})[left[1], left[3]] = here
                 if left[2] != "exit":
-                    if left[2] != "leap":
+                    if left[2] not in ("leap", "ride"):
                         self.hop(left[1], left[0], here)
                     self.visits[left[1]] = self.visits.get(left[1], 0) + 1
                     self.tried.pop(left[1], None)
             if here[0] != WORLD:
-                self.fresh[here] = {key: int(what[0] == "exit" and what[1]["to"] == WORLD) for cost, key, what in options
+                self.fresh[here] = {key: int(what[0] == "ride" or what[0] == "exit" and what[1]["to"] == WORLD) for cost, key, what in options
                                     if key not in self.ever and key not in self.asking
-                                    and (what[0] == "exit" and what[1]["to"] not in self.skip or key[1] in ("look", "niche", "chest", "talk", "leap"))}
+                                    and (what[0] == "exit" and what[1]["to"] not in self.skip or key[1] in ("look", "niche", "chest", "talk", "leap", "ride"))}
                 for rank in 0, 1:            # what is new comes before what was done already, here or elsewhere; the world map last
                     if not options or options[0][0] <= 420:
                         break
@@ -450,6 +473,7 @@ class Explorer:
                 self.g.peace = self.random.random() > 0.1       # now and then a random fight, not at every step
             self.fine = True
             asked = len(self.g.asked)
+            said, bridges = len(self.g.said), self.bridges() if what[0] == "look" else None
             why = self.act(what)
             if what[0] in ("walk", "look") and self.g.state()["at"] != what[1][:2]:
                 self.fine = False
@@ -461,6 +485,21 @@ class Explorer:
             self.say(f"{why} (cost {cost})")
             self.ready(why)
             self.g.wish = None
+            if what[0] == "look" and self.where(self.g.state()) == here and self.bridges() != bridges:
+                self.levers.add(key)
+                self.visits[key] = self.visits.get(key, 0) + 1
+                self.g._ground = None, None
+                self.say("that was a lever: the ways here are other ones now")
+            heard = " ".join(self.g.said[said:])
+            if "has been sealed" in heard:
+                self.sealed[key] = here
+            if "use it to unlock" in heard:  # a charm: the sealed doors seen so far are worth a second look
+                for k, there in self.sealed.items():
+                    self.tried.pop(k, None)
+                    self.ever.discard(k)
+                    self.fresh.setdefault(there, {})[k] = 0
+                self.say(f"{len(self.sealed)} sealed doors are worth another look")
+                self.sealed.clear()
             now = self.g.state()
             if what[0] == "push" and self.where(now) == here and abs(now["h"] - start["h"]) > 2 and what[1][:2] not in self.g.reach():
                 self.lifts.add(key)          # it took them to another part of the same place
