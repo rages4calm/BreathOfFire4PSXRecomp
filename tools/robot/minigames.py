@@ -6,6 +6,7 @@ Where each one keeps its state comes from the documentation of bof4-recomp.
 import math
 import struct
 
+import angler
 import crane
 import mast
 import sandflier
@@ -400,6 +401,6 @@ def walk(g):
         return False
     g.playing = True
     try:
-        return beams(g) or fen(g) or logs(g) or ship.pick(g) or swamp.play(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
+        return beams(g) or fen(g) or logs(g) or ship.pick(g) or angler.supper(g) or swamp.play(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
     finally:
         g.playing = False

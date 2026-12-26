@@ -242,6 +242,20 @@ spot `0831`, the Island of Fire, and eight small islands that are all map `0238`
 the Nameless Island with the herbs; it is there only once someone has told the party about it (story 42.128). The herbs are cut with Ryu's
 sword.
 
+### Fishing **(ours)**
+
+Its program is in the file of every fishing spot, at `801AA000`. What is seen are things of the usual list (`801192CC`, 0x9C bytes
+each, place at +0xC): the first is the lure, the second leads through a throw (byte `8011936C`: 0 aiming, 2 strength, 3 lure in the water).
+
+| Address | What |
+|---|---|
+| `801192D0` | what the lure is doing: 6 in the water, 7 with a fish on it, 1 nothing |
+| `801C3AD6` | how tight the line is; the yellow window goes from 64 to 112. Winding in tightens it, waiting slackens it |
+| `801B86DC` | the big words on the screen; `CATCH!` also sets story 16.1, "has caught something" |
+
+LEFT and RIGHT turn the row of dots before a throw. The fish in the bag are plain items `2D` to `4B`. On the tidal flats the camp's scene
+(`801F0C60` of map `0492`) goes on only when 16.1 is set and one of them is in the bag; otherwise the party sends Ryu back.
+
 ### The wreck off the Island of Fire **(ours)**
 
 Map `0471`. The wisp beside the leader turns yellow near a rotten plank and red right next to one; a rotten plank is an exit
@@ -562,4 +576,4 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 
 ## Not mapped yet
 
-Fishing, the raft and the chickens from within, and the rest of Fou-Lu's part.
+The raft and the chickens from within, which fish lives where, and the rest of Fou-Lu's part.
