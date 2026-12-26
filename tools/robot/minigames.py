@@ -397,11 +397,23 @@ def hurry(g, way, cells):
     g.step(24)
 
 
+WEAK = {(0x435, 2): ((19, 8), 2)}            # walls to break through, and where to stand: the ruins of En Jhou
+
+
+def breach(g):
+    """Ershin rams a weak wall. It counts as a person who says that it is weak, and is gone afterwards."""
+    s = g.state()
+    if (at := (s["map"], s["section"])) not in WEAK or at in getattr(g, "rammed", ()) or not any(p["kind"] == "person" for p in g.people()):
+        return False
+    g.rammed = {at, *getattr(g, "rammed", ())}           # once
+    return g.bring(5) and g.skill(*WEAK[at], 5) or True
+
+
 def walk(g):
     if getattr(g, "playing", False):         # these walk about themselves
         return False
     g.playing = True
     try:
-        return beams(g) or fen(g) or logs(g) or ship.pick(g) or angler.supper(g) or swamp.play(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
+        return beams(g) or fen(g) or logs(g) or ship.pick(g) or angler.supper(g) or swamp.play(g) or trap(g) or dig(g) or breach(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
     finally:
         g.playing = False
