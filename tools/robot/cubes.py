@@ -148,21 +148,25 @@ LIFTS, LIFT = (0x429, 0), 124
 
 
 def lifts(g):
-    """Up to the north door of the third room: two blocks of stone go up and down by themselves. Wait in front of each until it is
-    down, step on, and it carries the party over the edge above. False when this is another room or the party is up there."""
+    """Up to the north door of the third room and, with the treasure, down again: two blocks of stone go up and down by themselves.
+    Wait in front of each until it stands at the party's height, step on, and it carries them over the edge. Once each way."""
     s = g.state()
-    if (s["map"], s["section"]) != LIFTS or getattr(g, "lifted", False):
+    if (s["map"], s["section"]) != LIFTS:
         return False
-    g.lifted = True
-    for cell, x, down in ((12, 10), 12, 0), ((2, 6), 2, -2):
+    down, done = 1 in g.story().get(18, ()) and s["layer"] == 1, getattr(g, "lifted", set())
+    if down in done or not down and s["layer"] == 1:
+        return False
+    g.lifted = done | {down}
+    ways = [((12, 10), 12, 0, 0), ((2, 6), 2, -2, 0)] if not down else [((2, 3), 2, 4, 4), ((12, 7), 12, 4, 4)]
+    for cell, x, height, way in ways:                       # where to wait, which block, its height there, which way to step
         if not g.go(cell):
             return False
         for _ in range(300):
-            if next(p["h"] for p in g.people() if p["kind"] == "thing" and p["type"] == LIFT and p["x"] == x) == down:
+            if next(p["h"] for p in g.people() if p["kind"] == "thing" and p["type"] == LIFT and p["x"] == x) == height:
                 break
             g.step(4)
         for _ in range(40):
-            g.step(4, *g.arrows(0))
+            g.step(4, *g.arrows(way))
             if not g.state()["free"]:
                 break
         for _ in range(100):
