@@ -15,6 +15,7 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
+#include "pgxp.h"
 
 namespace {
 
@@ -126,15 +127,55 @@ struct Place { uint32_t picture; int x, y, dx, dy; bool known; };
 std::unordered_map<uint32_t, Place> s_places;
 uint32_t s_last;                                       /* whose shadow comes next */
 
+/* "Steady 3D" draws the ground in its exact place, parts of a dot included, but the game works out a person's corners in whole
+ * dots, so everyone would tremble on it. The console's own projection knows the exact place (+4 of the record); the corners
+ * are that place plus the pieces of the picture: x, y, two places in the texture, width, height and one byte more, times the size. */
+PGXPNativeWord exact_place(uint32_t record) {
+    PGXPNativeWord place{};
+    const uint32_t at = record + 4, word = psx_mod_read_word(at);
+    if (!pgxp_active() || !pgxp_native_capture_words(&at, &word, &place, 1)) return {};
+    if ((place.word.flags & (PGXP_F_VXY | PGXP_F_UNCLAMPED)) != PGXP_F_VXY) return {};
+    return place;
+}
+void exact_corners(const PGXPNativeWord &place, uint32_t record, uint32_t first, uint32_t end) {
+    uint32_t piece = psx_mod_read_word(record + 0x20) + (uint16_t)half(record + 0x2E);
+    const int pieces = psx_mod_read_byte(piece++), flip = psx_mod_read_byte(record + 0xD);
+    const bool sized = psx_mod_read_byte(record + 0xF) != 0;
+    const int64_t wide = sized ? (int32_t)psx_mod_read_word(record + 0x10) : 65536, tall = sized ? (int32_t)psx_mod_read_word(record + 0x14) : 65536;
+    for (int i = 0; i < pieces && first + 40 <= end; i++, piece += 7, first += 40) {
+        const int x = (int8_t)psx_mod_read_byte(piece), y = (int8_t)psx_mod_read_byte(piece + 1);
+        const int xs[] = {x, x + psx_mod_read_byte(piece + 4)}, ys[] = {y, y + psx_mod_read_byte(piece + 5)};
+        for (uint32_t k = 0; k < 4; k++) {
+            const uint32_t at = first + 8 + 8 * k;
+            PGXPNativeWord corner = place;
+            corner.source = 0;
+            corner.word.value = psx_mod_read_word(at);
+            corner.word.z = 0;
+            corner.word.projection = {};
+            corner.word.flags = PGXP_F_VXY | PGXP_F_DX | PGXP_F_DY;      /* D: the game rounded it once more, that is no other place */
+            corner.word.x16 += (int32_t)((flip & 1 ? -1 : 1) * xs[k & 1] * wide);
+            corner.word.y16 += (int32_t)((flip & 2 ? -1 : 1) * ys[k >> 1] * tall);
+            pgxp_native_publish_words(&at, &corner, 1);
+        }
+        /* An exact picture counts as part of the 3D world, which gets the console's dot pattern. Where no colour is laid over it,
+         * it can say that it wants its own colours as they are: the same picture, without dots. */
+        if ((psx_mod_read_word(first + 4) & 0xFFFFFF) == 0x808080) psx_mod_write_byte(first + 7, psx_mod_read_byte(first + 7) | 1);
+    }
+}
+
 int sprite(CPUState *cpu) {
-    if (!psx_mod_draw_interpolation_active() && !bof4_walls_wanted()) return 0;
+    if (!psx_mod_draw_interpolation_active() && !bof4_walls_wanted() && !pgxp_active()) return 0;
+    static PGXPNativeWord s_exact;
     const uint32_t record = cpu->gpr[4], first = psx_mod_read_word(kPacket);
     const bool shadow = record >= kShadows && record < kShadowsEnd;
     const uint32_t who = shadow ? s_last | 1 : record;
-    if (!shadow) s_last = record;
-    const int x = half(record + 4), y = half(record + 6);
+    if (!shadow) s_last = record, s_exact = exact_place(record);        /* a shadow lies at its owner's place */
+    else if (s_exact.word.value != psx_mod_read_word(record + 4)) s_exact = {};
+    const bool exact = s_exact.word.valid;
+    const int32_t x = exact ? s_exact.word.x16 : half(record + 4) * 65536, y = exact ? s_exact.word.y16 : half(record + 6) * 65536;
     func_override_call_original(cpu);
     const uint32_t end = psx_mod_read_word(kPacket);
+    if (exact) exact_corners(s_exact, record, first, end);
     Place &p = s_places[who];
     if (p.picture != s_picture) {
         p.known = s_picture - p.picture == 1;
@@ -144,7 +185,7 @@ int sprite(CPUState *cpu) {
         p.y = y;
         p.picture = s_picture;
     }
-    if (end > first && end - first < 0x4000 && psx_mod_draw_interpolation_active()) psx_mod_draw_owner_moved(first, end, p.dx * 65536, p.dy * 65536);
+    if (end > first && end - first < 0x4000 && psx_mod_draw_interpolation_active()) psx_mod_draw_owner_moved(first, end, p.dx, p.dy);
     bof4_walls_person(record, first, end);
     return 1;
 }

@@ -7,6 +7,16 @@ Not released yet. The first version, for Windows.
 - Breath of Fire IV as a PC game, from your own American disc (SLUS-01324). Without a change in the settings it plays and looks as it did on the PlayStation, except that the console's start-up screen is skipped.
 - **Breath of Fire IV Companion**, the launcher: choose your disc, change every option, set keys and controller, back up saves, make a problem report.
 - **Settings in the game:** press Esc, or both sticks on a controller. The same options as in the launcher, and save states.
-- **Picture:** 3D up to 16 times as sharp, steady 3D, smooth edges, texture filters, old-screen looks, brightness and colour.
-- **Comfort:** less flashing, and filters for people who see colours differently.
+- **Picture:** 3D up to 16 times as sharp, steady 3D, smooth edges, texture filters, old-screen looks, brightness and colour. Widescreen up to 32:9 that shows more of every map and battle, and smooth motion at 60 pictures a second.
+- **Camera:** turn it freely with the right stick, and see through walls that hide you.
+- **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, clearer descriptions, a bag that sorts itself, yes and back buttons the way you like them, less flashing, and filters for people who see colours differently.
+- **Easier, if you want:** fewer random battles, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit.
+- **Guide** that reads your own game: game points, dragons and masters. Hints for the small games, five of which can play themselves.
+- **Read aloud** by a voice of your computer, and captions.
+- **Your own music and pictures:** music packs with a jukebox of all 96 songs, and picture packs.
+- **RetroAchievements** in Casual mode. New, and not yet proven with a real unlock.
+- **Uncut English:** two cut scenes, the skill Identify and the Dengeki Store, each with its own switch.
+- **Hacks and languages** from patches you bring yourself. Tried with Better Descriptions, Cancel Button is Circle, Identify and the German translation.
 - **Fast-forward** and **rewind**.
+
+Not tried by a person yet, and not with a real controller: a robot played the story from the first scene to both endings, with weakened enemies.

@@ -2,13 +2,13 @@
 
 **Breath of Fire IV** (PlayStation, USA, SLUS-01324) as a native game, built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
-**Status: early.** It builds on Windows, and there is nothing to download yet. A robot player walks through the story by itself, with weakened enemies, and is in the third chapter; no crash or freeze so far. The settings menu in the game (Esc) and the Companion launcher work in tests. Nobody has played it with a real controller yet.
+**Status: early.** It builds on Windows, and there is nothing to download yet. A robot player has played the whole story, from the first scene to both endings, with weakened enemies: no crash or freeze. The settings menu in the game (Esc) and the Companion launcher work in tests. Nobody has played it with a real controller yet.
 
 > **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
 
 ## In so far
 
-- **Widescreen** up to 32:9 that shows more of every map and battle, sharper 3D that doesn't wobble, and smooth motion at 60 pictures a second
+- **Widescreen** up to 32:9 that shows more of every map and battle, sharper 3D that doesn't wobble, people included, and smooth motion at 60 pictures a second
 - **Free camera** on the right stick, and walls that turn see-through where they hide you
 - **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, clearer descriptions of weapons and armor, a bag that sorts itself, and the yes and back buttons the way you like them, with matching pictures
 - **Guide** in the settings menu that reads your own game: game points, dragons and masters, where they are and what they ask for
@@ -24,7 +24,6 @@
 
 ## Planned
 
-- Crisp sprites
 - The rest of the small games playing themselves, and what to do next in the guide
 - More translations
 - Randomizer, then Archipelago

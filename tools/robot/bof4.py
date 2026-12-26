@@ -234,7 +234,7 @@ class Game:
 
     def _slot_file(self):
         found = sorted(self.work.rglob("*.pst"), key=lambda p: p.stat().st_mtime)
-        found = [p for p in found if p.parent != self.work / "states"]
+        found = [p for p in found if p.parent.name not in ("states", "diagnostics")]      # those are ours, and a tester's marks
         if not found:
             raise Stuck("no state file")
         return found[-1]
@@ -244,7 +244,7 @@ class Game:
         shutil.copy2(self._slot_file(), self.work / "states" / f"{name}.pst")
 
     def load(self, name):
-        if not any(p.parent != self.work / "states" for p in self.work.rglob("*.pst")):
+        if not any(p.parent.name not in ("states", "diagnostics") for p in self.work.rglob("*.pst")):
             self._slot("save")          # makes the slot file, so its place is known
         shutil.copy2(self.work / "states" / f"{name}.pst", self._slot_file())
         self._slot("load")
@@ -974,6 +974,8 @@ class Game:
                     i, done = again[str(options)]
                     done.add(i)
                     i = (i + 1) % len(options)
+                elif s["map"] == RUIN and not self.wish and (no := [o for o in options if "wrong" in o or "I don't know" in o]):
+                    i, done = options.index(no[-1]), set()      # Fou-Lu asks whether people deserve any better: no is the good ending
                 elif self.wish in options:
                     i, done = options.index(self.wish), set()
                 else:

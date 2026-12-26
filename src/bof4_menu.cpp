@@ -16,6 +16,7 @@
 #include "bof4_guide.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
+#include "bof4_playtest.h"
 #include "bof4_voice.h"
 #include "host_keymap.h"
 #include "mod_plugins.h"
@@ -610,6 +611,13 @@ bool saves_key(const SDL_Event *e) {
 }
 int take_event(const SDL_Event *e) {
     if (!m.host) return 0;
+    if (e->type == SDL_KEYDOWN && !m.typing && !(KEY_MOD(e) & (KMOD_CTRL | KMOD_ALT)) && bof4_playtest_on()) {
+        const int k = KEY_OF(e);
+        if (k == SDLK_b || k == SDLK_n || k == SDLK_COMMA) {
+            const std::string over = m.open ? "menu page " + std::to_string(m.page) + ", row " + std::to_string(m.row) : "";
+            return KEY_REPEAT(e) || bof4_playtest_key(k == SDLK_COMMA ? ',' : k == SDLK_b ? 'b' : 'n', m.open ? over.c_str() : nullptr);
+        }
+    }
     static bool l3 = false, r3 = false;
     if (e->type == PAD_DOWN || e->type == PAD_UP) {
         if (PAD_BUTTON(e) == B_L3) l3 = e->type == PAD_DOWN;
@@ -841,8 +849,31 @@ bool caption(int fb_w, int fb_h, bool fresh, PsxMenuPicture *out, bool *redrawn)
     *out = {px.data(), w, h, (fb_w - w * scale) / 2, bof4_caption_low() ? fb_h - (6 + h) * scale : 6 * scale, scale};
     return true;
 }
+/* "MARK 3", for whoever marks bugs (bof4_playtest.cpp). */
+void draw_banner(int fb_w, int fb_h) {
+    const std::string text = bof4_playtest_banner();
+    if (text.empty()) return;
+    std::vector<uint32_t> px;
+    GLuint tex = 0;
+    const int scale = std::max(2, fb_h / 220);
+    int w = width(text) + 16, h = 21;
+    const int bw = w, bh = h;
+    std::swap(px, m.px); std::swap(w, m.w); std::swap(h, m.h);
+    m.px.assign((size_t)m.w * m.h, rgba(0, 0, 0, 232));
+    write(8, 7, text, kGold);
+    std::swap(px, m.px); std::swap(w, m.w); std::swap(h, m.h);
+    glGenTextures(1, &tex);
+    blit(tex, {px.data(), bw, bh, (fb_w - bw * scale) / 2, 6 * scale, scale}, fb_h, true);
+    glDeleteTextures(1, &tex);
+}
 void on_draw(void *, int fb_w, int fb_h) {
+    if (fb_w <= 0 || fb_h <= 0) return;
     std::lock_guard<std::mutex> lock(m.mutex);
+    struct Marks {                                     /* before and after whatever is drawn below */
+        int w, h;
+        Marks(int w_, int h_) : w(w_), h(h_) { bof4_playtest_before_menu(w, h); }
+        ~Marks() { bof4_playtest_after_menu(w, h); draw_banner(w, h); }
+    } marks(fb_w, fb_h);
     bool redrawn = false;
     PsxMenuPicture words;
     if (prepare(fb_w, fb_h, &redrawn)) blit(m.texture, {m.px.data(), m.w, m.h, 0, 0, m.scale}, fb_h, redrawn);
@@ -875,6 +906,7 @@ void on_detach(void *) {
     if (m.caption) glDeleteTextures(1, &m.caption);
     m.program = m.vao = m.texture = m.caption = 0;
     m.dirty = true;
+    bof4_playtest_detach();
     if (m.host && !m.host->session_ending) return;      /* only another OpenGL context: the page that is open stays */
     m.host = nullptr;
     m.open = false;

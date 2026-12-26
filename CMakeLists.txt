@@ -59,7 +59,7 @@ if(WIN32)
 endif()
 target_link_libraries(psx-runtime PRIVATE bof4_rcheevos)
 
-set_property(SOURCE src/bof4_achievements.cpp src/bof4_options.cpp APPEND PROPERTY COMPILE_DEFINITIONS "BOF4_VERSION=\"${_version}\"")
+set_property(SOURCE src/bof4_achievements.cpp src/bof4_options.cpp src/bof4_playtest.cpp APPEND PROPERTY COMPILE_DEFINITIONS "BOF4_VERSION=\"${_version}\"")
 if(WIN32)                                         # what Windows shows under Properties, Details
     string(REPLACE "." "," _numbers "${_version}.0")
     configure_file(cmake/version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/version.rc" @ONLY)

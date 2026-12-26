@@ -368,6 +368,15 @@ and Fou-Lu says something new after each. Then he asks his questions. Those answ
 the box record that `8011DECC` points at has 4 in byte 0 instead of 2, its text begins with `14` (a choice) after the box codes,
 and byte 2B is the line the cursor is on, as always **(ours)**.
 
+Answering that Ryu does not know, twice, keeps him apart from Fou-Lu: bits 23.0 to 23.2, a last battle of everyone against 60,000 HP,
+and then maps 84D, 82D, 847 (bit 23.3), 81F, 1004, 84D, 84E, 84F and 850 play by themselves with the first names of the credits
+over them. Answering that people may be foolish makes the two one: a few lines more, no such battle, straight to the credits, and
+the title. Both roads show the credits on map 48F. After the good one it goes on: any button leads to the totals (`801F9050` on),
+then an offer to save. That save begins in front of the castle (map 1031), with everyone there and the last battles still to come.
+
+The totals are kept in the save: fights at `8011B67C`, the most hits of one combo at `8011B694`, its damage at `8011B734`. The
+last two are written only when a combo ends (in `BATTLE/BTLMOVE.EMI`), so they stay 0 for whoever never makes one **(ours)**.
+
 ## Shops, inns and minigames
 
 | Function | What | Seen in |

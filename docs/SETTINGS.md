@@ -29,7 +29,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | See-through walls | **Off** · On | A wall or roof that hides the one who walks in front fades around them. |
 | 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. The original is what the PlayStation did. Higher needs a faster graphics card. |
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
-| Steady 3D | **Off** · On | Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
+| Steady 3D | **Off** · On | Stops the 3D world and the people in it from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
 | Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
 | Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
 | Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
