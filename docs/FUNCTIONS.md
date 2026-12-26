@@ -138,8 +138,14 @@ their scripts at once; they wait for each other through one shared step number.
 | `40 n n` | 3 | plays this sound |
 | `5B`, `47` | 9 | goes to another map; asks for it to be loaded |
 | `89` | 2 | goes to the world map |
+| `49 n` | 2 | the party plays part n of the scene (`801D65B0`): who runs which script is in list n at header +0x08 |
 | `70`, `92` | 2 | goes on with another script of the map (header +0x20, +0x0C) |
 | `02`, `C4`, `C6` to `CF` | 1 | the object is gone; the script ends |
+
+To see a scene without playing up to it, go to its map and give the command that starts it, `49 n` or the map's own `0F n`:
+write it to free memory, for example `0x801F8200`, and point the script of any person there to it.
+
+In a text, `09 n k` prints the name of item n of kind k, and `04 n` that of a character.
 
 ## World map
 

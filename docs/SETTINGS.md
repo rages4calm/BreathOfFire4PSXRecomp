@@ -63,4 +63,5 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Cut scenes | **Off** · On | Brings back what was cut from two scenes: a joke at a guarded gate, and a killing in a castle late in the game. Safe with old saves. |
 | Scias can Identify | **Off** · On | His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves. |

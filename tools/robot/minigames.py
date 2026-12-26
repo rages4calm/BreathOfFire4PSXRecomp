@@ -17,6 +17,7 @@ BUSY = 0x801172AA                                   # bit 0x40: the direction bu
 WHEEL = 0x8011B898                                  # +2 wants a push, +3 got one, +4 strength left, +6 how fast
 MIST, ALONE = 0x433, 8                              # the hexed middle of Chamba; what the one who goes alone says when talked to
 PLAINS, RIDE, THINGS, YAW = 0x823, 0x801F7588, 0x801192CC, 0x8013818E       # +0 x, +8 z, +0x8C steps to the next fight
+TOLD, CHANGING = 0x8011B7E8, 0x80114870              # bit 31: the elders have told the way to Mt. Glom; 4: the map changes
 BARE = SAND, crane.MAP                              # the compass is away there without a menu being open
 PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
 
@@ -117,23 +118,29 @@ def trap(g):
 
 
 def plains(g):
-    """Riding over the Golden Plains, which have no end: straight to the one place where the story goes on. UP rides on, LEFT
-    and RIGHT turn. The game keeps that place as thing number 2; the other marks on the map are decoration."""
+    """Riding over the Golden Plains, 768 wide and long: UP rides on, LEFT and RIGHT turn. A ride ends at an edge or, in the
+    middle, at thing number 2, the camp. South of the big stone is the way to Mt. Glom, once the elders have told about it."""
     if g.state()["map"] != PLAINS or g.state()["mode"] != "field":
         return False
+    seen = g.rides_seen = getattr(g, "rides_seen", {})
+    goals = dict(camp=[v / 65536 for v in struct.unpack("<3i", g.read(THINGS + 156 * 2 + 0x2C, 12))][::2],
+                 glom=(384, 800), east=(800, 384), west=(-30, 384), north=(384, -30))
+    first = ["glom", "camp"] if g.u32(TOLD) >> 31 else ["camp"]
+    goal = min(goals, key=lambda n: (seen.get(n, 0), n not in first, first.index(n) if n in first else 0))
     for n in range(1500):
         s = g.state()
         if s["map"] != PLAINS or s["mode"] != "field" or g.u32(RIDE + 0x8C) == 0:
             break
         if g.peace:
             g.write(RIDE + 0x8C, struct.pack("<I", 900))    # how far it is to the next fight
-        x, z = g.u32(RIDE) / 65536, g.u32(RIDE + 8) / 65536
-        to_x, _, to_z = (v / 65536 for v in struct.unpack("<3i", g.read(THINGS + 156 * 2 + 0x2C, 12)))
-        off = (round(math.atan2(to_x - x, z - to_z) / math.tau * 4096) - g.u16(YAW) + 2048) % 4096 - 2048
+        x, z = (v / 65536 for v in struct.unpack("<3i", g.read(RIDE, 12))[::2])
+        off = (round(math.atan2(goals[goal][0] - x, z - goals[goal][1]) / math.tau * 4096) - g.u16(YAW) + 2048) % 4096 - 2048
         if abs(off) > 48:
             g.step(max(2, min(60, abs(off) // 16)), "RIGHT" if off > 0 else "LEFT")
         else:
             g.step(20, "UP")
+    if g.state()["map"] != PLAINS or g.u8(CHANGING) == 4:
+        seen[goal] = seen.get(goal, 0) + 1
     return "on"                                             # it takes longer than anything else
 
 

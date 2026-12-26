@@ -27,6 +27,7 @@ BUTTONS = {n: 1 << i for i, n in enumerate(
 GAME_MODE, FIELD_STATE = 0x80114850, 0x80114870        # mode: see MODES; field state: 0 walking, 2 a message, 4 a map change
 GAME_FRAME, MAP_REQUEST = 0x80116B20, 0x80116BC4
 MAP, SECTION, BLOCK = 0x8011C944, 0x8011C946, 0x8011C954
+GOING_TO = 0x80116BC4                                  # where a map change leads: map, x, z, section, facing
 HEADER = 0x80116BE8                                    # the map's code: exits, people, scripts
 OBJECTS, LEADER = 0x80116FB0, 0x801172AF               # the party on the map, 0xFC bytes each; which one walks in front
 PARTY = 0x8011B6B4
@@ -243,7 +244,9 @@ class Game:
         lead = self.u8(LEADER)
         o = self.read(OBJECTS + lead * 0xFC, 32)
         x, h, z = (v / 65536 for v in struct.unpack_from("<iii", o, 12))
-        field, menu = self.u8(FIELD_STATE), self.u8(MENU_UP) & 0x11 == 1 and self.u16(MAP) not in minigames.BARE
+        # no compass while the leader stands there by himself: a menu. While the story leads him (o[4] is 2) it is a scene
+        field = self.u8(FIELD_STATE)
+        menu = self.u8(MENU_UP) & 0x11 == 1 and o[4] != 2 and self.u16(MAP) not in minigames.BARE
         # o[4] 8: standing around, stretching. A scene without the party leaves it at 0, 0, not shown (o[0] bit 1)
         return dict(mode=MODES.get(mode, mode), field=field, map=self.u16(MAP), section=self.u8(SECTION), leader=lead,
                     x=x, z=z, h=h, layer=o[24], menu=menu, at=(int(x), int(z)),
@@ -279,7 +282,7 @@ class Game:
             self.step(1)                     # it is still opening, and a button pressed now would be the answer
         else:
             return None
-        raw = re.sub(rb"\x09..", b"*", self.read(at, 120), flags=re.S)     # 9 and two more: the name of a thing
+        raw = re.sub(rb"\x09..", b"*", self.read(at, 120), flags=re.S)     # 9, number, kind: the name of an item
         options = raw.split(b"\0")[0].split(b"\1")
         return (["".join(chr(c) for c in o if 32 <= c < 127) for o in options], b[0x2B]) if len(options) > 1 else None
 
@@ -519,6 +522,12 @@ class Game:
                 return True
             self.step(10)
         return False if got is False else None
+
+    def warp(self, to, section, x, z, facing=0):
+        """Go to any map at once, as a script would send the party there. For looking at places far ahead in the story: what
+        happens there depends on the story, which this doesn't change."""
+        self.write(GOING_TO, struct.pack("<HhhBB", to, int(x * 256), int(z * 256), section, facing))
+        self.write(FIELD_STATE, b"\4")
 
     def face(self, way):
         """Turn round without taking a step."""
