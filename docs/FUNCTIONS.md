@@ -223,6 +223,13 @@ and `801FD024` point to Nina and Iggy: +0xC where they are along the mast (0x800
 The points go straight to the total, with 3,000, 2,000 or 1,000 more within 10, 20 or 30 seconds (`801F94C8`). The clock stays as
 it was afterwards, and the voyage is on the same map: story bits 16 and 17 of area 14 tell them apart.
 
+### The logs in the jungle's swamp **(ours)**
+
+Map `0450`. Eight things of kind 65 are logs, each over the cells x + 1 to x + 4 of its row. The party member's byte at +4 is
+`12` on one, +5 is 1 once standing there, +6 is 1 while it rolls, and +8 is the log's number. `801F1218` reads the buttons:
+north and south roll it a cell at a time over ground `0x40`, or step over to a log or the bank next to it (`801F0D58`,
+`801F0B64`); east and west only step over at its ends (`801F0C40`). Every visit begins with the logs in the same places.
+
 ### Under sail **(ours)**
 
 Map `0821` is the open sea, free to roam once the party has landed in Lyp. CIRCLE rows, CROSS sets and strikes the sails,

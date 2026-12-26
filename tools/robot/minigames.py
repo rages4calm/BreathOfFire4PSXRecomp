@@ -10,6 +10,7 @@ import crane
 import mast
 import sandflier
 import storeroom
+import swamp
 import thief
 import tower
 
@@ -395,6 +396,6 @@ def walk(g):
         return False
     g.playing = True
     try:
-        return beams(g) or fen(g) or logs(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
+        return beams(g) or fen(g) or logs(g) or swamp.play(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
     finally:
         g.playing = False

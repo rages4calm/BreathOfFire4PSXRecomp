@@ -14,6 +14,7 @@ from pathlib import Path
 
 import atlas
 import barrels
+import swamp
 import bof4
 import tower
 import wagons
@@ -171,7 +172,7 @@ class Explorer:
             c = round(p["x"]), round(p["z"])
             if p["kind"] == "person" and p["type"] == CHEST and near(c) and (here, "chest", c) not in self.ever:
                 out.append((abs(c[0] - x) + abs(c[1] - z), (here, "chest", c), ("talk", p["slot"])))
-            if p["kind"] == "person" and p["talks"] and p["type"] != barrels.BARREL and near(c, 2):
+            if p["kind"] == "person" and p["talks"] and p["type"] != barrels.BARREL and here[0] != swamp.MAP and near(c, 2):
                 alike[p["message"]] = alike.get(p["message"], 0) + 1       # their slots change each time one comes back
                 key = here, "talk", p["message"], alike[p["message"]]
                 again = 1000 * self.tried.get(key, 0) + 400 * (key in self.ever) if key not in self.quizzes else self.quizzes[key]
