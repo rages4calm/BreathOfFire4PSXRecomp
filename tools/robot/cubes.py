@@ -69,3 +69,75 @@ def play(g):
             return False
     g.step(240)
     return True
+
+
+# --- the room of the Red Eye ----------------------------------------------------------------
+EYE = 0x428, 1
+DIE, CHEST = 33, 9
+# two by two cells of the map each: 0 floor, F a hole, N a wall, T a pedestal or ledge one can step onto from the cube
+FLOOR = "FF00F0F", "FF0000T", "FF0T00F", "FF00FNN", "T0000NN", "FFF00NN", "FF000NN", "NNNTNNN"
+ROLL = {0: (0, -1, "UNDS"), 2: (1, 0, "UEDW"), 4: (0, 1, "USDN"), 6: (-1, 0, "UWDE")}       # where each side goes to
+
+
+def roll(at, eye, goal):
+    """How to roll the cube from here so that one can step onto the goal, [direction], the last one being that step. The eye is on
+    the side U, D, N, S, E or W; it must never come up, as whoever stands on it gets hurt."""
+    came, queue = {(at, eye): None}, [(at, eye)]
+    while queue:
+        now = (x, z), side = queue.pop(0)
+        for way, (dx, dz, turn) in ROLL.items():
+            n = x + dx, z + dz
+            if n == goal:
+                out = [way]
+                while came[now]:
+                    now, way = came[now]
+                    out.insert(0, way)
+                return out
+            turned = turn[(turn.index(side) + 1) % 4] if side in turn else side
+            if 0 <= n[0] < 7 and 0 <= n[1] < 8 and FLOOR[n[1]][n[0]] == "0" and turned != "U" and (n, turned) not in came:
+                came[n, turned] = now, way
+                queue.append((n, turned))
+    return None
+
+
+def eye(g):
+    """Ride the cube to the pedestals, take what is on them, and ride back. False when this is another room or it has been done."""
+    s = g.state()
+    if (s["map"], s["section"]) != EYE or getattr(g, "eyed", False):
+        return False
+    g.eyed = True
+
+    def cube():
+        p = next(p for p in g.people() if p["kind"] == "thing" and p["type"] == DIE)
+        return int(p["x"] * 256), int(p["z"] * 256)
+
+    def press(way):                          # the first press may only turn the party round
+        was = cube(), g.state()["at"]
+        for _ in range(8):
+            g.step(4, *g.arrows(way))
+            g.step(50)
+            if (cube(), g.state()["at"]) != was:
+                return True
+        return False
+    side, last = "D", 4
+    if not g.go((7, 14)):
+        return False
+    for goal in (3, 2), (6, 1), (3, 7):
+        for _ in range(60):                  # onto the cube
+            if not g.state()["free"]:
+                break
+            g.step(2, *g.arrows((last + 4) % 8))
+        else:
+            return False
+        g.step(60)
+        for last in roll(cube(), side, goal):
+            was = cube()
+            press(last)
+            if cube() != was:
+                turn = ROLL[last][2]
+                side = turn[(turn.index(side) + 1) % 4] if side in turn else side
+        for p in g.people():
+            if g.state()["free"] and p["kind"] == "person" and (p["talks"] or p["type"] == CHEST) and (p["x"] // 2, p["z"] // 2) == goal:
+                g.talk(p["slot"])
+                g.play_on(600)
+    return True
