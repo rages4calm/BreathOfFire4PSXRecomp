@@ -995,21 +995,26 @@ class Game:
         self.heal()
 
     def proof(self):
-        """Nothing hurts these enemies: blade, shot, magic, dragon. Yuna's four guards are so until Fou-Lu is a dragon."""
+        """Blades and shots do nothing to those left. A dragon helps: Yuna's four guards take no harm at all until Fou-Lu is one,
+        and one of the two guardians in the First Emperor's Tomb is only hurt by magic and dragons."""
         left = [e for e in self.enemies() if not e["down"]]
-        return left and all(self.read(ENEMIES + e["slot"] * 0x1C8 + 0xE6, 4) == b"\7" * 4 for e in left)
+        return left and all(self.read(ENEMIES + e["slot"] * 0x1C8 + 0xE6, 2) == b"\7" * 2 for e in left)
 
     def fight(self, frames=30000):
         """Everyone attacks until the battle is over."""
-        end, turn, dragon = self.frame + frames, 0, False
+        end, turn, dragon, asked = self.frame + frames, 0, False, False
         while self.frame < end:
             if self.state()["mode"] != "battle":
                 return True
-            if not dragon and self.u8(BATTLE) == 1 and self.proof():        # the commands are open
-                dragon = True
+            if self.u8(BATTLE) != 1:                            # 1: the commands are open
+                asked = False
+            elif not asked and self.proof():                    # the first of the party turns into a dragon, then breathes at them
+                asked = True
                 self.step(60)
-                for button, wait in ("DOWN", 15), ("CROSS", 25), ("CROSS", 30), ("CROSS", 30):      # Special, Meditate, Astral
-                    self.tap(button, 3, wait)
+                self.tap("DOWN", 3, 15)                         # Special
+                for wait in (25, 30) if dragon else (25, 30, 30):       # the breath is on top; before that Meditate, first dragon
+                    self.tap("CROSS", 3, wait)
+                dragon = True
             if self.cheat and turn % 8 == 0 and turn < 1200:        # a fight that will not end may be one to lose
                 self.weaken()
             turn += 1
