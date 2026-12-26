@@ -95,6 +95,8 @@ SCENES = {
     "trail": ("follow", lambda g: g.step(240)),
     "tag": ("chase", lambda g: g.step(240)),
     "thief": ("thief", lambda g: g.play_on(20000)),
+    "store": ("store", lambda g: g.play_on(20000)),
+    "crane": ("crane3", lambda g: g.play_on(20000)),
     "title": (None, lambda g: g.title()),
     "load": (None, lambda g: g.load_game(1)),
 }

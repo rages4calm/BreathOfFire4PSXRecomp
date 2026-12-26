@@ -27,6 +27,8 @@ class Explorer:
         self.here = self.back = None         # the map it is on, and the exit it came in by
         self.inside = set()                  # places on the world map that were entered or left
         self.skip = set()                    # maps there is no need to go to
+        self.lifts, self.heard = set(), ""   # niches that led to another map; the last thing said in a long scene
+        self.links, self.fresh = {}, {}      # which way led where, map by map; what there is to do and was never done
         self.lost = {}                       # walks that ended half-way, as when a crate went down on the way
         self.last, self.start = game.story(), time.time()
 
@@ -55,7 +57,8 @@ class Explorer:
     def ready(self, why):
         """Get through whatever goes on now, until the player has control."""
         n, q = len(self.g.said), len(self.g.asked)
-        ok = self.g.play_on(12000)
+        while not (ok := self.g.play_on(9000)) and len(self.g.said) > n and self.g.said[-1] != self.heard:
+            self.heard = self.g.said[-1]     # a long scene, but there is always something new
         for options, answer in self.g.asked[q:]:
             self.say(f"   asked {options}, answered {answer}")
         for line in self.g.said[n:][-3:]:
@@ -103,7 +106,7 @@ class Explorer:
                 out.append((again + abs(c[0] - x) + abs(c[1] - z), key, ("talk", p["slot"])))
         exits = [(min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"]), n) for n, e in enumerate(g.exits())]
         if here[:2] != self.here:            # just come in: the way back is the last to take
-            self.here, self.back = here[:2], min(exits)[1] if exits and min(exits)[0] < 4 else None
+            self.here, self.entry, self.back = here[:2], (x, z), min(exits)[1] if exits and min(exits)[0] < 4 else None
         for n, e in enumerate(g.exits()):
             if g.doors(e["cells"]):
                 key = here, "exit", n
@@ -131,6 +134,24 @@ class Explorer:
                 key = here, "cell", *b
                 if b[0] == size and d >= 0:
                     out.append((cost + 400 * (key in self.ever) + d, key, ("walk", c)))
+        for c in heights:                    # a niche: open on one side only, it may lead on to something, such as a lift
+            sides = [d for d in range(0, 8, 2) if (c[0] + WAYS[d][0], c[1] + WAYS[d][1], c[2]) in heights]
+            key = here, "niche", *c
+            far = abs(c[0] - x) + abs(c[1] - z)
+            if len(sides) != 1 or key in self.tried and key not in self.lifts:
+                continue
+            cost = 280 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
+            back = 400 * (abs(c[0] - self.entry[0]) + abs(c[1] - self.entry[1]) < 2)     # just come up with it
+            out.append((self.tried.get(key, 0) * 1000 + cost + back + far, key, ("push", c, (sides[0] + 4) % 8)))
+        for p in g.people():                 # a gondola is one of the "people", and is boarded from one side only
+            if p["kind"] != "person" or p["talks"] or p["type"] in (CHEST, barrels.BARREL):
+                continue
+            for d in range(0, 8, 2):
+                near_it = [c for c in heights if abs(c[0] + WAYS[d][0] - p["x"]) < 0.6 and abs(c[1] + WAYS[d][1] - p["z"]) < 0.6 and abs(heights[c] - p["h"]) < 3]
+                key = here, "side", p["slot"], d, *(near_it[0][2:] if near_it else ())
+                if near_it and (key not in self.tried or key in self.lifts):
+                    cost = 285 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
+                    out.append((self.tried.get(key, 0) * 1000 + cost + abs(near_it[0][0] - x) + abs(near_it[0][1] - z), key, ("push", near_it[0], d)))
         for p in g.people():                 # and lifts: to stand on, or to walk at from the edge above them
             c = min(heights, key=lambda c: abs(c[0] - p["x"]) + abs(c[1] - p["z"]))
             dx, dz = p["x"] - c[0], p["z"] - c[1]
@@ -141,6 +162,21 @@ class Explorer:
                 out.append(((200 if on else 1100) + 900 * (key in self.ever) + abs(c[0] - x) + abs(c[1] - z), key,
                             ("walk", c) if on else ("push", c, way)))
         return sorted(out, key=lambda o: o[0])
+
+    def detour(self, here, options, rank):
+        """Nothing new here: the first step of the shortest way to a map with something new. (option, answer to give) or None."""
+        came, queue = {here: None}, [here]
+        for m in queue:
+            if m != here and rank in self.fresh.get(m, {}).values():
+                while came[m][0] != here:
+                    m = came[m][0]
+                _, key, answer = came[m]
+                return next(((o, answer) for o in options if o[1] == key), None)
+            for (key, answer), to in self.links.get(m, {}).items():
+                if to not in came:
+                    came[to] = m, key, answer
+                    queue.append(to)
+        return None
 
     def act(self, what):
         g = self.g
@@ -182,6 +218,7 @@ class Explorer:
 
     def play(self, minutes):
         self.ready("the start")
+        left = None                          # what was done last, and where: it may have led somewhere else
         while time.time() - self.start < 60 * minutes:
             options = self.options()
             for _ in range(40):              # a scene with the party off the map, as when a lift is shown moving
@@ -192,6 +229,26 @@ class Explorer:
                 options = self.options()
             if not options:
                 raise Stuck("nothing to do here")
+            start = self.g.state()
+            here = start["map"], start["section"]
+            if left and left[0] != here and left[2] in ("exit", "push") and WORLD not in (here[0], left[0][0]):
+                self.links.setdefault(left[0], {})[left[1], left[3]] = here
+                if left[2] == "push":
+                    self.lifts.add(left[1])  # a way like any other
+                    self.visits[left[1]] = self.visits.get(left[1], 0) + 1
+                    self.tried.pop(left[1], None)
+            if here[0] != WORLD:
+                self.fresh[here] = {key: int(what[0] == "exit" and what[1]["to"] == WORLD) for cost, key, what in options
+                                    if key not in self.ever and key not in self.asking
+                                    and (what[0] == "exit" and what[1]["to"] not in self.skip or key[1] in ("look", "niche", "chest", "talk"))}
+                for rank in 0, 1:            # what is new comes before what was done already, here or elsewhere; the world map last
+                    if not options or options[0][0] <= 420:
+                        break
+                    way = next(((o, None) for o in options if self.fresh[here].get(o[1]) == rank), None) or self.detour(here, options, rank)
+                    if way:
+                        first, self.g.wish = way
+                        options.insert(0, first)
+                        break
             cost, key, what = options[0]
             if cost > 4000:
                 raise Stuck("everything here was tried four times and the story does not move")
@@ -202,6 +259,7 @@ class Explorer:
                 self.g.heal()
                 self.g.peace = self.random.random() > 0.1       # now and then a random fight, not at every step
             self.fine = True
+            asked = len(self.g.asked)
             why = self.act(what)
             if what[0] in ("walk", "look") and self.g.state()["at"] != what[1][:2]:
                 self.fine = False
@@ -211,8 +269,14 @@ class Explorer:
                 if not self.tried[key]:
                     del self.tried[key]
             self.say(f"{why} (cost {cost})")
-            asked = len(self.g.asked)
             self.ready(why)
+            self.g.wish = None
+            now = self.g.state()
+            if what[0] == "push" and (now["map"], now["section"]) == here and abs(now["h"] - start["h"]) > 2 and what[1][:2] not in self.g.reach():
+                self.lifts.add(key)          # it took them to another part of the same place
+                self.visits[key] = self.visits.get(key, 0) + 1
+                self.tried.pop(key, None)
+            left = here, key, what[0], self.g.asked[-1][1] if len(self.g.asked) > asked else None
             if len(self.g.asked) > asked:
                 self.asking.add(key)
                 if self.g.quiz:

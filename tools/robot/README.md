@@ -17,6 +17,10 @@ remote control and reads the game's own memory, so it knows where it is and what
 | `functions.py` | Plays short scenes and counts which of the game's functions run. The source of [docs/FUNCTIONS.md](../../docs/FUNCTIONS.md) |
 | `boot.py` | Starts the game and takes a picture every so often |
 
+`explore.py` knows no walkthrough. It has general rules instead: what it has not seen yet comes first, then things that
+answered differently last time, then walking at walls, people and lifts from every side. When it is stuck it says so and
+saves a state.
+
 `explore.py --cheat` keeps the party healthy and leaves ordinary enemies one hit from defeat. That is for getting
 through the story to look for freezes; it says nothing about whether a fight can be won.
 

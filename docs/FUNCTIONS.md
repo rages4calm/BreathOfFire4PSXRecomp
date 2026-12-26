@@ -28,10 +28,13 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 | 6 | `8018EC24` | the camera is turning |
 | 7 | `8018EF48` | a full-screen shop-type screen: skills and masters in the tent **(ours)** |
 | 8 | `8018EFA8` | resting and saving **(ours)** |
+| 9 | `801BE694` | not seen yet |
+| 10 | `8018F0F0` | a Manillo shop: fish for goods, and the stamp card **(ours)** |
 
 | Function | What |
 |---|---|
 | `80139BA8` | end of a frame: puts the drawing layers in order |
+| `801617B4`, `8016192C` | the library's VSync, and the loop inside it that waits for the next frame **(ours)** |
 | `8016F384` | next random number. The main loop asks for one every tick, so one tick more or less changes everything random after it |
 | `8013B6F4` | load a file from the disc, by number |
 | `8013EA54`, `8013F2D4` | play a sound, stop a sound |
@@ -81,6 +84,13 @@ the table at `0x801E327C`. The byte at +5, and for some the one at +6, picks the
 | 9 | `801D388C` | climbs a ladder | table `0x801E3264`: `801D3330` on to it, `801D33F0` waits for UP or DOWN, `801D36DC` one rung |
 | 10 | `801D38C8` | stands still under a menu | |
 
+A gondola is a person in the map's list who never talks. The party boards it by walking at it from the one side that
+is open, not from the edge of the platform in front of it **(ours)**.
+
+A jump, `801D7F8C` to `801D8324`, always goes three cells the way the ledge points, and goes on for three more from a
+stepping stone (ground `0xE4`). `80153958` tells whether it ends on another storey. The step on to a ledge with the
+direction held is what starts it.
+
 Cray's skill, `801EFC84`, is also what pushes a barrel: `801DB9D8` is the barrel rolling, `801DBED8` its stop.
 With two groups on one map, SELECT hands over to the other; the one that waits is kept at `0x8011B898`.
 
@@ -127,6 +137,9 @@ things, +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts
 | `801F0804` | Synesta: the child who plays tag. He looks two cells ahead and turns when the leader is within two cells of that point **(ours)** | tag only |
 | `801F0804` | the thief's hideout: where he runs. Four walks of 7 steps in his mind, he takes the one that ends farthest from the leader; twice as fast within 4 cells. `tools/robot/thief.py` is the same in Python **(ours)** | thief only |
 | `801541E0` | a quick distance without a square root **(ours)** | thief |
+| `801F09E0`, `801F0CA8`, `801F0D68`, `801F0DD4` | the storeroom at the wharf: where each of the twelve is (north end, south end, broken); is one jar and one barrel in place and the rest gone; is everything broken; the points **(ours)** | store only |
+| `801F0C70`, `801F19F8` | the crane at the wharf: what crane, crate and squares are doing; how arm and turn gain and lose speed **(ours)** | crane only |
+| `801F2470`, `801F2260` | the crane: what is under the hook; the clock **(ours)** | crane only |
 
 ## Text
 
@@ -237,7 +250,7 @@ start there.
 | `801172AF`, `801172A7` | who leads; steps left to the next battle |
 | `801172AA` | what the field may not do now: bit 0x40 no walking, 0x800 dizzy, 0x2000 no random battles **(ours)** |
 | `8011AD88` | the order they walk in, the leader first **(ours)** |
-| `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed **(ours)** |
+| `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed; at the wharf `801F2604`, a word for each jar and barrel **(ours)** |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |
 | `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand |

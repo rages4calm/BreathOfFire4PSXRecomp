@@ -39,7 +39,7 @@ CHEST = 9                                               # the type of a person t
 TRAP = 26                                               # and of a thing that is a bear trap: Kyria is full of them
 BATTLE, ENEMIES, FIGHTERS = 0x8011DED4, 0x801C6EC0, 0x801C79B8
 WORLD, NODES, NODE = 0x805, 0x800FAE9C, 0x8011B728      # the world map, its 108 places of 20 bytes, the one the party is at
-MODES = {1: "loading", 2: "field", 3: "menu", 4: "message", 5: "battle", 6: "turning", 7: "shop", 8: "inn"}
+MODES = {1: "loading", 2: "field", 3: "menu", 4: "message", 5: "battle", 6: "turning", 7: "shop", 8: "inn", 10: "manillo"}
 
 WAITING = 0x8011B898                                    # who stays behind while the party is split: their map, +3 the first of them
 PAD = "L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE SELECT L3 R3 START UP RIGHT DOWN LEFT".split()     # the game's own bit order
@@ -58,6 +58,7 @@ class Game:
         self.trod = set()                                       # every cell walked over: (map, section, x, z, floor)
         self._ground = None, None
         self.answer, self.asked = 0, []                         # which option play_on() picks when it has tried them all; what was asked
+        self.wish = None                                        # the answer to give if it is on offer, as when asking a lift for a floor
         self.talks, self.quiz = {}, 0                           # which answers led where; 1 if the last talk has more to try, 2 for a chain
         self.work = Path(work).resolve()
         for name in ("cards", "shots", "states"):
@@ -792,7 +793,7 @@ class Game:
                 self.tap("TRIANGLE", 4, 20)
             elif s["mode"] == "battle":
                 self.fight()
-            elif s["mode"] in ("shop", "inn"):       # an inn ends at the save screen
+            elif s["mode"] in ("shop", "inn", "manillo"):    # an inn ends at the save screen
                 self.tap("TRIANGLE", 4, 20)
             elif s["mode"] == "message" and (asked := self.choice()):
                 options = asked[0]
@@ -800,6 +801,8 @@ class Game:
                     i, done = again[str(options)]
                     done.add(i)
                     i = (i + 1) % len(options)
+                elif self.wish in options:
+                    i, done = options.index(self.wish), set()
                 else:
                     i, done = self._answer(options, chain)
                 again[str(options)] = i, done
