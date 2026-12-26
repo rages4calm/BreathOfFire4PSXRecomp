@@ -6,9 +6,12 @@
 
 > **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
 
+## In so far
+
+- **Uncut English**, each part with its own switch: two cut scenes, Scias's cut skill Identify, and the closed Dengeki Store with its lottery, in English
+
 ## Planned
 
-- Uncut English: the cut scenes and the Dengeki Store, with switches. Two scenes and Scias's cut skill, Identify, are in
 - Widescreen, sharper 3D, crisp sprites and smooth motion
 - Free camera, and walls that fade when they hide you
 - Faster battles, encounter and experience options, minigame help
@@ -42,7 +45,7 @@ The launcher is a separate program in [launcher](launcher), for .NET 8: `dotnet 
 - [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) by mstan and contributors: the toolkit
 - [bof4-recomp](https://github.com/plaught-armor/bof4-recomp) by plaught-armor: function names and documentation, used for facts only
 - [bof4-notes](https://github.com/glitch-in-the-herring/bof4-notes) by glitch-in-the-herring: game formulas and file notes
-- navarchos and FlamePurge, whose hacks showed how the cut content can come back
+- navarchos, Ratty and FlamePurge, whose hacks showed how the cut content can come back
 
 Breath of Fire belongs to Capcom. This is an unofficial fan project.
 

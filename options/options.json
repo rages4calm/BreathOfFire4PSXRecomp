@@ -102,6 +102,8 @@
       "choices": [["0", "Off"], ["1528", "Select + L1"], ["2040", "Select + R1"], ["109", "Select + L2"], ["111", "Select + R2"], ["1144", "Select + left stick"], ["1272", "Select + right stick"], ["1024", "Select + triangle (Y)"], ["1020", "Select + square (X)"], ["1128", "Press the left stick"], ["1256", "Press the right stick"], ["1049576", "Press the touchpad"]] },
     {"id": "uncut.scenes", "page": "uncut", "label": "Cut scenes", "kind": "bool", "store": "game", "default": "false",
       "help": "Brings back what was cut from two scenes: a joke at a guarded gate, and a killing in a castle late in the game. Safe with old saves." },
+    {"id": "uncut.store", "page": "uncut", "label": "Dengeki Store", "kind": "bool", "store": "game", "default": "false",
+      "help": "Opens a cut shop with a lottery, in a wood south-west of Mt. Glom, once you know the way to the mountain. In English. Safe with old saves." },
     {"id": "uncut.identify", "page": "uncut", "label": "Scias can Identify", "kind": "bool", "store": "game", "default": "false",
       "help": "His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves." }
   ]

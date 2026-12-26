@@ -18,6 +18,7 @@ from bof4 import CHEST, WAYS, WORLD, Stuck
 ROOT = Path(__file__).resolve().parents[2]
 
 NAMES = "Ryu Nina Cray Ershin Ursula Scias Fou-Lu".split()
+LAVA, ROCK = 0x424, 0x59                     # inside Mt. Glom
 
 
 class Explorer:
@@ -95,7 +96,7 @@ class Explorer:
             key = here, "group"
             out.append((self.tried.get(key, 0) * 700 + 600, key, ("group",)))
         reach = g.reach()
-        near = lambda c, far=1: any((c[0] + dx * n, c[1] + dz * n) in reach for dx, dz in WAYS[::2] for n in range(1, far + 1))
+        near = lambda c, far=1: any((c[0] + dx * n, c[1] + dz * n) in reach for dx, dz in WAYS[::2] for n in (range(1, far + 1) or [0]))
         alike = {}
         for p in g.people():
             c = round(p["x"]), round(p["z"])
@@ -123,6 +124,11 @@ class Explorer:
             if key not in self.tried or key in self.asking:
                 far = abs(side[0] - x) + abs(side[1] - z)
                 out.append((self.tried.get(key, 0) * 1000 + 150 + 900 * (key in self.ever) + far, key, ("look", side, d)))
+        for p in g.people() if here[0] == LAVA else ():
+            c = round(p["x"]), round(p["z"])
+            if p["type"] == ROCK and near(c, 0):         # the rocks in the lava change places with each random battle
+                key = here, "fight", p["slot"]
+                out.append((320 + 150 * self.tried.get(key, 0) + abs(c[0] - x) + abs(c[1] - z), key, ("fight", c)))
         heights, blocks = g.heights(), {}    # ground nobody has walked yet: stepping on some of it starts scenes
         been = {(cx, cz, n) for *m, cx, cz, n in g.trod if m == [*here[:2]]} if other is None else set()
         for size, cost in (8, 250), (3, 1200):
@@ -206,6 +212,15 @@ class Explorer:
         if what[0] == "talk":
             self.fine = g.talk(what[1])
             return f"talking to {what[1]}" + " in vain" * (not self.fine)
+        if what[0] == "fight":
+            g.go(what[1])
+            g.peace = False
+            for n in range(12):              # to and fro on that rock, until someone comes
+                g.write(bof4.STEPS_LEFT, b"\1")
+                g.go((what[1][0] + 1 - n % 2, what[1][1]))
+                if g.state()["mode"] == "battle":
+                    break
+            return f"meeting someone on the rock at {what[1]}"
         if what[0] == "group":
             g.tap("SELECT", 4, 60)
             return "changing over to the other group"

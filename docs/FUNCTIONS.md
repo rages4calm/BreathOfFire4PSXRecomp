@@ -145,7 +145,19 @@ their scripts at once; they wait for each other through one shared step number.
 To see a scene without playing up to it, go to its map and give the command that starts it, `49 n` or the map's own `0F n`:
 write it to free memory, for example `0x801F8200`, and point the script of any person there to it.
 
-In a text, `09 n k` prints the name of item n of kind k, and `04 n` that of a character.
+In a text, `09 n k` prints the name of item n of kind k (0 plain items, 1 weapons, 5 key items), `04 n` that of a character,
+and `17 f c` opens the box with face f of the map in colours c.
+
+### Pictures **(ours)**
+
+A map's colours stay at `0x80036400`, sixteen to a set, those of the faces at `0x80037C00`. What is on screen is the copy
+0x4000 further on, which is also the one that fades. The faces are at 962, 256 in video memory, ten steps wide and 48 high,
+six to a row. `8016BBBC` puts a picture in video memory: where (x, y, width, height, two bytes each), and the picture.
+
+### The lava in Mt. Glom **(ours)**
+
+In `AREAD036`, map 0x424, five rocks float in the lava. They have two layouts and change from one to the other in every random
+battle; the one at 16, 21 also rises then, with the party if it stands there, and that is the way up.
 
 ## World map
 
@@ -155,6 +167,8 @@ In a text, `09 n k` prints the name of item n of kind k, and `04 n` that of a ch
 | `801F0860`, `801F0D1C` | the place the party stands at; is Shift known? | world, meeting |
 | `801F37FC` | the "?" over the leader's head on a road | meeting only |
 | `801F8A6C` | what the "?" leads to | meeting |
+
+The roads are drawn when the world map is loaded; a story bit that opens one changes nothing while it is on screen.
 
 ## Shops, inns and minigames
 

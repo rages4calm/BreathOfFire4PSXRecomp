@@ -112,7 +112,8 @@ const Scene kScenes[] = {
      "\x17\x02\x02\"Well! So that is\x01\x09V\x01...\x02" "Even in the hands\x01of a fool, it has\x01wounded a god.\""},
 };
 
-int place_people(CPUState *) {
+int place_people(CPUState *cpu) {
+    bof4_store_arrive(cpu);
     if (!s_scenes) return 0;
     for (const Scene &s : kScenes) {
         if (psx_mod_read_half(kMap) != s.map || psx_mod_read_word(s.pointer) != s.script) continue;

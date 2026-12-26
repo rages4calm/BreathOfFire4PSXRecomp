@@ -34,6 +34,8 @@ extern volatile unsigned bof4_options_generation;
 /* Called every step of the game (bof4_step.cpp). */
 void bof4_screen_step(void);
 void bof4_uncut_step(void);
+void bof4_store_step(void);
+void bof4_store_arrive(struct CPUState *cpu);         /* a map was loaded, before its people do anything */
 
 /* The folder of the player's files, with a slash at the end. */
 const char *bof4_folder(void);
