@@ -9,7 +9,9 @@
 #include <cstring>
 #include <iterator>
 
+#include "bof4_music.h"
 #include "bof4_options.h"
+#include "bof4_voice.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "gpu.h"
@@ -48,6 +50,13 @@ Sign shown_for(Sign sign) {
 
 int pad_read(CPUState *cpu) {
     const uint32_t at = cpu->gpr[5] + kButtons;
+    if (bof4_jukebox_waits()) {                        /* a song is on its way: no door and no fight until it is there */
+        const uint8_t was[] = {psx_mod_read_byte(at - 1), psx_mod_read_byte(at)};
+        for (const uint32_t i : {0u, 1u}) psx_mod_write_byte(at - i, 0xFF);
+        func_override_call_original(cpu);
+        for (const uint32_t i : {0u, 1u}) psx_mod_write_byte(at - i, was[1 - i]);
+        return 1;
+    }
     if (!cpu->gpr[4])                                  /* the first controller */
         if (const uint16_t press = bof4_minigames_press(cpu)) {      /* a small game that plays itself; the names are the game's own */
             const uint8_t was[] = {psx_mod_read_byte(at - 1), psx_mod_read_byte(at)};
@@ -179,6 +188,11 @@ struct Register {
 } s_register;
 
 }  // namespace
+
+const char *bof4_button_name(int sign) {
+    static const char *const names[] = {"circle", "cross", "triangle", "square"};
+    return names[sign < 3 ? (int)shown_for((Sign)sign) : 3];
+}
 
 void bof4_buttons_step(CPUState *cpu) {
     if (!font(cpu) && psx_mod_read_half(kMap) == kWorld) world(cpu);

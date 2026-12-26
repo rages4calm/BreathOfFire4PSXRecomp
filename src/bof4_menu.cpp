@@ -13,7 +13,9 @@
 #include <vector>
 
 #include "bof4_guide.h"
+#include "bof4_music.h"
 #include "bof4_options.h"
+#include "bof4_voice.h"
 #include "host_keymap.h"
 #include "mod_plugins.h"
 #include "psx_menu_host.h"
@@ -40,9 +42,9 @@ constexpr uint32_t kPanel = rgba(27, 17, 16, 246), kBar = rgba(43, 28, 25, 252),
 enum Act { NONE, UP, DOWN, LEFT, RIGHT, OK, BACK, PREV, NEXT, SAVE, TOGGLE };
 
 struct Row {
-    enum Kind { OPTION, ACTION, SLOT, GUIDE } kind = ACTION;
+    enum Kind { OPTION, ACTION, SLOT, GUIDE, SONG } kind = ACTION;
     const Bof4Option *option = nullptr;
-    int number = 0;                     /* what an action does, which slot, or which list of the guide */
+    int number = 0;                     /* what an action does, which slot, song, or list of the guide */
     std::string label, value;
     std::string help;
     bool live = true;
@@ -72,15 +74,16 @@ struct Menu {
     std::vector<unsigned> thumb;
     int thumb_slot = -1;
     /* GL */
-    GLuint program = 0, vao = 0, texture = 0;
+    GLuint program = 0, vao = 0, texture = 0, caption = 0;
     GLint place_of_t = 0;                              /* the picture, in the shader */
 };
 Menu m;
 
-int page_count() { return bof4_page_count() + 2 + bof4_guide_on(); }
+int page_count() { return bof4_page_count() + 3 + bof4_guide_on(); }
 int slots_page() { return page_count() - 1; }
-int guide_page() { return bof4_guide_on() ? slots_page() - 1 : -1; }
-const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == guide_page() ? "Guide" : bof4_page_label(p - 1); }
+int jukebox_page() { return slots_page() - 1; }
+int guide_page() { return bof4_guide_on() ? jukebox_page() - 1 : -1; }
+const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == guide_page() ? "Guide" : p == jukebox_page() ? "Jukebox" : bof4_page_label(p - 1); }
 
 /* ---- values ---- */
 std::string value_of(const Bof4Option &o) {
@@ -153,6 +156,17 @@ void build() {
         if (m.list) { Row r; r.kind = Row::GUIDE; r.label = "Back to the guide"; m.rows.push_back(r); }
         for (const Bof4GuideRow &g : bof4_guide_rows(m.list)) {
             Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live;
+            m.rows.push_back(r);
+        }
+    } else if (m.page == jukebox_page()) {
+        const int chosen = bof4_jukebox_song(), now = bof4_song_now();
+        for (int i = 0; i <= bof4_song_count(); ++i) {
+            Row r; r.kind = Row::SONG; r.number = i; r.live = bof4_jukebox_ready();
+            r.label = i ? std::string(i < 10 ? " " : "") + std::to_string(i) + "  " + bof4_song_name(i) : "The music of the place";
+            r.value = i == chosen ? "chosen" : i && i == now ? "now" : i && bof4_song_in_pack(i) ? "from your pack" : "";
+            r.help = !r.live ? "Songs can be chosen while the party walks around, not in fights, scenes or shops."
+                   : i ? "Plays when you go back to the game, and goes on in the next places until you stop it here. Fights, scenes and small games keep their own."
+                   : "Stops the jukebox.";
             m.rows.push_back(r);
         }
     } else {
@@ -419,7 +433,12 @@ void act(Act a) {
         const Row r = m.rows[m.row];
         if (r.kind == Row::OPTION) change(r, 1);
         else if (r.kind == Row::GUIDE) { if (m.list && !m.row) open_list(0); else if (r.number) open_list(r.number); }
-        else if (r.kind == Row::SLOT) {
+        else if (r.kind == Row::SONG) {
+            if (!r.live) break;
+            bof4_jukebox_play(r.number);
+            build();
+            m.note = r.number ? "Plays when you go back to the game." : "The music of the place comes back.";
+        } else if (r.kind == Row::SLOT) {
             if (!m.host->state_available()) break;
             if (std::string no; r.live && !(no = refused(r.number)).empty()) m.note = no;
             else if (r.live) ask("Load slot " + std::to_string(r.number + 1) + "? What you did since your last save is lost.", ASK_LOAD, r.number);
@@ -654,8 +673,8 @@ void test_keys() {
 }
 #endif
 
-/* The menu over the frame. Leaves OpenGL as it was. */
-void blit(int fb_h, bool upload) {
+/* A picture over the frame; its corner is the lower left one, from there. Leaves OpenGL as it was. */
+void blit(GLuint what, const PsxMenuPicture &p, int fb_h, bool upload) {
     GLint program, vao, active, texture, sampler, unpack, row, align, view[4], src, dst, src_a, dst_a, eq, eq_a;
     glGetIntegerv(GL_CURRENT_PROGRAM, &program); glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
     glGetIntegerv(GL_ACTIVE_TEXTURE, &active); p_glActiveTexture(GL_TEXTURE0);
@@ -676,17 +695,17 @@ GL_FRAMEBUFFER_SRGB};
     glEnable(GL_BLEND);
     p_glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE);
     p_glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-    glBindTexture(GL_TEXTURE_2D, m.texture); p_glBindSampler(0, 0);
+    glBindTexture(GL_TEXTURE_2D, what); p_glBindSampler(0, 0);
     if (upload) {
         p_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0); glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m.w, m.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, m.px.data());
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, p.w, p.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, p.pixels);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
-    glViewport(0, fb_h - m.h * m.scale, m.w * m.scale, m.h * m.scale);
+    glViewport(p.x, fb_h - p.y - p.h * p.scale, p.w * p.scale, p.h * p.scale);
     p_glUseProgram(m.program); p_glUniform1i(m.place_of_t, 0);
     p_glBindVertexArray(m.vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -714,14 +733,47 @@ bool prepare(int fb_w, int fb_h, bool *redrawn) {
     if (*redrawn) { paint(fb_w, fb_h); last_w = fb_w; last_h = fb_h; m.dirty = false; }
     return true;
 }
+
+/* The captions: what a box says once more, in large plain letters on the side of the picture where the box is not. */
+bool caption(int fb_w, int fb_h, bool fresh, PsxMenuPicture *out, bool *redrawn) {
+    static unsigned was = 0;
+    static int w = 0, h = 0, columns_was = 0;
+    static std::vector<uint32_t> px;
+    if (m.open || fb_w < 100 || fb_h < 100) return false;
+    const int scale = std::max(1, fb_h / 220), columns = std::min(48, fb_w / scale / 8 - 4);
+    const unsigned now = bof4_caption_number();
+    *redrawn = fresh || now != was || columns != columns_was;
+    if (*redrawn) {
+        was = now; columns_was = columns;
+        const auto lines = bof4_caption_lines(columns);
+        w = h = 0;
+        if (!lines.empty()) {
+            for (const auto &l : lines) w = std::max(w, width(l) + 16);
+            h = (int)lines.size() * 12 + 12;
+            std::swap(px, m.px); std::swap(w, m.w); std::swap(h, m.h);
+            m.px.assign((size_t)m.w * m.h, rgba(0, 0, 0, 216));
+            for (size_t i = 0; i < lines.size(); ++i) write((m.w - width(lines[i])) / 2, 8 + 12 * (int)i, lines[i], rgba(255, 255, 255));
+            std::swap(px, m.px); std::swap(w, m.w); std::swap(h, m.h);
+        }
+    }
+    if (!h) return false;
+    *out = {px.data(), w, h, (fb_w - w * scale) / 2, bof4_caption_low() ? fb_h - (6 + h) * scale : 6 * scale, scale};
+    return true;
+}
 void on_draw(void *, int fb_w, int fb_h) {
     std::lock_guard<std::mutex> lock(m.mutex);
-    if (bool redrawn = false; prepare(fb_w, fb_h, &redrawn)) blit(fb_h, redrawn);
+    bool redrawn = false;
+    PsxMenuPicture words;
+    if (prepare(fb_w, fb_h, &redrawn)) blit(m.texture, {m.px.data(), m.w, m.h, 0, 0, m.scale}, fb_h, redrawn);
+    else if (caption(fb_w, fb_h, !m.caption, &words, &redrawn)) {
+        if (!m.caption) glGenTextures(1, &m.caption);
+        blit(m.caption, words, fb_h, redrawn);
+    }
 }
 int on_picture(void *, int fb_w, int fb_h, PsxMenuPicture *out) {
     std::lock_guard<std::mutex> lock(m.mutex);
     bool redrawn = false;
-    if (!prepare(fb_w, fb_h, &redrawn)) return 0;
+    if (!prepare(fb_w, fb_h, &redrawn)) return caption(fb_w, fb_h, false, out, &redrawn);
     *out = {m.px.data(), m.w, m.h, 0, 0, m.scale};
     return 1;
 }
@@ -739,7 +791,8 @@ void on_detach(void *) {
     if (m.program) p_glDeleteProgram(m.program);
     if (m.vao) p_glDeleteVertexArrays(1, &m.vao);
     if (m.texture) glDeleteTextures(1, &m.texture);
-    m.program = m.vao = m.texture = 0;
+    if (m.caption) glDeleteTextures(1, &m.caption);
+    m.program = m.vao = m.texture = m.caption = 0;
     m.dirty = true;
     if (m.host && !m.host->session_ending) return;      /* only another OpenGL context: the page that is open stays */
     m.host = nullptr;
@@ -750,7 +803,8 @@ void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if 
 
 #if !defined(PSX_NO_DEBUG_TOOLS)
 /* Tests only. "check W H" draws every line of every page for a window of that size and answers which texts touch each other or
- * leave the panel; "paint W H PAGE ROW FILE" writes one as RGBA. */
+ * leave the panel; "paint W H PAGE ROW FILE" writes one as RGBA; "caption W H FILE" does
+ * that with the captions. */
 std::string judge(const std::vector<Said> &all) {
     std::string found;
     for (size_t i = 0; i < all.size(); ++i) {
@@ -768,6 +822,14 @@ int command(const char *args, char *reply, int cap) {
     char what[16] = "", file[260] = "";
     int w = 0, h = 0, page = 0, row = 0;
     if (!m.host) { std::snprintf(reply, (size_t)cap, "not ready"); return 0; }
+    if (std::sscanf(args, "caption %d %d %259s", &w, &h, file) == 3) {
+        PsxMenuPicture p{};
+        bool redrawn;
+        if (!caption(w, h, true, &p, &redrawn)) { std::snprintf(reply, (size_t)cap, "none"); return 0; }
+        if (std::ofstream out(file, std::ios::binary); out) out.write((const char *)p.pixels, (std::streamsize)p.w * p.h * 4);
+        std::snprintf(reply, (size_t)cap, "%d %d %d %d %d", p.w, p.h, p.x, p.y, p.scale);
+        return 0;
+    }
     if (std::sscanf(args, "%15s %d %d %d %d %259s", what, &w, &h, &page, &row, file) < 3 || w < 100 || h < 100) { std::snprintf(reply, (size_t)cap, "check W H | paint W H PAGE ROW FILE"); return 0; }
     std::vector<Said> all;
     if (!std::strcmp(what, "paint")) {

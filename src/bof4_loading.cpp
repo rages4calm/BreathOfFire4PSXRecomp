@@ -8,6 +8,7 @@
  *
  * Quick transitions: the fades at a door and around the menu take half as many steps, and at a door the game does not wait for
  * the music to fade out over 16 steps. Fades that belong to a scene, a battle or an inn keep their time. */
+#include "bof4_music.h"
 #include "bof4_options.h"
 #include "cdrom.h"
 #include "cpu_state.h"
@@ -43,14 +44,18 @@ bool fast(void) {
     return s_fast;
 }
 
+/* A song the player chose from the jukebox is on its way: no wait for that either. */
+bool hurry(void) { return fast() || bof4_jukebox_waits(); }
+
 int load(CPUState *cpu) {
     const uint32_t file = cpu->gpr[4] & 0xFFFF, from = cpu->gpr[31];
     s_careful = from == kFullQueue || from == kFullQueueToo ? file : ~0u;
+    bof4_jukebox_load(file);
     return 0;
 }
 
 int sector(CPUState *) {
-    if (!fast()) return 0;
+    if (!hurry()) return 0;
     int room = 0, place = psx_mod_read_byte(kNext);
     while (place < kPlaces && room < kPlaces && psx_mod_read_byte(kQueue + (uint32_t)place) & 0x80) {
         room++;
@@ -91,7 +96,7 @@ struct Register {
 }  // namespace
 
 void bof4_loading_step(void) {
-    const int speed = fast() ? 0 : 1;                  /* 0: no wait at all */
+    const int speed = hurry() ? 0 : 1;                 /* 0: no wait at all */
     if (cdrom_get_game_speed() == speed) return;
     cdrom_set_instant_rate(kRate);
     cdrom_set_game_speed(speed);

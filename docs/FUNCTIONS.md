@@ -199,6 +199,15 @@ Grunts wait.
 In `AREAD036`, map 0x424, five rocks float in the lava. They have two layouts and change from one to the other in every random
 battle; the one at 16, 21 also rises then, with the party if it stands there, and that is the way up.
 
+### The sandflier **(ours)**
+
+Map `0824` is the ride through the desert. CIRCLE goes, CROSS brakes, left and right steer. The sandflier is at `80119394`
+(x) and `8011939C` (z), 0x10000 for a step; its heading is `801193CA`, of 0x1000, 0 to the south and 0x400 to the east; its
+speed is at `801F7BE4` (x) and +8 (z). `801F2080` moves it, `801F24D0` looks where it hit a wall. There are four ways, the
+one in use is `801F7C1C`, and each is a map of 22 x 22 bytes behind the table `801F745C`: 0 is open sand, 0x38 rock, the
+rest are pieces with walls, 16 steps wide. The little map on the screen shows the same with a dot for every 4 steps.
+`801F5E8C` gives the points.
+
 ## World map
 
 | Function | What | Seen in |
@@ -262,10 +271,37 @@ Hitting somebody with a skill takes one point away.
 | `80140B2C` | draw a line of text | everywhere |
 | `80141104` | draw a number | menus, battle |
 
-The open box is at the pointer `8011DECC`: +0 what it does (0 prints, 2 waits for a button, 3 is at the end), +0xC where
-the page began, +0x10 the letter it is at, +0x4E its pace. The game's setting is `8011AD74` (0 slow, 1 normal, 2 the whole
+There are two boxes, `8011DE2C` and `8011DE7C`, and `8011DECC` points at the one in use: +0 what it does (0 prints, 1 a
+short wait, 2 waits for the button that closes it, 3 turns the page, 4 and 5 a question, 6 a pause, 8 another box goes on),
++8 the text's number, +0xC where the page began, +0x10 the letter it is at, +0x14 the way back from a name put in, +0x1D how
+many letters there are so far, +0x4E its pace. It is closed when +0 is 2 and +1 is not 0. Where it stands is behind the
+pointer `8011DE24`, at +8 and +0xA. The game's setting is `8011AD74` (0 slow, 1 normal, 2 the whole
 page at once). For each, `801745FC` has how many steps pass between letters, and at +3 whether the next one follows at
 once **(ours)**.
+
+The letters are those of ASCII, but `_` is the zenny sign, `$` a full stop, `*` a times sign, byte 7F a quotation mark, `^`
+a wave, `{` an arrow, `|` a degree sign and `}` `~` a pair of brackets. Below 0x20 are the codes, handled by the table
+`80138AB8` **(ours)**:
+
+| Code | What |
+|---|---|
+| 00, 01, 02 | end, new line, new page |
+| 03, 04 n | the leader's name, somebody's name |
+| 05 n, 06 | colour, the colour before |
+| 07 n | a text put in by the scene, `8011A64C` + 32n |
+| 09 a b | the name of a thing: list a at `80021800` + word(`80021800` + 4a), entry b |
+| 0A n, 0F n, 1C n | a sound, a movement, a camera |
+| 0B, 16 n | a short wait, a pause |
+| 0C n, 18 a b | which box, go on in another box |
+| 10 n, 11 | pace, the pace before |
+| 12 n, 13 n, 15 n | a picture; 15 is a button: 0 circle, 1 cross, 2 triangle, 3 square |
+| 14 a b c | a question; its answers follow, with 01 between them |
+| 17 a b | who says it |
+| 19 a b | go on with another text |
+| 1A n | go on only if person n mod 16 is in place n / 16 of the party; if not, three bytes further |
+
+In battle `80140B2C` says everything. Who called it tells what it is: `801C36D0` a message, `801C21F0` the name of a skill,
+`801C2390` whose turn it is, `801CE984` what the fight brought, `801D0488` what was found **(ours)**.
 
 A button's name is never written out: a text always shows the sign out of the font, at 1002, 182 in video memory, circle,
 cross, triangle and square in a row, three words wide and 11 high. The world map's help has signs of its own **(ours)**.
@@ -380,6 +416,36 @@ The masters share one piece of code, `800F886C`, which twelve maps bring along. 
 from `8011B6A0`. `80193704` gives a name by kind and number (3 accessories, 4 skills), out of the table at `80021800`.
 `80191828` and `801917D4` test and set a bit.
 
+## Music **(ours)**
+
+`BIN/BGM/BGM000.EMI` to `BGM075.EMI` hold the songs, up to six in a file, in Sony's SEP form: the instruments, a table with
+8 bytes for each song (+0 bit 0 goes round for ever, +4 its number, +5 volume, +6 tempo), the notes, the samples. There are
+96 different songs; [MUSIC.md](MUSIC.md) lists them. Most files of the wilds hold a fight, its end and the song of the place.
+
+| Function | What |
+|---|---|
+| `80190FA4` | get the music file of a track, if another one is there; 1: it is on its way |
+| `80190F3C` | the same, wait for it, and start |
+| `80191018`, `801910C4` | start and stop a track |
+| `80191134`, `801911B4` | pause and go on, around a battle |
+| `80191274`, `801912B0`, `80191354` | volume; fade to (track, volume, steps); fade out (track, steps) |
+| `801CFE5C` | which tracks a place wants (map, section) |
+| `8018DF6C` | at a door: fade out what the next place does not want (track, second track, *what fades*) |
+| `8019092C` | a battle begins: pause the place's song, start song 0 of the same file |
+| `8013E320`, `8013E54C`, `8013E614`, `8013E6E8`, `8013E894`, `8013E978` | the layer below, by bank << 8 and song: start, stop, pause, go on, volume, fade |
+| `801596B4`, `8015AAEC`, `8015E344` | Sony's library: SsSepPlay, SsSepSetVol, the start of one note |
+
+| Where | What |
+|---|---|
+| `801A0E7C` | the 129 tracks: music file (0x10 is BGM000), bank and song |
+| `8019DE78`, `8019F478`, `8019FC18`, `801A0318` | the tracks of every AREAD, AREAS, AREAM and AREAE map: 8 sections of two pairs (track, 1: `801A0E30` has a list of conditions) |
+| `80116BCE` | the two tracks this place wants, 0xFF none |
+| `80116BD0`, `80116BDC` | the music file that is there; track 1 playing, track 1 paused, track 2 playing, track 2 paused |
+| `8017C8E0` | Sony's six running songs, 0xB0 bytes each: +4 where the notes begin plus 1, +0x58 volume left and right, +0x98 flags (1 plays, 2 paused) |
+
+In a script, `50 n` gets the music file for track n (FF: the place's own) and the next command waits for it, `52 n` starts
+it, `54 n n` changes what the place wants and `55` starts the place's own again.
+
 ## Picture and camera
 
 | Function | What |
@@ -446,4 +512,4 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 
 ## Not mapped yet
 
-Fishing, the raft, the sandflier and the chickens from within, the rest of Fou-Lu's part, and music.
+Fishing, the raft and the chickens from within, and the rest of Fou-Lu's part.

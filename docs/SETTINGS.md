@@ -60,6 +60,16 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Colour filter | **None** · Red-blind (protanopia) · Green-blind (deuteranopia) · Blue-blind (tritanopia) · See as red-blind · See as green-blind · See as blue-blind | Moves colours that are hard to tell apart. The last three show others what it is like. |
 | Filter strength | 25% · 50% · 75% · **100%** | How far the colours are moved. |
 
+## Reading
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Read text aloud | **Off** · On | A voice of your computer reads conversations, questions, shop talk, battle messages and level-ups. The next page cuts it off, and the game never waits for it. |
+| Voice | what is there on your computer | Every voice installed in Windows. More can be added in the Windows settings under Time & language, Speech. On Linux the desktop chooses the voice. |
+| Voice speed | Slow · **Normal** · Fast · Fastest | How fast the voice reads. |
+| Voice volume | 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the voice is, beside the game's own volume. |
+| Captions | **Off** · On | Shows the same text once more in large plain letters, above or below the game's own box. Works with or without the voice. |
+
 ## Game
 
 | Setting | Choices | What it does |
@@ -100,3 +110,9 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Cut scenes | **Off** · On | Brings back what was cut from two scenes: a joke at a guarded gate, and a killing in a castle late in the game. Safe with old saves. |
 | Dengeki Store | **Off** · On | Opens a cut shop with a lottery, in a wood south-west of Mt. Glom, once you know the way to the mountain. In English. Safe with old saves. |
 | Scias can Identify | **Off** · On | His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves. |
+
+## Packs
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Music pack | what is there on your computer | Other recordings in place of the game's music. Each folder in "music", beside the game, is one pack. Songs a pack does not have are played by the game. |

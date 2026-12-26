@@ -14,6 +14,8 @@ typedef struct Bof4Option {
     int count;
     const char *when, *when_values; /* only of use while option `when` has one of these values ("a|b") */
     int stick;                      /* 1: the stick's dead zone, 0 to 32767: chosen in percent, and other values are the player's own */
+    const char *folder;             /* its choices are also the folders in this one, beside the game: packs */
+    int voices;                     /* 1: its choices are also the voices of the computer */
     int clash;                      /* stays at its default while playing: 1 a hack, 2 any hack or translation, 3 a translation */
 } Bof4Option;
 

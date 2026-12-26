@@ -5,7 +5,7 @@ public sealed partial class GameAdapter
 {
     private const string CardFiles = "Memory cards";
 
-    public IReadOnlyList<LauncherTool> Tools => ReportTools.Concat(HackTools()).Concat(new[] { 1, 2 }.SelectMany(card => new[]
+    public IReadOnlyList<LauncherTool> Tools => ReportTools.Concat(HackTools()).Concat(PackTools()).Concat(new[] { 1, 2 }.SelectMany(card => new[]
     {
         new LauncherTool($"card.{card}.import", $"Memory card {card}: use a card file", $"{Contents(card)} Puts a card from another emulator or a card reader in its place (.mcr, .mcd, .mc, .srm, .gme or .vmp). Your saves are backed up first.",
             context => ImportCard(card, context)),

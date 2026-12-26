@@ -9,6 +9,7 @@
  * script of one of them ends early. While the map's people are put in place, that script is copied to free memory up to the cut,
  * and the rest is added there; nothing on the disc or in a save changes. The commands are in docs/FUNCTIONS.md. */
 #include "bof4_options.h"
+#include "bof4_voice.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
@@ -54,6 +55,7 @@ void sign(CPUState *cpu, const Sign &s, int x, int y, uint32_t level) {
 }
 
 int text(CPUState *cpu) {
+    bof4_voice_line(cpu);
     const uint32_t from = cpu->gpr[31];
     if (from < kWindow || from > kWindow + 0x800 || psx_mod_read_word(kWindow) != kWindowCode) return 0;
     const int x = (int16_t)cpu->gpr[4], y = (int16_t)cpu->gpr[5], n = (int)(cpu->gpr[18] & 0xFF);

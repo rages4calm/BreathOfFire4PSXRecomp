@@ -75,6 +75,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         };
         rows.AddRange(HackRows(hacks));
         rows.AddRange(options.All.Select(entry => entry.Row));
+        if (rows.FindLastIndex(row => options.Find(row.Id)?.Folder.Length > 0) is >= 0 and var last) rows.Insert(last + 1, PackRow(options));
         rows.AddRange(NativeConfig.KeyRows());
         var intros = new Dictionary<string, string>(options.Intros, StringComparer.Ordinal)
         {
@@ -119,6 +120,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         values[FolderId] = OptionValue.From(folder);
         values[DiscId] = OptionValue.From(Text(stored.Values, DiscId) ?? "");
         values[PlayId] = OptionValue.From(hacks.Find(Text(stored.Values, PlayId))?.Id ?? Unchanged);
+        FindPacks(folder);
         if (Usable(folder)) FollowDeadzone(profile, folder);
         var native = "none";
         readProblem = null;
@@ -149,7 +151,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     public override void ApplySettings(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values, string expectedRevision)
     {
-        values = TakeIn(values);
+        values = TakeInPack(TakeIn(values));
         var errors = OptionValidation.Validate(Definition, values).Concat(ValidateCustom(profile, values)).ToArray();
         if (errors.Length > 0) throw new SettingsValidationException(errors);
         Directory.CreateDirectory(ProfileDirectory(profile));

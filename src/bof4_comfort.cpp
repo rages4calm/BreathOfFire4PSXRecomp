@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "bof4_options.h"
+#include "bof4_voice.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
@@ -137,6 +138,7 @@ int clock_step(CPUState *) {
 
 /* Faster text: more letters in a step. Pauses, questions, the ends of pages and a pace the text itself asks for stay. */
 int letters(CPUState *cpu) {
+    bof4_voice_script();
     const int fast = s_text.now();
     const uint32_t own = psx_mod_read_byte(kPace), wait = kPaces + own, more = wait + 3;
     if (!fast || own > 1) return 0;                    /* the third choice of the game's menu is a page at once already */

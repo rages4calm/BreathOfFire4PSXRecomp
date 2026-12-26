@@ -25,14 +25,14 @@ def main(source, output):
         out.append("static const char *const labels_%d[] = {%s};" % (n, ", ".join(text(c[1]) for c in choices)))
         when, needs = next(iter(o["when"].items())) if o.get("when") else (None, [])
         clash = ("", "hack", "any", "translation").index(o.get("clash", ""))
-        rows.append("    {%s, %s, %s, %d, %d, %d, %s, values_%d, labels_%d, %d, %s, %s, %d, %d}," % (
+        rows.append("    {%s, %s, %s, %d, %d, %d, %s, values_%d, labels_%d, %d, %s, %s, %d, %s, %d, %d}," % (
             text(o["id"]), text(o["label"]), text(o["help"]), pages.index(o["page"]), o["store"] == "game",
             o["kind"] == "bool" or o.get("number", False), text(o["default"]), n, n, len(choices),
-            text(when) if when else "0", text("|".join(needs)) if when else "0", o.get("controllers", False), clash))
+            text(when) if when else "0", text("|".join(needs)) if when else "0", o.get("controllers", False), text(o["folder"]) if "folder" in o else "0", o.get("list") == "voices", clash))
     for o in data["options"]:
         for name in o.get("when", {}):
             assert name in seen, (o["id"], name)
-    out.append("static const Bof4Option kOptions[] = {")
+    out.append("static Bof4Option kOptions[] = {")
     out += rows + ["};", "static const char *const kPages[][2] = {"]
     out += ["    {%s, %s}," % (text(p["label"]), text(p["about"])) for p in data["pages"]] + ["};", ""]
     made = "\n".join(out)

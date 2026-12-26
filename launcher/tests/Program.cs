@@ -45,7 +45,7 @@ try
             Check(row.Label == option.GetProperty("label").GetString() && row.Section == pages[option.GetProperty("page").GetString()!] && row.Help == option.GetProperty("help").GetString()
                 && GameOptions.TextOf(row.DefaultValue) == option.GetProperty("default").GetString(), "row " + row.Id);
         }
-        Check(options.All.Count == listed.Count && adapter.Definition.Options.Count == listed.Count + 4 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder, the hacks and the keys");
+        Check(options.All.Count == listed.Count && adapter.Definition.Options.Count == listed.Count + 5 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder, the hacks, a new pack and the keys");
         foreach (var preset in adapter.Presets)
             foreach (var (id, value) in preset.Values)
                 Check(options.Find(id) is { } entry && OptionValidation.ValidateValue(entry.Row, value) is null, $"preset {preset.Id}: {id} is in options.json with this value");
@@ -488,7 +488,7 @@ try
         var context = new LauncherToolContext(profile, adapter.ReadSettings(profile).Values, null, null, default);
         LauncherTool Tool(string id) => adapter.Tools.Single(tool => tool.Id == id);
         var card = Path.Combine(folder, "saves", "card1.mcd");
-        Check(adapter.Tools.Count == 6 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
+        Check(adapter.Tools.Count == 7 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
         Directory.CreateDirectory(Path.GetDirectoryName(card)!);
         var old = PlayStationMemoryCard.Blank().ToBytes();
         old[5 * 8192] = 7;   // something to recognise it by
@@ -582,6 +582,45 @@ try
         foreach (var ground in new[] { theme.Background, theme.Surface })
             foreach (var ink in new[] { theme.Text, theme.Muted, theme.Accent })
                 Check(Contrast(ground, ink) >= 4.5, $"{ink} on {ground}: {Contrast(ground, ink):0.0}");
+    }
+    // ---- music packs
+    {
+        var folder = NewGame("packs");
+        var adapter = Adapter(folder, "packs-data");
+        var controller = new LauncherController(adapter);
+        string Zip(string name, params string[] files)
+        {
+            var path = Path.Combine(root, name);
+            using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+            foreach (var file in files) using (var to = new StreamWriter(zip.CreateEntry(file).Open())) to.Write("made up " + file);
+            return path;
+        }
+        IEnumerable<string> Choices() => adapter.Definition.Options.Single(row => row.Id == "packs.music").Choices!.Select(choice => choice.Value);
+        string Now(string id = "packs.music") => controller.Snapshot.Values[id].GetString()!;
+        string Add(string path) { controller.Commit(GameAdapter.PackId, OptionValue.From(path)); return Now(GameAdapter.PackId); }
+
+        Check(Choices().SequenceEqual(new[] { "off" }), "no packs at first");
+        Check(adapter.Definition.Options.Single(row => row.Id == GameAdapter.PackId).Section == "Packs", "adding one is on the Packs page");
+        Check(Add(Zip("songs.zip", "Piano/32 Sarai.ogg", "Piano/town-1.pcm", "Piano/cover.png", "Piano/readme.txt", "Piano/setup.exe")) == "" && Now() == "Piano", "a music pack is unpacked and chosen");
+        Check(Directory.GetFiles(Path.Combine(folder, "music", "Piano")).Select(Path.GetFileName).Order().SequenceEqual(new[] { "32 Sarai.ogg", "readme.txt", "town-1.pcm" }), "only music and texts are unpacked");
+        Check(File.ReadAllText(Path.Combine(folder, "bof4.ini")).Contains("Piano"), "the game is told");
+        Add(Zip("again.zip", "Piano/1.ogg"));
+        Check(Now() == "Piano (2)" && File.Exists(Path.Combine(folder, "music", "Piano", "32 Sarai.ogg")), "never over another pack");
+        Add(Zip("Loose songs.zip", "1.mp3", "2.mp3"));
+        Check(Now() == "Loose songs" && File.Exists(Path.Combine(folder, "music", "Loose songs", "2.mp3")), "loose files are named after the archive");
+        Fails(() => Add(Zip("bad.zip", "a/../../../out.ogg", "a/1.ogg")), "a file that wants out of its folder");
+        Check(!File.Exists(Path.Combine(root, "out.ogg")) && !Directory.EnumerateDirectories(Path.Combine(folder, "music"), ".new-*").Any(), "nothing is left of it");
+        Fails(() => Add(Zip("none.zip", "readme.txt", "a.png")), "a file without music");
+        running = true;
+        Fails(() => Add(Zip("late.zip", "1.ogg")), "adding a pack while the game runs");
+        running = false;
+        controller.Commit("packs.music", OptionValue.From("Piano"));
+        Directory.Delete(Path.Combine(folder, "music", "Piano"), recursive: true);
+        controller = new LauncherController(adapter);
+        Check(Now() == "off" && Choices().SequenceEqual(new[] { "off", "Loose songs", "Piano (2)" }), "a deleted pack is the game's own music again");
+        var opened = "";
+        GameAdapter.OpenFolder = path => opened = path;
+        Check((await adapter.Tools.Single(tool => tool.Id == "packs.open").RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default)))!.Succeeded && opened == Path.Combine(folder, "music"), "the folder is opened");
     }
     Console.WriteLine($"All {checks} checks passed.");
     return 0;

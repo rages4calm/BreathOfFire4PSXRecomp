@@ -1,6 +1,8 @@
 /* What this port does once in every step of the game. */
 #include <initializer_list>
+#include "bof4_music.h"
 #include "bof4_options.h"
+#include "bof4_voice.h"
 #include "bof4_walls.h"
 #include "cpu_state.h"
 #include "func_override.h"
@@ -15,7 +17,9 @@ int vsync(CPUState *cpu) {
     bof4_screen_step();
     bof4_picture_step();
     bof4_loading_step();
-    if (cpu->gpr[31] == kFrameWait) bof4_camera_step(), bof4_buttons_step(cpu), bof4_walls_step(cpu), bof4_cheats_step(), bof4_guide_step(), bof4_minigames_step();
+    if (cpu->gpr[31] == kFrameWait) bof4_camera_step(), bof4_buttons_step(cpu), bof4_walls_step(cpu), bof4_cheats_step(), bof4_guide_step(), bof4_minigames_step(), bof4_jukebox_step(cpu);
+    bof4_music_step();
+    bof4_voice_step();
     bof4_uncut_step();
     bof4_store_step();
     for (const uint32_t shortcut : {PSX_MOD_SHORTCUT_REWIND, PSX_MOD_SHORTCUT_SAVE_STATE_MENU, PSX_MOD_SHORTCUT_FAST_FORWARD, PSX_MOD_SHORTCUT_FAST_FORWARD_TOGGLE})

@@ -7,6 +7,7 @@ import math
 import struct
 
 import crane
+import sandflier
 import storeroom
 import thief
 import tower
@@ -23,7 +24,7 @@ FEN, SNAKE = (0x42D, 0x42E), 27
 POND, BANK = (0x40A, 0), (33, 30)                    # logs on the water before the Oracle of Wind's house; from here onto the first one
 BACK = 29, 51                                       # from here over the last one, back to where the pond is entered
 TOLD, CHANGING = 0x8011B7E8, 0x80114870              # bit 31: the elders have told the way to Mt. Glom; 4: the map changes
-BARE = SAND, crane.MAP                              # the compass is away there without a menu being open
+BARE = SAND, crane.MAP, sandflier.RIDE                              # the compass is away there without a menu being open
 PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
 
 
@@ -161,7 +162,15 @@ def plains(g):
     return "on"                                             # it takes longer than anything else
 
 
-GAMES = [contest, broker, wheel, crane.load, plains]
+def desert(g):
+    """The sandflier's ride from one wharf to the other."""
+    if g.u16(0x8011C944) != sandflier.RIDE or g.state()["mode"] != "field":
+        return False
+    sandflier.drive(g)
+    return "on"
+
+
+GAMES = [contest, broker, wheel, crane.load, plains, desert]
 
 
 def play(g):

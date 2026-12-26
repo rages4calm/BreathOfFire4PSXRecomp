@@ -1,16 +1,20 @@
 /* The option table, bof4.ini, and the first settings.toml. */
 #include "bof4_options.h"
+#include "bof4_voice.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -48,6 +52,36 @@ int index_of(const Bof4Option &o, const char *value) {
 
 bool fits(const Bof4Option &o, const std::string &value) { return index_of(o, value.c_str()) >= 0; }
 
+using Names = std::vector<std::pair<std::string, std::string>>;             /* the value and the words for it */
+
+/* What was found on this computer comes after the option's own choices. */
+void add_choices(Bof4Option &o, Names more) {
+    struct Kept { Names names; std::vector<const char *> values, labels; };
+    static std::deque<Kept> all;                       /* the option points into it */
+    Kept &kept = all.emplace_back();
+    kept.names = std::move(more);
+    kept.values.assign(o.values, o.values + o.count);
+    kept.labels.assign(o.labels, o.labels + o.count);
+    for (const auto &[value, label] : kept.names) { kept.values.push_back(value.c_str()); kept.labels.push_back(label.c_str()); }
+    o.values = kept.values.data();
+    o.labels = kept.labels.data();
+    o.count = (int)kept.values.size();
+}
+
+/* Packs: each folder in `folder` is one more choice, called what the folder is called. */
+void find_packs(Bof4Option &o) {
+    Names found;
+    std::error_code error;
+    for (const auto &entry : std::filesystem::directory_iterator(in_folder(o.folder), error))
+        if (entry.is_directory(error)) {
+            const auto letters = entry.path().filename().u8string();
+            const std::string name(letters.begin(), letters.end());
+            if (index_of(o, name.c_str()) < 0 && name[0] != '.') found.emplace_back(name, name);
+        }
+    std::sort(found.begin(), found.end());
+    add_choices(o, std::move(found));
+}
+
 /* False when another program holds bof4.ini. */
 bool take_file() {
     std::string text, line, section;
@@ -70,6 +104,7 @@ bool take_file() {
 void read_locked() {
     if (g_read) return;
     g_read = true;
+    for (auto &o : kOptions) if (o.folder) find_packs(o); else if (o.voices) add_choices(o, bof4_voices());
     g_shut = !take_file();
     if (g_shut) std::fprintf(stderr, "bof4: bof4.ini cannot be opened\n");
 }
@@ -161,6 +196,8 @@ void keep_log() {
 struct FirstSettings {
     FirstSettings() {
         keep_log();
+        std::error_code ignored;
+        std::filesystem::create_directories(in_folder("music"), ignored);    /* where packs go, there to be found */
         std::string text;
         if (psx::read_player_file(in_folder("settings.toml"), text) == psx::PlayerFile::Unreadable || !text.empty()) return;
         std::map<std::string, std::string> sections;
