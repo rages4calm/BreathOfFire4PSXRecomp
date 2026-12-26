@@ -242,7 +242,15 @@ spot `0831`, the Island of Fire, and eight small islands that are all map `0238`
 the Nameless Island with the herbs; it is there only once someone has told the party about it (story 42.128). The herbs are cut with Ryu's
 sword.
 
-### Fishing **(ours)**
+### The ferries of Shan River **(ours)**
+
+Map `0x434`, all in scripts. A lever at each landing calls its raft; the four rafts are things of kind 45, three cells wide,
+on ropes along z = 10, 16, 24 and 35. While CROSS is held a raft goes 1/32 of a cell a frame; the landing on the other side
+takes the party off by itself. Persons 1 and 2 are trunks that lie in wait at z = 43 and set off north at 1/16 of a cell a
+frame, one as the party boards the raft on the last rope, one when that raft has gone some eight cells. A trunk that meets
+the raft carries the party up to the bank with the chest instead of doing harm.
+
+## Fishing **(ours)**
 
 Its program is in the file of every fishing spot, at `801AA000`. What is seen are things of the usual list (`801192CC`, 0x9C bytes
 each, place at +0xC): the first is the lure, the second leads through a throw (byte `8011936C`: 0 aiming, 2 strength, 3 lure in the water).
