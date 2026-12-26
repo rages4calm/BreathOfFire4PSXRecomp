@@ -17,6 +17,10 @@ remote control and reads the game's own memory, so it knows where it is and what
 | `functions.py` | Plays short scenes and counts which of the game's functions run. The source of [docs/FUNCTIONS.md](../../docs/FUNCTIONS.md) |
 | `menu.py` | Opens the settings menu with keys, checks that nothing in it overlaps at any size of window, and that a changed option is written to its file |
 | `options.py` | Starts the game once for each choice of each picture option in the same scene and compares: does it do something, and is "off" exactly the original? |
+| `comfort.py` | Random battles, experience and money: every setting of these options against the same moment as shipped |
+| `smooth.py` | Smooth motion: is the picture drawn in between really half way? |
+| `tour.py` | Visits every map of the disc and takes a picture, to see that a picture option works everywhere |
+| `atlas.py` | Reads from the disc which map leads where |
 | `boot.py` | Starts the game and takes a picture every so often |
 
 `explore.py` knows no walkthrough. It has general rules instead: what it has not seen yet comes first, then things that

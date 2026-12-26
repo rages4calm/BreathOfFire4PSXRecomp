@@ -33,7 +33,7 @@ def write(folder, chosen):
             if value == "" or key == "controller.p1_deadzone":
                 continue
             section, name_ = key.split(".")
-            plain = store == "game" or option["kind"] == "bool" or option.get("type") in ("int", "float") or value.replace(".", "", 1).isdigit()
+            plain = store == "game" or option["kind"] == "bool" or option.get("number", False)
             parts.setdefault(section, []).append(f"{name_} = {value}" if plain else f'{name_} = "{value}"')
         text = "settings_format = 2\n\n" if store == "settings" else ""
         (folder / name).write_text(text + "\n".join(f"[{s}]\n" + "\n".join(rows) + "\n" for s, rows in parts.items()))

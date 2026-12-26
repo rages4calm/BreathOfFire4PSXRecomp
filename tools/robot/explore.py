@@ -6,11 +6,13 @@ A step of the story shows as a changed story bit, so nothing here needs to know 
 state (story_1, story_2, ...) in the work folder, and a later run can start from any of them.
 """
 import argparse
+import json
 import random
 import sys
 import time
 from pathlib import Path
 
+import atlas
 import barrels
 import bof4
 from bof4 import CHEST, WAYS, WORLD, Stuck
@@ -27,11 +29,16 @@ class Explorer:
         self.asking = set()                  # what asked a question: worth another answer
         self.quizzes = {}                    # what asked and has answers left to try: what another go costs
         self.tried, self.ever, self.visits, self.steps, self.random = {}, set(), {}, 0, random.Random(1)
+        self.entered = None                  # the last place that was entered
         self.here = self.back = None         # the map it is on, and the exit it came in by
         self.inside = set()                  # places on the world map that were entered or left
         self.skip = set()                    # maps there is no need to go to
+        self.plan, self.ways = [], {}        # where to go before anything else: (place on the world map, map or None); all exits
+        self.hops, self.keep = {}, None      # lifts and the like that led to another map: {here: {there: key}}; the file they are kept in
+        self.closed = set()                  # roads that turned out to be closed
         self.lifts, self.heard = set(), ""   # niches that led to another map; the last thing said in a long scene
         self.links, self.fresh = {}, {}      # which way led where, map by map; what there is to do and was never done
+        self.led = set()                     # who went first since the story last moved
         self.lost = {}                       # walks that ended half-way, as when a crate went down on the way
         self.last, self.start = game.story(), time.time()
 
@@ -49,6 +56,7 @@ class Explorer:
             return False
         self.steps += 1
         self.tried.clear()
+        self.led.clear()
         self.quizzes.clear()
         self.g.talks.clear()
         self.visits.clear()
@@ -74,8 +82,61 @@ class Explorer:
         """Fishing spots and places without a name can wait."""
         return 400 * (self.g.places().get(place, {}).get("name", "?") in ("?", "FishSpot"))
 
+    def planned(self, s):
+        """The next step to where the plan wants to go: the end of an option's key, or None."""
+        while self.plan:
+            place, to = self.plan[0]
+            if s["map"] == WORLD:
+                at, places = self.g.place(), self.g.places()
+                if at == place:
+                    return "enter", at
+                came, queue = {at: None}, [at]
+                for n in queue:
+                    for arrow, m in places.get(n, {}).get("to", {}).items():
+                        if m not in came and (n, arrow) not in self.closed:
+                            came[m] = n, arrow
+                            queue.append(m)
+                if place not in came:
+                    return None
+                while came[place][0] != at:
+                    place = came[place][0]
+                return "road", at, came[place][1]
+            here = s["map"], s["section"]
+            way = atlas.route(self.ways, here, to) if to else None
+            if way == [] or to is None and self.entered == place:
+                self.say(f"there: the plan was {self.plan.pop(0)}")
+                continue
+            way = way or atlas.route(self.ways, here, WORLD)
+            return way and (self.hops.get(here, {}).get(way[0]) or ("exit", way[0]))
+        return None
+
     def options(self):
         """What can be done here, cheapest first: (cost, key, action)."""
+        out, step = self.all_options(), self.planned(self.g.state())
+        if step:
+            fits = lambda key, what: key == step or what[0] == "exit" and step[0] == "exit" and (what[1]["to"], what[1]["section"]) in (step[1], *((0, n) for n in range(8) if step[1][0] == WORLD), *((1, n) for n in range(8) if step[1][0] == WORLD))
+            lost = step[0] == "exit" and not any(fits(key, what) for cost, key, what in out)       # it is a lift, not found yet: look for it here
+            out = sorted(((300 * self.tried.get(key, 0) - 50 if fits(key, what) else cost + 1500 * (lost and what[0] == "exit"), key, what)
+                          for cost, key, what in out), key=lambda o: o[0])
+        return out
+
+    def hop(self, key, here, to):
+        """A lift: from now on it is a way like any other, in later runs too."""
+        self.lifts.add(key)
+        self.hops.setdefault(here, {})[to] = key
+        self.ways.setdefault(here, []).append(to)
+        if to not in self.ways or here not in self.ways[to]:
+            self.ways.setdefault(to, []).append(here)            # there will be a way back
+        if self.keep:
+            self.keep.write_text(json.dumps([[a, b, k] for a, row in self.hops.items() for b, k in row.items()]))
+
+    def recall(self, keep):
+        """The lifts of earlier runs."""
+        self.keep, whole = keep, lambda v: tuple(map(whole, v)) if isinstance(v, list) else v
+        for here, to, key in map(whole, json.loads(keep.read_text())) if keep.exists() else ():
+            self.hop(key, here, to)
+
+    def all_options(self):
         g, s = self.g, self.g.state()
         here, (x, z), out = (s["map"], s["section"]), s["at"], []
         if s["map"] == WORLD:
@@ -151,6 +212,11 @@ class Explorer:
             cost = 280 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
             back = 400 * (abs(c[0] - self.entry[0]) + abs(c[1] - self.entry[1]) < 2)     # just come up with it
             out.append((self.tried.get(key, 0) * 1000 + cost + back + far, key, ("push", c, (sides[0] + 4) % 8)))
+        for c, side, d in g.gates():         # a doorway that is no exit: the way onto a lift, say
+            key = here, "gate", *c, side[2]
+            if key not in self.tried or key in self.lifts:
+                cost = 290 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
+                out.append((self.tried.get(key, 0) * 1000 + cost + abs(side[0] - x) + abs(side[1] - z), key, ("push", side, d)))
         for p in g.people():                 # a gondola is one of the "people", and is boarded from one side only
             if p["kind"] != "person" or p["talks"] or p["type"] in (CHEST, barrels.BARREL):
                 continue
@@ -202,11 +268,13 @@ class Explorer:
         if what[0] == "road":
             place = g.places()[what[2]]["name"]
             if g.road(what[1], what[2], what[3]) is False:
+                self.closed.add((g.place(), what[1]))
                 return f"no way to {place}"
             self.visits["place", g.place()] = self.visits.get(("place", g.place()), 0) + 1
             return f"the road to {place}" + ", meeting someone" * what[3]
         if what[0] == "enter":
-            self.inside.add(g.place())
+            self.entered = g.place()
+            self.inside.add(self.entered)
             g.enter()
             return "going in"
         if what[0] == "talk":
@@ -247,6 +315,22 @@ class Explorer:
             return f"walking {'north east south west'.split()[what[2] // 2]} at something from {what[1]}"
         return f"walking to {what[1]}"
 
+    def next_leader(self):
+        """Everything was tried once: let someone else go first and talk to everybody again. Guards make way for a princess."""
+        g = self.g
+        if g.state()["map"] == WORLD or not g.state()["free"]:
+            return False
+        self.led.add(g.u8(bof4.OBJECTS + g.u8(bof4.LEADER) * 0xFC + 0xC0))
+        for who in g.party():
+            if who not in self.led:
+                self.led.add(who)
+                if g.lead(who):
+                    self.tried = {key: n for key, n in self.tried.items() if key[1] != "talk"}
+                    self.ever = {key for key in self.ever if key[1] != "talk"}
+                    self.say(f"{NAMES[who]} goes first now")
+                    return True
+        return False
+
     def play(self, minutes):
         self.ready("the start")
         left = None                          # what was done last, and where: it may have led somewhere else
@@ -262,10 +346,10 @@ class Explorer:
                 raise Stuck("nothing to do here")
             start = self.g.state()
             here = start["map"], start["section"]
-            if left and left[0] != here and left[2] in ("exit", "push") and WORLD not in (here[0], left[0][0]):
+            if left and left[0] != here and (left[2] in ("exit", "push") or left[1][1] == "on") and WORLD not in (here[0], left[0][0]):
                 self.links.setdefault(left[0], {})[left[1], left[3]] = here
-                if left[2] == "push":
-                    self.lifts.add(left[1])  # a way like any other
+                if left[2] != "exit":
+                    self.hop(left[1], left[0], here)
                     self.visits[left[1]] = self.visits.get(left[1], 0) + 1
                     self.tried.pop(left[1], None)
             if here[0] != WORLD:
@@ -281,6 +365,8 @@ class Explorer:
                         options.insert(0, first)
                         break
             cost, key, what = options[0]
+            if cost > 1400 and self.next_leader():
+                continue
             if cost > 4000:
                 raise Stuck("everything here was tried four times and the story does not move")
             self.g.answer = self.tried.get(key, 0)      # the next answer each time
@@ -327,6 +413,7 @@ def main():
     p.add_argument("--name", default="story", help="how to name the states it saves")
     p.add_argument("--inside", type=int, nargs="*", default=[], help="places on the world map it knows already")
     p.add_argument("--skip", type=lambda n: int(n, 16), nargs="*", default=[], help="maps there is no need to go to")
+    p.add_argument("--go", nargs="*", default=[], help="go here first, in this order: PLACE or PLACE:MAP, as in 32:20d")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--peace", action="store_true", help="no random battles")
     p.add_argument("--cheat", action="store_true", help="weak enemies, a full party and few random battles")
@@ -336,6 +423,9 @@ def main():
         e = Explorer(g, a.name)
         e.inside |= {*a.inside}
         e.skip |= {*a.skip}
+        e.plan = [(int(p), int(m, 16) if m else None) for p, _, m in (go.partition(":") for go in a.go)]
+        e.ways = atlas.atlas(a.disc, a.work / "atlas.json") if e.plan else {}
+        e.recall(a.work / "lifts.json")
         try:
             e.play(a.minutes)
         except Stuck as why:

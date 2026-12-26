@@ -344,6 +344,8 @@ class Game:
         s, everyone = self.state(), self.people()
         people = [p for p in everyone if p["kind"] == "person"]
         key, start = (s["map"], s["section"], *(round(p["h"], 1) for p in people if p["type"] == 0)), (*s["at"], s["layer"])
+        if s["map"] in minigames.FEN:        # one can walk over the snakes, so it matters where they lie
+            key += tuple((round(p["x"]), round(p["z"])) for p in everyone if p["kind"] == "thing" and p["type"] == minigames.SNAKE)
         # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone, a crate let down
         if self._ground[0] != key or self._ground[1].floor(s["layer"]) != self.ground():
             self._ground = key, Ground(self.memory())
@@ -381,6 +383,17 @@ class Game:
         return [(x, z, n) for x, z in cells for n in {p[2] for p in came} if there((x, z, n)) >> 4 == 10
                 and any((x + a, z + b, n) in came for a, b in ((0, 0), *WAYS))]
 
+    def gates(self):
+        """Doorways the map's list of exits does not have, such as the way onto a lift: [(its cell, where to stand, which way to go)]."""
+        came, known, out = self._search()[0], {c for e in self.exits() for c in e["cells"]}, []
+        for n in {p[2] for p in came}:
+            w, h, codes = self._ground[1].floor(n)
+            for c in ((i % w, i // w) for i, code in enumerate(codes) if code >> 4 == 10):
+                sides = [(side, d) for d in range(0, 8, 2) if (side := (c[0] - WAYS[d][0], c[1] - WAYS[d][1], n)) in came]
+                if sides and c not in known:
+                    out.append((c, *sides[0]))
+        return out
+
     def sights(self):
         """What can be looked at or opened: [(its cell, where to stand (x, z, floor), which way to look)]."""
         came, out = self._search()[0], []
@@ -411,6 +424,7 @@ class Game:
 
     def run(self, way, cells):
         """Dash this many cells in one direction. Returns how many it was, or None when something else began."""
+        self.ran = way
         s = now = self.state()
         keys = self.button(4), *self.arrows(way)
         for _ in range(12):                  # turning round takes a moment
@@ -471,7 +485,15 @@ class Game:
         return False
 
     def _blocked(self, s, way):
-        """Remember a step that did not work, and look at the ground afresh: a bridge may be gone."""
+        """Remember a step that did not work, and look at the ground afresh: a bridge may be gone. Not when nobody may walk
+        just now, as while a snake crosses the swamp."""
+        if self.u16(FIELD_FLAGS) & 0x40:
+            for _ in range(200):
+                self.step(5)
+                if not self.u16(FIELD_FLAGS) & 0x40:
+                    break
+            self._ground = None, None
+            return
         self.walls[self._ground[0]].add(((*s["at"], s["layer"]), way))
         self._ground = None, None
 
@@ -509,6 +531,25 @@ class Game:
                     self._blocked(s, way[0])
                 else:
                     slowly = n
+        return False
+
+    def wade(self, *goals):
+        """go(), where something throws the party back that is not on the map, as beams of light do: each time, remember where
+        that was and look for a way round. None when something else began, or on another map."""
+        s = self.state()
+        here = s["map"], s["section"]
+        for _ in range(80):
+            got = self.go(*goals)
+            if got is not None:
+                return got
+            for _ in range(60):
+                s = self.state()
+                if s["free"] or (s["map"], s["section"]) != here:
+                    break
+                self.step(10)
+            if (s["map"], s["section"]) != here or not s["free"]:
+                return None
+            self._blocked(s, self.ran)
         return False
 
     def leave(self, *to, cells=None):
@@ -562,6 +603,23 @@ class Game:
             self.step(8)
             self.tap("TRIANGLE", 4, 60)
         return not self.state()["free"]
+
+    def shove(self, cell, way):
+        """Cray's skill with the button held: he only takes hold with the first press, and pushes for as long as it is down.
+        True when what he pushed has moved."""
+        if not (self.go(cell) and self.lead(2) and self.go(cell) and self.face(way)):
+            return False
+        self.step(8, "TRIANGLE")
+        self.step(30, "TRIANGLE")
+        at = self.state()
+        for _ in range(12):
+            self.step(10, "TRIANGLE")
+            now = self.state()
+            if now["free"]:
+                break
+        self.step(60)
+        now = self.state()
+        return (now["x"], now["z"]) != (at["x"], at["z"]) or now["at"] != tuple(cell[:2])
 
     def talk(self, slot):
         """Walk up to someone and talk. True when something came of it."""

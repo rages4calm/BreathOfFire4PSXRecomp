@@ -33,11 +33,14 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 
 | Function | What |
 |---|---|
+| `801396C8` | the main loop's own turn: waits for the picture (`80116B1C` screen blanks, 2 of 60 in a second), shows it, draws a random number, reads the controller, runs the tasks, counts the tick **(ours)** |
 | `80139BA8` | end of a frame: puts the drawing layers in order |
 | `801617B4`, `8016192C` | the library's VSync, and the loop inside it that waits for the next frame **(ours)** |
 | `8016F384` | next random number. The main loop asks for one every tick, so one tick more or less changes everything random after it |
 | `8013B6F4` | load a file from the disc, by number |
 | `8013EA54`, `8013F2D4` | play a sound, stop a sound |
+| `8018F150` | one step of the play time (`8011AD90`), and of the time left where there is a limit **(ours)** |
+| `8013A4AC` | a task gives way until the next tick **(ours)** |
 | `8018F474`, `8018F524`, `8018F880` | fade: draw it, one step of it, the menu's own |
 
 ## Field
@@ -87,13 +90,16 @@ the table at `0x801E327C`. The byte at +5, and for some the one at +6, picks the
 A gondola is a person in the map's list who never talks. The party boards it by walking at it from the one side that
 is open, not from the edge of the platform in front of it **(ours)**.
 
+Every cell the leader enters, `801D728C` takes one off the steps left to the next random battle **(ours)**.
+
 A jump, `801D7F8C` to `801D8324`, always goes three cells the way the ledge points, and goes on for three more from a
 stepping stone (ground `0xE4`). `80153958` tells whether it ends on another storey. The step on to a ledge with the
 direction held is what starts it.
 
 Ryu's skill is a swing of his sword: `801EE954`, and `801EE804` finds what it hits **(ours)**.
 
-Cray's skill, `801EFC84`, is also what pushes a barrel: `801DB9D8` is the barrel rolling, `801DBED8` its stop.
+Cray's skill, `801EFC84`, has two parts: the press takes hold (`801EF610`), and he pushes for as long as the button stays
+down, or the direction (`801EF738`). It is also what pushes a barrel: `801DB9D8` is the barrel rolling, `801DBED8` its stop.
 With two groups on one map, SELECT hands over to the other; the one that waits is kept at `0x8011B898`.
 
 ## People and their scripts
@@ -154,6 +160,13 @@ A map's colours stay at `0x80036400`, sixteen to a set, those of the faces at `0
 0x4000 further on, which is also the one that fades. The faces are at 962, 256 in video memory, ten steps wide and 48 high,
 six to a row. `8016BBBC` puts a picture in video memory: where (x, y, width, height, two bytes each), and the picture.
 
+### Snakes, beams and logs **(ours)**
+
+In Ahm Fen (maps `042D`, `042E`) the snakes are things of kind 27 that lie across the mud. One can walk over them until
+they move on; while one moves, bit 0x40 of `801172AA` stops the party. The walls of light on map `0430` throw the party
+back to where the room begins. The logs before the Oracle of Wind's house (map `040A`) are things of kind 6, two for each
+log. A log goes two cells at a time, only across its grain, until it meets the bank or another log.
+
 ### The lava in Mt. Glom **(ours)**
 
 In `AREAD036`, map 0x424, five rocks float in the lava. They have two layouts and change from one to the other in every random
@@ -197,10 +210,16 @@ The roads are drawn when the world map is loaded; a story bit that opens one cha
 | `8014C090` | open the message box with a message number | talk |
 | `8014C0DC` | find a message's text | talk, menus |
 | `8014C840` | one tick of the message box: prints letters, waits, turns the page, asks a question | talk |
+| `8014C884` | the next letters **(ours)** | talk |
 | `8014C464` | draw the message box | talk |
 | `801516EC` | draw the speaker's portrait | talk only |
 | `80140B2C` | draw a line of text | everywhere |
 | `80141104` | draw a number | menus, battle |
+
+The open box is at the pointer `8011DECC`: +0 what it does (0 prints, 2 waits for a button, 3 is at the end), +0xC where
+the page began, +0x10 the letter it is at, +0x4E its pace. The game's setting is `8011AD74` (0 slow, 1 normal, 2 the whole
+page at once). For each, `801745FC` has how many steps pass between letters, and at +3 whether the next one follows at
+once **(ours)**.
 
 ## Menus
 
@@ -253,6 +272,7 @@ Phases 0, 4 and 6 (`801AA9D0`, `801AB520`, `801CC804`) have not been seen runnin
 | `801DF3FC` | put a condition on the target | battle |
 | `801AF948`, `801BA12C`, `801BA1F0` | one tick of the numbers; of the effects | battle |
 | `801C37E8`, `801C38A8` | the health bars | battle |
+| `801C2924` | the bar beside an enemy that is being chosen, or a ? when +0x11D of its block is 0; during a combo the damage so far, below it **(ours)** | battle |
 | `801D24E0` | end of a round: commands and guards are cleared | foulu |
 
 An enemy's own block (`0x801C6EC0`, 0x1C8 bytes each) has its agility at +0xE2: with much of it, it parries again and
@@ -277,6 +297,7 @@ After the battle:
 | Function | What | Seen in |
 |---|---|---|
 | `801CCA50`, `801CCCC8`, `801CCD10` | experience: begin, show, count | battle |
+| `801CDDB0` | shares the experience out: who fought gets it at once, Ryu or Fou-Lu when away too, at least 1; the rest waits in six words at `801C8390` **(ours)** | battle |
 | `801CD518`, `801CD84C`, `801CD8AC` | money, then what the enemies dropped | battle |
 | `801956EC`, `80195358` | how much is missing to the next level; add experience to somebody | battle, special |
 
@@ -293,8 +314,27 @@ After the battle:
 | `8013AE34` | hand a finished piece to its drawing layer |
 | `80169E04`, `80169E34`, `8016C034` | the PlayStation library: set rotation, set position, draw everything |
 
-`80145C08` and `80149EE0` decide what is left out at the edges and behind walls. Widescreen and see-through walls
-start there.
+`80145C08` and `80149EE0` decide what is left out at the edges and behind walls.
+
+A picture is one long list, drawn from back to front. `801420A4` puts the whole scene on it, and works out the view for
+itself, so it can be called with another one. The camera's record is `80138168`: +0x24 how far it is tilted (0x9C0; 0x400
+is a quarter), +0x26 which way it looks (0x1000 is all the way round), +0x54 the matrix. The game has four views, at 0x200,
+0x600, 0xA00 and 0xE00, and L1 and R1 take 25 steps from one to the next. How far a map may be turned is a byte for each
+section, three bytes apart, at +0x30 of what `80116BE8` points to: 0xFF all round, odd two views, even one **(ours)**.
+
+How a map gets on the screen **(ours)**: `80143304` works out which cells are in sight and lists them in rows with
+`801434D4`, at most 64 (`0x8017C618`; count and next free one at `0x1F800090`, `0x1F8000E0`). Then `80143958` draws the
+floors of the rows and `80144800` their walls. A tile is 16 bytes; bit 0 of the first word says it has ground, and
+without ground the rest of that word is how many walls it has. Each square becomes a packet of 52 bytes at the cursor
+`0x1F80006C`, at most 1,024 for a picture. The camera's record is `0x80138168`; +0x7C and +0x7E are how far it sees,
+to the front and to the sides. People get their place on the screen in +4 and +6 of the record that `8014193C` draws,
+with the cursor `0x80116CC0`, and their shadow right after them.
+
+Each picture ends with a copy of two dots onto themselves (`0x8017C388`), from the library. The port leaves it out while
+smooth motion is on: those dots are part of the picture on the screen.
+
+Colours: `80036000` has 32 rows of 256, which go to rows 240 to 255 and 496 to 511 of video memory. The map's pieces use
+whole rows. Rows 501 to 503 are always empty **(ours)**.
 
 ## Memory
 
@@ -312,6 +352,7 @@ start there.
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |
 | `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand |
 | `8011DECC` | the open message box |
+| `8011DF48`, `8011DF4C` | experience and money of this battle, all together **(ours)** |
 | `8011DED4` | battle state: +0 phase, +15 command cursor |
 | `801C6EC0`, `801C79B8` | enemies (0x1C8 bytes each) and party in battle (0x1A4 bytes each) |
 | `800FAE9C`, `8011B728` | world map: the places (20 bytes each), the one the party is at |
