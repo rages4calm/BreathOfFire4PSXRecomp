@@ -510,7 +510,7 @@ class Game:
 
     def go(self, *goals, tries=120):
         """Walk to any of these cells, (x, z) or (x, z, floor). True there, False without a way, None when something else began."""
-        slowly = 0
+        slowly, slips = 0, set()
         for _ in range(8):                   # still gliding into a cell: a direction pressed now would go unheard
             if all(float(self.state()[k]).is_integer() for k in "xz"):
                 break
@@ -525,8 +525,8 @@ class Game:
                 continue
             self.quiet()
             s, n = self.state(), next((i for i, d in enumerate(way) if d != way[0]), len(way))
-            if slowly:
-                slowly, n = slowly - 1, 1
+            if slowly or ((*s["at"], s["layer"]), way[0]) in slips:
+                slowly, n = max(slowly - 1, 0), 1
             if way[0] > 7:
                 got = minigames.ride(self, (*s["at"], s["layer"]), self.over[0]) if way[0] == 24 else \
                     (self.climb if way[0] > 15 else self.jump)(way[0] % 8)
@@ -550,6 +550,7 @@ class Game:
                     self._blocked(s, way[0])
                 else:
                     slowly = n
+                    slips.add(((*s["at"], s["layer"]), way[0]))      # it may slide off somewhere else and come back here
         return False
 
     def wade(self, *goals):
