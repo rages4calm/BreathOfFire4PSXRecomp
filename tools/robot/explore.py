@@ -78,7 +78,8 @@ class Explorer:
                 old = 100 * self.visits.get(("place", n), 0) + 200 * (n in self.inside)
                 out.append((self.tried.get(key, 0) * 1000 + old + self.dull(n), key, ("road", arrow, n, False)))
                 key = "meet", g.place(), arrow
-                out.append((self.tried.get(key, 0) * 500 + 700, key, ("road", arrow, n, True)))
+                # somebody may wait on the road to a place nobody has been to
+                out.append((self.tried.get(key, 0) * 500 + (700 if old else 150), key, ("road", arrow, n, True)))
             key = "enter", g.place()
             old = 500 * (g.place() in self.inside)       # first where nobody has been yet
             out.append((self.tried.get(key, 0) * 1000 - 10 + old + self.dull(g.place()), key, ("enter",)))
@@ -154,8 +155,8 @@ class Explorer:
             g.enter()
             return "going in"
         if what[0] == "talk":
-            g.talk(what[1])
-            return f"talking to {what[1]}"
+            self.fine = g.talk(what[1])
+            return f"talking to {what[1]}" + " in vain" * (not self.fine)
         if what[0] == "group":
             g.tap("SELECT", 4, 60)
             return "changing over to the other group"
@@ -200,8 +201,11 @@ class Explorer:
             if self.g.cheat:
                 self.g.heal()
                 self.g.peace = self.random.random() > 0.1       # now and then a random fight, not at every step
+            self.fine = True
             why = self.act(what)
-            if what[0] in ("walk", "look") and self.g.state()["at"] != what[1][:2] and self.lost.get(key, 0) < 3:
+            if what[0] in ("walk", "look") and self.g.state()["at"] != what[1][:2]:
+                self.fine = False
+            if not self.fine and self.lost.get(key, 0) < 3:
                 self.lost[key] = self.lost.get(key, 0) + 1
                 self.tried[key] -= 1
                 if not self.tried[key]:

@@ -3,6 +3,8 @@ when the party can walk.
 
 Where each one keeps its state comes from the documentation of bof4-recomp.
 """
+import thief
+
 CONTEST_CALL, CONTEST = 0x801FA718, 0x801FA810      # drinking in Sarai's tavern: +0 the phase (2: pick a drink), +4 the last one
 BROKER_PHASES, BROKER = 0x801F26B4, 0x801F26D4      # guessing the price of what a man in Sarai knows
 SAND = 0x41D                                        # looking for things in the sand with a shovel and a dog
@@ -119,6 +121,6 @@ def walk(g):
         return False
     g.playing = True
     try:
-        return trap(g) or dig(g) or mist(g)
+        return trap(g) or dig(g) or mist(g) or thief.catch(g)
     finally:
         g.playing = False

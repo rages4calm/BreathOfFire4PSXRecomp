@@ -91,6 +91,8 @@ With two groups on one map, SELECT hands over to the other; the one that waits i
 | `801DC798` | runs an object's script, one command after the other | talk, broker |
 | `801E1288` | a script's question: is this part of the story done, which section is this, who leads? | contest, meeting |
 | `80191828`, `801917D4` | read a story flag; set one | contest, handle |
+| `801D0C04`, `801D09C8` | CROSS on the map: looks one cell ahead, then to either side by one and two eighths of a turn; whoever is less than a cell from there is talked to. While walking this happens only on the tick a cell is reached **(ours)** | tag, thief |
+| `80153690`, `80153740`, `801535D8` | is someone in the way of this step: people; the party; do these two boxes touch **(ours)** | tag, thief |
 | `801DAC08`, `801DAAC0` | talking to whoever the leader faces; a talk that starts a script instead of a text | contest, shop |
 | `801E1610`, `801E0854`, `801E0944`, `801E0598` | put one more person on the map: a free slot, the kinds of people, the first values | contest |
 | `801DB45C`, `801DB2C8` | wandering about: when to take a step, the step | broker, shop |
@@ -122,6 +124,9 @@ things, +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts
 | `801F0E54`, `801F0F94` | the woods by Kyria: an apple on a stump brings a beast that leaves a trail; the first waits for the beast, the second lights up its tracks one after the other **(ours)** | stump; trail |
 | `801F1160` | the woods: make one square of ground this bright **(ours)** | trail only |
 | `801F17BC` | the woods: dizzy from a rock on a rope, until the direction buttons have shaken it off **(ours)** | dizzy |
+| `801F0804` | Synesta: the child who plays tag. He looks two cells ahead and turns when the leader is within two cells of that point **(ours)** | tag only |
+| `801F0804` | the thief's hideout: where he runs. Four walks of 7 steps in his mind, he takes the one that ends farthest from the leader; twice as fast within 4 cells. `tools/robot/thief.py` is the same in Python **(ours)** | thief only |
+| `801541E0` | a quick distance without a square root **(ours)** | thief |
 
 ## Text
 

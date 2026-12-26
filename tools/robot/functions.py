@@ -93,6 +93,8 @@ SCENES = {
     "dizzy": ("wood_stuck", lambda g: g.play_on(300)),
     "stump": ("tracks", lambda g: (g.talk(2), g.play_on(3000))),
     "trail": ("follow", lambda g: g.step(240)),
+    "tag": ("chase", lambda g: g.step(240)),
+    "thief": ("thief", lambda g: g.play_on(20000)),
     "title": (None, lambda g: g.title()),
     "load": (None, lambda g: g.load_game(1)),
 }
