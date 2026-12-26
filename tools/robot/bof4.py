@@ -655,9 +655,11 @@ class Game:
             p = next((p for p in self.people() if p["kind"] == "person" and p["slot"] == slot), None)
             if not p:
                 return False
-            at = round(p["x"]), round(p["z"])
+            at, high = (round(p["x"]), round(p["z"])), self.heights()
             for far in 1, 2:                 # 2: over a counter
-                beside = [(at[0] - far * dx, at[1] - far * dz, p["layer"]) for dx, dz in WAYS[::2]]
+                beside = [(at[0] - far * dx, at[1] - far * dz) for dx, dz in WAYS[::2]]
+                floors = {p["layer"]} if any((*c, p["layer"]) in high for c in beside) else {c[2] for c in high}
+                beside = [(*c, n) for c in beside for n in floors if n == p["layer"] or abs(high.get((*c, n), 999) - p["h"]) < 1.5]
                 got = self.go(*(c for c in beside if vain.count((at, c[:2])) < 2))
                 if got is not False:
                     break

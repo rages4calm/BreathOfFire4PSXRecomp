@@ -38,6 +38,8 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 | `801617B4`, `8016192C` | the library's VSync, and the loop inside it that waits for the next frame **(ours)** |
 | `8016F384` | next random number. The main loop asks for one every tick, so one tick more or less changes everything random after it |
 | `8013B6F4` | load a file from the disc, by number |
+| `8013B86C`, `8013C3E8` | a sector is there: put it on the queue; once a tick: take everything off the queue. It has 24 places; when it is full, or a sector is bad, the file is loaded again from its start **(ours)** |
+| `8018DE00`, `8018E068` | a map is there: fade in; doors, the menu and the way back: the music fades out over 16 ticks (`80116BD4`), the picture goes dark, then the map is loaded **(ours)** |
 | `8013EA54`, `8013F2D4` | play a sound, stop a sound |
 | `8013B2C4`, `8013AFA4` | reads the controllers; what one of them sent, a 0 for every pressed button. The result is at `80116D36`, held, and `80116D3A`, just pressed **(ours)** |
 | `8018F150` | one step of the play time (`8011AD90`), and of the time left where there is a limit **(ours)** |
@@ -383,6 +385,7 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 |---|---|
 | `80114850`, `80114870` | game mode; what the field is doing (0 walking, 2 message, 4 changing map) |
 | `80116B20` | the game's tick counter |
+| `8011C998` | the file being loaded: number, part; +4 and +5 the places on the queue to take from and to fill, +6 state (1 start, 2 reading, 3 all read, 4 done), +0x14 ticks without a sector, +0x1C the places, 0x80 for a free one **(ours)** |
 | `8011C944`, `8011C946`, `8011C954` | map, section, the map's data |
 | `80116FB0` | the party on the map, 0xFC bytes each. +4 state (1 standing, 8 idle), +0x4C facing |
 | `801172AF`, `801172A7` | who leads; steps left to the next battle |

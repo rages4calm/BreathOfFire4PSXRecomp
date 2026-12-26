@@ -51,6 +51,8 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Battle speed | **Original** · 2x · 3x · 4x | How fast attacks and magic play out. Choosing commands and the music keep their speed. |
 | Text speed | **Original** · Fast · Instant | How fast people talk. Original is what you choose in the game's own menu. Pauses in a scene stay as they were written. |
 | Enemy HP | **Original** · Always a bar · Bar and number | What you see of an enemy while you choose whom to attack. The game shows a bar, and a ? for some. |
+| Loading | **Original** · Fast | Fast leaves out the wait for the disc drive, so the start, doors, menus and battles come sooner. Speech and movies keep their time. The game counts on while it waits, so random battles can come at other steps. |
+| Transitions | **Original** · Quick | Quick makes the dark at doors and around the menu shorter. Scenes of the story keep their time. |
 | Descriptions | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
 | Save anywhere | **Off** · On | Save in the game's own menu works wherever that menu opens, not only on the world map. Save states work everywhere without this. |
 | Reduce flashing | **Off** · On | Darkens the picture when a large part of it flashes. Lowers the risk for people sensitive to light, but cannot promise the game is safe. |

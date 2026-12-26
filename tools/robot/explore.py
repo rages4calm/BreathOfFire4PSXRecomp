@@ -231,6 +231,9 @@ class Explorer:
                 if near_it and (key not in self.tried or key in self.lifts):
                     cost = 285 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
                     out.append((self.tried.get(key, 0) * 1000 + cost + abs(near_it[0][0] - x) + abs(near_it[0][1] - z), key, ("push", near_it[0], d)))
+        if here[0] == barrels.ISLAND and max(heights.values()) < 6 and barrels.ORB in heights:
+            key = here, "island"
+            out.append((self.tried.get(key, 0) * 700 + 100, key, ("island",)))
         for n, c, d in tower.ledges(g):      # to be jumped from, with the wind and without
             for wind in 1, 0:
                 key = here, "leap", n, wind
@@ -311,8 +314,11 @@ class Explorer:
             self.visits[what[2]] = self.visits.get(what[2], 0) + 1
             return f"the way to {e['to']:04x}.{e['section']}"
         if what[0] == "clear":
-            done = barrels.clear(g, what[1]["cells"]) and g.leave(door=what[1]) is not False
+            was = g.state()["map"]
+            done = barrels.clear(g, what[1]["cells"]) and (g.state()["map"] != was or g.leave(door=what[1]) is not False)
             return f"pushing barrels out of the way to {what[1]['to']:04x}" + " in vain" * (not done)
+        if what[0] == "island":
+            return "stopping the island" + " in vain" * (not barrels.island(g))
         if what[0] == "look":
             g.use(what[1], what[2])
             return f"looking {'north east south west'.split()[what[2] // 2]} from {what[1]}"

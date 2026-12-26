@@ -76,7 +76,7 @@ def slope(g):
             ball = roll(g, ball, d)
             if not ball:
                 break
-    return True
+    return g.leave(0x805) is not False       # the balls are back in their places after the next visit
 
 
 def clear(g, cells):
@@ -104,4 +104,21 @@ def clear(g, cells):
         g.step(40)
         if g.state()["at"] != b[:2]:
             never.add((b, d))
+    return False
+
+
+ISLAND, ORB = 0x48C, (8, 19, 0)              # Ershin's dream
+
+
+def island(g):
+    """An island turns past a ledge, and an orb at the ledge stops it and lets it go. It stops at four places: at three
+    only the way around it can be reached, at the fourth the top as well."""
+    for n in range(16):
+        if not g.go(ORB):
+            return False
+        g.face(2)
+        g.tap("CROSS", 4, 90)                # it goes on to the next stop
+        if max(g.heights().values()) > 6:
+            return True
+        g.tap("CROSS", 4, 50 + 25 * (n % 5))
     return False

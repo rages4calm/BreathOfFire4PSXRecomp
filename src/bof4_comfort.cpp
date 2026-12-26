@@ -189,6 +189,10 @@ struct Register {
 int bof4_comfort_wait(CPUState *cpu) {
     static unsigned turn = 0;
     if ((int32_t)cpu->gpr[4] < 0 || cpu->gpr[4] == 1) return 0;        /* only asks how late it is */
+    if (const int blanks = cpu->gpr[31] == kFrameWait ? bof4_loading_blanks() : -1; blanks >= 0) {
+        cpu->gpr[2] = cpu->gpr[4] = 0;                 /* 0: only until the next blank */
+        return !blanks;
+    }
     const unsigned times = cpu->gpr[31] == kFrameWait ? pace() : 1;
     if (times == 1) {
         psx_mod_set_guest_cycle_scale_gate(0);
