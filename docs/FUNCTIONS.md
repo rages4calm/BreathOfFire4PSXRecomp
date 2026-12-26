@@ -263,6 +263,20 @@ drain; 15 = the water is high. Opening 12 or 13 lets the water in, 14 lets it ou
 is open. High and low water are 1.25 cells apart, so boxes are pushed from the ledges at high water and walked on at low water. A raised
 gate stands level with its towers: `801F166C` and `801F1790` keep the party on top of it.
 
+### Chasing the chickens of Pauk **(ours)**
+
+Map `0x843`, code in AREAE067. Each chicken decides at every cell what to do next (`801F0898`). Farther than five cells from the party
+it strolls at random. Nearer, it tries four ways of four cells each, looking for its next step in the orders at `801F1CA4`, and takes the
+way that ends farthest from the party: in the open that is straight away from it, along the longer of the two axes. Within three cells it
+runs faster. So a chicken is steered from behind, five cells off. Tak is the first of the twenty.
+
+| Address | What |
+|---|---|
+| `801F1174` | one of them is in the coop: it gets the next place in the row of those caught. When it was Tak, the gate shuts |
+| `8011B7A6` | how many are in the coop |
+| `801F1F58` | points: 2,000 for Tak, 100 for each other one, then the bonus under "Game points" |
+| `801F15BC` | the end; story 17.11, 12, 13 and 14 = at least two, five, ten and fifteen caught |
+
 ## Fishing **(ours)**
 
 Its program is in the file of every fishing spot, at `801AA000`. What is seen are things of the usual list (`801192CC`, 0x9C bytes
@@ -602,4 +616,4 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 
 ## Not mapped yet
 
-The raft and the chickens from within, which fish lives where, and the rest of Fou-Lu's part.
+The raft from within, which fish lives where, and the rest of Fou-Lu's part.

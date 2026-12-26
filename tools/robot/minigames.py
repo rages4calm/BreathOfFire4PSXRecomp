@@ -9,6 +9,7 @@ import struct
 import angler
 import crane
 import ferry
+import herder
 import mast
 import sandflier
 import ship
@@ -193,7 +194,7 @@ def sea(g):
     return True
 
 
-GAMES = [ferry.ride, mast.contest, contest, broker, wheel, crane.load, plains, desert]
+GAMES = [ferry.ride, herder.play, mast.contest, contest, broker, wheel, crane.load, plains, desert]
 
 
 def play(g):

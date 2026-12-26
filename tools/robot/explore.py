@@ -212,11 +212,12 @@ class Explorer:
                 key = here, "cell", *b
                 if b[0] == size and d >= 0:
                     out.append((cost + 400 * (key in self.ever) + d, key, ("walk", c)))
+        out_there = {c for e in g.exits() for c in e["cells"]}
         for c in heights:                    # a niche: open on one side only, it may lead on to something, such as a lift
             sides = [d for d in range(0, 8, 2) if (c[0] + WAYS[d][0], c[1] + WAYS[d][1], c[2]) in heights]
             key = here, "niche", *c
             far = abs(c[0] - x) + abs(c[1] - z)
-            if len(sides) != 1 or key in self.tried and key not in self.lifts:
+            if len(sides) != 1 or key in self.tried and key not in self.lifts or (c[0] - WAYS[sides[0]][0], c[1] - WAYS[sides[0]][1]) in out_there:
                 continue
             cost = 280 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
             back = 400 * (abs(c[0] - self.entry[0]) + abs(c[1] - self.entry[1]) < 2)     # just come up with it
