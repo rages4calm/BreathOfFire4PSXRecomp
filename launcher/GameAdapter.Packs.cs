@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Companion.Launcher.Core;
 
-/// <summary>The "Packs" page: music made by other players, and adding one.</summary>
+/// <summary>The "Packs" page: pictures and music made by other players, and adding one.</summary>
 public sealed partial class GameAdapter
 {
     public const string PackId = "packs.file";
@@ -11,7 +11,7 @@ public sealed partial class GameAdapter
     {
         var page = options.All.First(entry => entry.Folder.Length > 0).Row.Section;
         return OptionDefinition.FilePath(PackId, page, "Add a pack", "", PathPicker.File("Packs", "zip", "7z"),
-            "The .zip or .7z you downloaded. The launcher unpacks it and chooses it.");
+            "The .zip or .7z you downloaded. The launcher sees by itself whether it holds pictures or music.");
     }
 
     /// <summary>The packs in the game folder become the choices of their rows.</summary>
@@ -27,24 +27,25 @@ public sealed partial class GameAdapter
         if (Text(values, PackId) is not { Length: > 0 } path) return values;
         var folder = Text(values, FolderId) ?? "";
         RequireWritable(folder, "adding a pack");
-        string added;
+        (string Kind, string Name) added;
         try { added = Packs.Add(folder, path); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { throw new SettingsValidationException(new[] { error.Message }); }
         FindPacks(folder);
         return new Dictionary<string, JsonElement>(values, StringComparer.Ordinal)
         {
-            [PackId] = OptionValue.From(""), [options.All.First(entry => entry.Folder == Packs.Music).Id] = OptionValue.From(added),
+            [PackId] = OptionValue.From(""), [options.All.First(entry => entry.Folder == added.Kind).Id] = OptionValue.From(added.Name),
         };
     }
 
     private IEnumerable<LauncherTool> PackTools()
     {
-        yield return new("packs.open", "Open the folder with your packs", "Every folder in \"music\" is one pack. Delete a pack's folder to remove it.", context =>
+        yield return new("packs.open", "Open the folder with your packs", "Every folder in \"pictures\" or \"music\" is one pack. Delete a pack's folder to remove it.", context =>
         {
             var folder = CurrentFolder(context.Profile);
             if (!HoldsGame(folder)) return Task.FromResult(LauncherToolResult.Failure("Set the Game folder on the Disc page first."));
-            OpenFolder(Directory.CreateDirectory(Path.Combine(folder, Packs.Music)).FullName);
-            return Task.FromResult(LauncherToolResult.Success("The folder with your packs is open."));
+            foreach (var kind in new[] { Packs.Pictures, Packs.Music }) Directory.CreateDirectory(Path.Combine(folder, kind));
+            OpenFolder(folder);
+            return Task.FromResult(LauncherToolResult.Success("The game folder is open. The packs are in \"pictures\" and \"music\"."));
         });
     }
 

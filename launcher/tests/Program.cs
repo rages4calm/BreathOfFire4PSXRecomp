@@ -594,7 +594,7 @@ try
             foreach (var ink in new[] { theme.Text, theme.Muted, theme.Accent })
                 Check(Contrast(ground, ink) >= 4.5, $"{ink} on {ground}: {Contrast(ground, ink):0.0}");
     }
-    // ---- music packs
+    // ---- picture and music packs
     {
         var folder = NewGame("packs");
         var adapter = Adapter(folder, "packs-data");
@@ -619,9 +619,16 @@ try
         Check(Now() == "Piano (2)" && File.Exists(Path.Combine(folder, "music", "Piano", "32 Sarai.ogg")), "never over another pack");
         Add(Zip("Loose songs.zip", "1.mp3", "2.mp3"));
         Check(Now() == "Loose songs" && File.Exists(Path.Combine(folder, "music", "Loose songs", "2.mp3")), "loose files are named after the archive");
+        Check(Now("packs.pictures") == "off", "music is not taken for pictures");
+        Add(Zip("Bright.zip", "a.png", "deep/b.png"));
+        Check(Now("packs.pictures") == "Bright" && File.Exists(Path.Combine(folder, "pictures", "Bright", "replacements", "a.png")) && File.Exists(Path.Combine(folder, "pictures", "Bright", "replacements", "deep", "b.png")), "loose pictures go where the game looks");
+        Add(Zip("x.zip", "Sharp/replacements/one.png", "Sharp/dumps/two.png", "Sharp/readme.txt"));
+        Check(Now("packs.pictures") == "Sharp" && File.Exists(Path.Combine(folder, "pictures", "Sharp", "replacements", "one.png")) && !Directory.Exists(Path.Combine(folder, "pictures", "Sharp", "dumps")), "a finished pack keeps its shape, without the game's own pictures");
+        Add(Zip("z.zip", "SLUS-01324-texture-replacements/Hashes.ini", "SLUS-01324-texture-replacements/p/1.png"));
+        Check(File.Exists(Path.Combine(folder, "pictures", "SLUS-01324-texture-replacements", "p", "1.png")), "a pack of another emulator stays as it is");
         Fails(() => Add(Zip("bad.zip", "a/../../../out.ogg", "a/1.ogg")), "a file that wants out of its folder");
         Check(!File.Exists(Path.Combine(root, "out.ogg")) && !Directory.EnumerateDirectories(Path.Combine(folder, "music"), ".new-*").Any(), "nothing is left of it");
-        Fails(() => Add(Zip("none.zip", "readme.txt", "a.png")), "a file without music");
+        Fails(() => Add(Zip("none.zip", "readme.txt")), "a file without a pack");
         running = true;
         Fails(() => Add(Zip("late.zip", "1.ogg")), "adding a pack while the game runs");
         running = false;
@@ -631,7 +638,7 @@ try
         Check(Now() == "off" && Choices().SequenceEqual(new[] { "off", "Loose songs", "Piano (2)" }), "a deleted pack is the game's own music again");
         var opened = "";
         GameAdapter.OpenFolder = path => opened = path;
-        Check((await adapter.Tools.Single(tool => tool.Id == "packs.open").RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default)))!.Succeeded && opened == Path.Combine(folder, "music"), "the folder is opened");
+        Check((await adapter.Tools.Single(tool => tool.Id == "packs.open").RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default)))!.Succeeded && opened == folder, "the folder is opened");
     }
     Console.WriteLine($"All {checks} checks passed.");
     return 0;

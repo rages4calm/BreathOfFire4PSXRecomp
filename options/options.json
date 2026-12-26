@@ -9,7 +9,7 @@
     {"id": "game", "label": "Game", "about": "A guide, starting up, rewinding and other helpers."},
     {"id": "cheats", "label": "Cheats", "about": "An easier game. As shipped, all of it is off, and it can be switched back at any time."},
     {"id": "uncut", "label": "Uncut", "about": "What was left out of the English version, back in its place."},
-    {"id": "packs", "label": "Packs", "about": "Music made by other players, in place of the game's own. No pack comes with the game."},
+    {"id": "packs", "label": "Packs", "about": "Pictures and music made by other players, in place of the game's own. No pack comes with the game."},
     {"id": "retroachievements", "label": "RetroAchievements", "about": "Earn the achievements for Breath of Fire IV on retroachievements.org while you play, in Casual mode. New, and not yet proven with a real unlock."}
   ],
   "options": [
@@ -201,6 +201,11 @@
       "help": "Opens a cut shop with a lottery, in a wood south-west of Mt. Glom, once you know the way to the mountain. In English. Safe with old saves." },
     {"id": "uncut.identify", "clash": "translation", "page": "uncut", "label": "Scias can Identify", "kind": "bool", "store": "game", "default": "false",
       "help": "His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves." },
+    {"id": "packs.pictures", "page": "packs", "label": "Picture pack", "kind": "choice", "store": "game", "default": "off", "folder": "pictures",
+      "choices": [["off", "The game's own"]],
+      "help": "New pictures for people, places and menus. Each folder in \"pictures\", beside the game, is one pack. A change shows from the next place you enter. Smooth motion is off while a pack is on." },
+    {"id": "packs.collect", "page": "packs", "label": "Collect pictures", "kind": "bool", "store": "game", "default": "false",
+      "help": "For making a pack: every picture you come across is saved in \"dumps\" in the pack's folder, or in \"pictures/My pack\"." },
     {"id": "packs.music", "page": "packs", "label": "Music pack", "kind": "choice", "store": "game", "default": "off", "folder": "music",
       "choices": [["off", "The game's own"]],
       "help": "Other recordings in place of the game's music. Each folder in \"music\", beside the game, is one pack. Songs a pack does not have are played by the game." },

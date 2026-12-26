@@ -315,7 +315,7 @@ class Game:
     def exits(self):
         """The ways out of this section: where to, the cells that lead there, and the floor when it is only for one."""
         rows, at = [], self.u32(self.u32(self.u32(HEADER)) + 4 * self.u8(SECTION))
-        for i in range(64):
+        for i in range(64) if at else ():     # a section that only a lift leads out of has no list
             to, section, flags, x, z, ax, az, count, facing = struct.unpack("<HBBBBhhBB", self.read(at + 12 * i, 12))
             if to == 0xFFFF:
                 break

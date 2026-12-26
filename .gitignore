@@ -50,6 +50,7 @@ SCPH*
 *.mp3
 *.wav
 /textures/
+/pictures/
 
 # Build trees and packaged output
 /build/

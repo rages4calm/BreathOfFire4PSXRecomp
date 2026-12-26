@@ -115,6 +115,8 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Picture pack | what is there on your computer | New pictures for people, places and menus. Each folder in "pictures", beside the game, is one pack. A change shows from the next place you enter. Smooth motion is off while a pack is on. |
+| Collect pictures | **Off** · On | For making a pack: every picture you come across is saved in "dumps" in the pack's folder, or in "pictures/My pack". |
 | Music pack | what is there on your computer | Other recordings in place of the game's music. Each folder in "music", beside the game, is one pack. Songs a pack does not have are played by the game. |
 
 ## RetroAchievements

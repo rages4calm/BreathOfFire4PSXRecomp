@@ -17,6 +17,7 @@ constexpr uint32_t kFrameWait = 0x801396D8;            /* where the main loop go
 int vsync(CPUState *cpu) {
     bof4_screen_step();
     bof4_picture_step();
+    bof4_pictures_step();
     bof4_loading_step();
     if (cpu->gpr[31] == kFrameWait) bof4_camera_step(), bof4_buttons_step(cpu), bof4_walls_step(cpu), bof4_cheats_step(), bof4_guide_step(), bof4_minigames_step(), bof4_jukebox_step(cpu);
     bof4_music_step();

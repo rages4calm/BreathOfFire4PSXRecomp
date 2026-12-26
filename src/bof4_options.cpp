@@ -197,7 +197,7 @@ struct FirstSettings {
     FirstSettings() {
         keep_log();
         std::error_code ignored;
-        std::filesystem::create_directories(in_folder("music"), ignored);    /* where packs go, there to be found */
+        for (const char *name : {"pictures", "music"}) std::filesystem::create_directories(in_folder(name), ignored);    /* where packs go, there to be found */
         std::string text;
         if (psx::read_player_file(in_folder("settings.toml"), text) == psx::PlayerFile::Unreadable || !text.empty()) return;
         std::map<std::string, std::string> sections;

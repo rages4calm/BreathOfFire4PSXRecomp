@@ -232,6 +232,12 @@ class Explorer:
                 if near_it and (key not in self.tried or key in self.lifts):
                     cost = 285 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
                     out.append((self.tried.get(key, 0) * 1000 + cost + abs(near_it[0][0] - x) + abs(near_it[0][1] - z), key, ("push", near_it[0], d)))
+                for c in heights:                # some are two steps wide, and only one of the two is the way in
+                    ahead, aside = ((c[n] + WAYS[d][n] - p["xz"[n]]) for n in ((0, 1) if d % 4 else (1, 0)))
+                    key = here, "wide", *c, d
+                    if near_it and abs(ahead) < 0.6 and 0.6 <= abs(aside) < 1.4 and abs(heights[c] - p["h"]) < 3 and (key not in self.tried or key in self.lifts):
+                        cost = 295 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
+                        out.append((self.tried.get(key, 0) * 1000 + cost + abs(c[0] - x) + abs(c[1] - z), key, ("push", c, d)))
         if here[0] == barrels.ISLAND and max(heights.values()) < 6 and barrels.ORB in heights:
             key = here, "island"
             out.append((self.tried.get(key, 0) * 700 + 100, key, ("island",)))
@@ -259,6 +265,17 @@ class Explorer:
             if p["kind"] == "thing" and abs(dx) + abs(dz) < 4 and key not in self.tried:
                 out.append(((200 if on else 1100) + 900 * (key in self.ever) + abs(c[0] - x) + abs(c[1] - z), key,
                             ("walk", c) if on else ("push", c, way)))
+        for p in g.people():                 # a gondola that hangs a little way off the edge
+            level = [c for c in heights if abs(heights[c] - p["h"]) < 1.5]
+            if p["kind"] != "person" or p["talks"] or p["type"] or not level:
+                continue
+            c = min(level, key=lambda c: abs(c[0] - p["x"]) + abs(c[1] - p["z"]))
+            dx, dz = p["x"] - c[0], p["z"] - c[1]
+            for d in (2 if dx > 0 else 6), (4 if dz > 0 else 0):
+                key = here, "toward", *map(round, (p["x"], p["z"])), d
+                if 1.5 <= abs(dx) + abs(dz) < 6 and (key not in self.tried or key in self.lifts):
+                    cost = 299 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
+                    out.append((self.tried.get(key, 0) * 1000 + cost + abs(c[0] - x) + abs(c[1] - z), key, ("push", c, d)))
         return sorted(out, key=lambda o: o[0])
 
     def detour(self, here, options, rank):

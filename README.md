@@ -16,6 +16,7 @@
 - **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit
 - **Read aloud** by a voice of your computer, and captions: [docs/READ_ALOUD.md](docs/READ_ALOUD.md)
 - **Music packs** from your own files, and a jukebox with all 96 songs in the settings menu: [docs/MUSIC.md](docs/MUSIC.md)
+- **Picture packs** from your own files, and collecting the game's pictures to make one: [docs/PICTURES.md](docs/PICTURES.md)
 - **RetroAchievements** in Casual mode, new and not yet proven with a real unlock:
   [docs/RETROACHIEVEMENTS.md](docs/RETROACHIEVEMENTS.md)
 - **Uncut English**, each part with its own switch: two cut scenes, Scias's cut skill Identify, and the closed Dengeki Store with its lottery, in English
@@ -25,7 +26,7 @@
 
 - Crisp sprites
 - The rest of the small games playing themselves, and what to do next in the guide
-- Picture packs and more translations
+- More translations
 - Randomizer, then Archipelago
 
 It will play like the original until you turn something on. Every option is in the Breath of Fire IV Companion launcher and in the menu in the game (Esc): [docs/SETTINGS.md](docs/SETTINGS.md) lists them.

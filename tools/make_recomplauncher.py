@@ -77,9 +77,10 @@ def main(out):
             {"id": "own", "format": "ini", "file": [{"path": "{data}/bof4.ini"}]},
         ],
         "saves": ["{data}/saves"],
-        "folders": {name: [{"path": "{data}/" + name}] for name in ("saves", "logs", "music")},
+        "folders": {name: [{"path": "{data}/" + name}] for name in ("saves", "logs", "pictures", "music")},
         "actions": [
             {"id": "saves", "label": "Open the folder with your saves", "open": "saves"},
+            {"id": "pictures", "label": "Open the folder for picture packs", "open": "pictures"},
             {"id": "music", "label": "Open the folder for music packs", "open": "music"},
         ],
         "mods": False,
