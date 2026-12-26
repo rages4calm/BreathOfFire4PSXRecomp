@@ -350,8 +350,8 @@ class Game:
         key, start = (s["map"], s["section"], *(round(p["h"], 1) for p in people if p["type"] == 0)), (*s["at"], s["layer"])
         if s["map"] in minigames.FEN:        # one can walk over the snakes, so it matters where they lie
             key += tuple((round(p["x"]), round(p["z"])) for p in everyone if p["kind"] == "thing" and p["type"] == minigames.SNAKE)
-        # lock gates and floating boxes can be walked on, wherever they are now
-        key += tuple((round(p["x"]), round(p["z"]), round(p["h"])) for p in everyone if p["type"] == 128 or p["kind"] == "thing" and 55 <= p["type"] <= 57)
+        # lock gates and floating boxes can be walked on, wherever they are now; behind a sluice (77) the water has another height
+        key += tuple((round(p["x"]), round(p["z"]), round(p["h"])) for p in everyone if p["type"] == 128 or p["kind"] == "thing" and (55 <= p["type"] <= 57 or p["type"] == 77))
         # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone, a crate let down
         if self._ground[0] != key or self._ground[1].floor(s["layer"]) != self.ground():
             self._ground = key, Ground(self.memory())
