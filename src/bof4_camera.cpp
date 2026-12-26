@@ -20,6 +20,7 @@ constexpr uint32_t kPitch = 0x8013818C, kYaw = 0x8013818E;       /* 0x1000 is al
 constexpr uint32_t kMode = 0x80114850, kField = 0x80114870, kBusy = 0x801172AA;    /* 2: a map; 0: walking about; bit 0x40: nobody may walk now */
 constexpr uint32_t kMap = 0x8011C944, kSection = 0x8011C946, kArea = 0x80116BE8;   /* +0x30 of the area: three bytes for each section */
 constexpr uint32_t kScene = 0x801420A4, kArrows = 0x801D9948, kCompass = 0x801CE370;
+constexpr uint32_t kAway = 0x8011A94A;                 /* bit 0: the compass is put away; bit 1: it begins anew */
 constexpr int kWorld = 0x805, kPlains = 0x823, kMost = 0x200;    /* two maps with a camera of their own; half way to the next view */
 constexpr int kLower = -0x50, kHigher = 0x200;         /* how far it tilts: from 32 degrees above the ground to 84. The game's own view is 39 */
 
@@ -76,13 +77,30 @@ int original_as_drawn(CPUState *cpu) {
     return 1;
 }
 
+/* The compass is drawn at +0xC, +0x10 of its record, and slides up and down by itself; its first step sets both. */
+int compass(CPUState *cpu) {
+    static unsigned seen = ~0u;
+    static int choice;
+    if (seen != bof4_options_generation) seen = bof4_options_generation, choice = bof4_option_index("picture.compass");
+    const uint32_t at = cpu->gpr[4];
+    const uint8_t state = psx_mod_read_byte(kAway);
+    if (!psx_mod_read_byte(at + 4) || state & 2) {     /* the first step: here instead, for the place to be right at once */
+        psx_mod_write_byte(kAway, state & 0xFD);
+        psx_mod_write_byte(at + 4, 1);
+        psx_mod_write_byte(at + 0x4E, 0);
+        psx_mod_write_word(at + 0x10, (uint32_t)(state & 1 ? -0x30 : 0x10));
+    }
+    psx_mod_write_word(at + 0xC, (uint32_t)(0x10 - (choice == 2 ? 1000 : choice ? 0 : std::max(0, psx_mod_widescreen_view_x_margin()))));
+    return original_as_drawn(cpu);
+}
+
 constexpr uint32_t kArrowsIs[] = {0x3084F000, 0x24024000, 0x10820028, 0x28824001}, kCompassIs[] = {0x27BDFFD0, 0xAFB00018, 0x00808021, 0x3C048012};
 
 struct Register {
     Register() {
         func_override_add("bof4.camera.scene", kScene, original_as_drawn, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.camera.arrows", kArrows, original_as_drawn, kArrowsIs, 4, FO_CREDIT_SELF);
-        func_override_add_guarded("bof4.camera.compass", kCompass, original_as_drawn, kCompassIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.camera.compass", kCompass, compass, kCompassIs, 4, FO_CREDIT_SELF);
     }
 } s_register;
 

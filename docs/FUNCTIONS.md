@@ -67,7 +67,7 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 | `801DFDBC`, `801DFDE8` | put a map's people in place | door |
 | `801DA4B0` | one tick of everybody's scripts, walking and animation | still |
 | `801CDBDC` | the others fade in as they step off the leader | door |
-| `801CE370` | the compass | still |
+| `801CE370` | the compass: +0xC, +0x10 where it is drawn; it slides up and down by itself | still |
 | `801D5C74`, `801D5FEC`, `801D5E60` | the three tests behind a step: may these kinds of ground touch, is the height difference small enough, does a diagonal clear both corners | talk, door |
 | `801538C4` | change one cell's kind while the game runs | handle only |
 | `801CD2F8`, `801CD438` | ledges to jump from: puts the ones near the party in place; the jump **(ours)** | jump |
@@ -520,7 +520,7 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 | `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed; at the wharf `801F2604`, a word for each jar and barrel **(ours)** |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |
-| `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand |
+| `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand; bit 1: it begins anew |
 | `8011DECC` | the open message box |
 | `8011DF48`, `8011DF4C` | experience and money of this battle, all together **(ours)** |
 | `8011DED4` | battle state: +0 phase, +15 command cursor |

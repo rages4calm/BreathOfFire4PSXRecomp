@@ -25,6 +25,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Picture shape | **Original (4:3)** · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
 | Smooth motion | **Original (30)** · Smooth (60) | The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always. |
 | Free camera | **Off** · On | The right stick turns and tilts the view while you walk about. L1 and R1 turn it as before and put it straight again. Some rooms can only be seen from one side. |
+| Compass | **In the corner** · Farther in · Hidden | The one that shows which way you look. In a wide picture it moves to the corner, or stays where the corner of the old picture was. |
 | See-through walls | **Off** · On | A wall or roof that hides the one who walks in front fades around them. |
 | 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. The original is what the PlayStation did. Higher needs a faster graphics card. |
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
