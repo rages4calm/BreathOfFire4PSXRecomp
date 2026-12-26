@@ -37,7 +37,23 @@ def page(number):
     return act
 
 
-# scene: the saved state it starts from, and what to do there
+def someone(x, z):
+    """Talk to whoever stands nearest to this cell, and see it through."""
+    def act(g):
+        who = min((p for p in g.people() if p["talks"]), key=lambda p: abs(p["x"] - x) + abs(p["z"] - z))
+        g.talk(who["slot"])
+        g.play_on(6000)
+    return act
+
+
+def until_battle(g):
+    """Walk into the scene in front of the tomb and read on until the fight begins."""
+    g.go((20, 15))
+    while g.state()["mode"] != "battle":
+        g.tap("CROSS", 3, 9)
+
+
+# scene: the saved state it starts from, what to do there, and what to do first without counting
 SCENES = {
     "still": ("cliffs", lambda g: g.step(240)),
     "walk": ("camp", walk),                                    # no random battles there
@@ -59,6 +75,15 @@ SCENES = {
     "world": ("crater", lambda g: g.step(120, "DOWN")),
     "battle": ("battle0", lambda g: g.fight()),
     "special": ("battle0", lambda g: (g.tap("DOWN", 4, 30), g.tap("CROSS", 4, 60), g.tap("CROSS", 4, 60), g.tap("CROSS", 4, 60), g.fight())),
+    "shop": ("sarai", someone(34, 34)),
+    "inn": ("inn", lambda g: (g.talk(0), g.play_on(6000))),
+    "contest": ("inn", someone(8, 4), lambda g: (g.leave(0x1000), g.play_on(3000), g.leave(0x201, 2), g.play_on(3000))),
+    "broker": ("broker", lambda g: g.play_on(9000)),
+    "meeting": ("road", lambda g: (g.road("RIGHT", 1, True), g.play_on(3000))),
+    "handle": ("valley", lambda g: (g.use((27, 36), 2), g.play_on(3000))),
+    "dig": ("dig", lambda g: (g.go((42, 15)), g.tap("CROSS", 4, 120))),
+    "jump": ("outside", lambda g: g.go((48, 16))),
+    "foulu": ("outside", lambda g: g.fight(), until_battle),
     "title": (None, lambda g: g.title()),
     "load": (None, lambda g: g.load_game(1)),
 }
@@ -74,8 +99,10 @@ def main():
     a = p.parse_args()
     calls = {}
     for name in a.scenes or SCENES:
-        state, act = SCENES[name]
+        state, act, *first = SCENES[name]
         with bof4.Game(a.exe, a.disc, a.work, load=state) as g:
+            for prepare in first:
+                prepare(g)
             g.cmd("call_hist_arm", lo="0x00010000", hi="0x00200000")
             start = g.frame
             act(g)

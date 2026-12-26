@@ -1,0 +1,102 @@
+"""Where one can walk: the game's own rules for a step, for finding a way across a map.
+
+A place is (x, z, floor). The kinds of ground, the edges between them and the ledges to jump from follow the
+documentation of bof4-recomp; heights and stairs are asked of the game's own code (mips.py).
+"""
+import struct
+
+from mips import Cpu
+
+WAYS = (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)      # x, z; the game counts them like this
+SECTION, BLOCK = 0x8011C946, 0x8011C954
+HEIGHT, NEXT = 0x8014A8A0, 0x80153A3C      # (position, floor): how high; (from, to, way, 1): the place next to it
+
+
+class Ground:
+    def __init__(self, ram):
+        self.cpu, self.floors, self.heights = Cpu(ram), {}, {}
+        self.block, self.section = self.cpu.load(BLOCK, 4), self.cpu.load(SECTION, 1)
+
+    def floor(self, n):
+        """One floor as (width, height, codes)."""
+        if n not in self.floors:
+            load, b = self.cpu.load, self.block
+            shape = b + load(b + 0xC4 + 4 * (self.section + n), 4)
+            grid = b + load(b + 4 + 4 * load(shape, 1), 4)
+            w, h = 2 * load(grid, 2), 2 * load(grid + 2, 2)
+            at = (b + load(b + 0xA4 + 4 * load(shape + 1, 1), 4)) & 0x1FFFFF
+            self.floors[n] = w, h, bytes(self.cpu.ram[at:at + w * h])
+        return self.floors[n]
+
+    def code(self, p):
+        w, h, codes = self.floor(p[2])
+        return codes[p[1] * w + p[0]] if 0 <= p[0] < w and 0 <= p[1] < h else 0x10
+
+    def height(self, p):
+        if p not in self.heights:
+            self.heights[p] = self.cpu.call(HEIGHT, self.cpu.words(p[0] << 16, 0, p[1] << 16), p[2])
+        return self.heights[p]
+
+    @staticmethod
+    def edge(a, b):
+        """Whether ground a and ground b may touch in a step."""
+        if b in (0x10, 0x12, 0x13, 0x30, 0x50, 0xA3, 0xFF) or b >> 4 == 4:
+            return False
+        for one, kind in (0x2F, 10), (0x2E, 11), (0x2D, 7), (0x2C, 14), (0x2B, 12):
+            if a == one and b >> 4 == kind or b == one and a >> 4 == kind:
+                return False
+        return not (a == 0xA3 and b >> 4 == 7 or a >> 4 == 7 and b == 0x2D or a >> 4 == b >> 4 == 2 and (a ^ b) & 1)
+
+    def level(self, a, b):
+        return self.code(b) in (0x11, 0xA4) or abs(self.height(a) - self.height(b)) <= 0x10000
+
+    def beside(self, p, d):
+        """The place one step from here, on another floor when this is a stair that leads there."""
+        code, (dx, dz) = self.code(p), WAYS[d]
+        if code >> 4 == 12 and d == (code & 3) * 2:
+            cpu = self.cpu
+            at = cpu.words(p[0] << 16, 0, p[1] << 16, p[2], 0, 0, 0, 0)
+            cpu.call(NEXT, at, at + 16, d, 1)
+            return p[0] + dx, p[1] + dz, cpu.load(at + 28, 1)
+        return p[0] + dx, p[1] + dz, p[2]
+
+    def jump(self, p, d):
+        """0xE0 to 0xE3 is a ledge to jump from; the low bits say which way. One lands on the next such ledge, or bounces
+        on from 0xE4, a stepping stone."""
+        dx, dz = WAYS[d]
+        here = p if self.code(p) >> 4 == 14 else (p[0] + dx, p[1] + dz, p[2])
+        if self.code(here) >> 4 == 14 and (self.code(here) & 3) * 2 == d:
+            last = 0
+            for far in range(2, 20):
+                to = here[0] + far * dx, here[1] + far * dz, p[2]
+                if self.code(to) == 0xE4:
+                    last = far
+                elif self.code(to) >> 4 == 14 and (self.code(to) & 3) * 2 == (d + 4) % 8:
+                    return to
+                elif far - last > 7:
+                    return None
+
+    def steps(self, p, goals, shut, walls):
+        """The places next to this one that can be walked to, each with its direction (8 more for a jump). `goals` may be
+        exits and the like, which are not walked over otherwise."""
+        a = self.code(p)
+
+        def side(by, b):
+            c = self.code(by)
+            return by[:2] not in goals and self.edge(a, c) and c >> 4 != 10 and self.level(p, by) and \
+                not (c >> 4 == self.code(b) >> 4 == 7 or c >> 4 == self.code(b) >> 4 == 2 and (c ^ self.code(b)) & 1)
+
+        for d in range(8):
+            if (p, d) in walls:
+                continue
+            if d % 2 == 0 and (to := self.jump(p, d)):
+                yield to, d + 8
+                continue
+            n = self.beside(p, d)
+            if n[:2] not in goals:
+                c = self.code(n)             # 0x11 and 0xF0 to 0xF2 can't be stood on, but a diagonal step may cut past them
+                if n in shut or c in (0x11, 0xF0, 0xF1, 0xF2) or c >> 4 in (10, 14) or not self.edge(a, c) or not self.level(p, n):
+                    continue
+            if d % 2 and not (side(self.beside(p, d - 1), n) and side(self.beside(p, (d + 1) % 8), n)):
+                continue
+            yield n, d

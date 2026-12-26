@@ -59,6 +59,45 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 | `801DA4B0` | one tick of everybody's scripts, walking and animation | still |
 | `801CDBDC` | the others fade in as they step off the leader | door |
 | `801CE370` | the compass | still |
+| `801D5C74`, `801D5FEC`, `801D5E60` | the three tests behind a step: may these kinds of ground touch, is the height difference small enough, does a diagonal clear both corners | talk, door |
+| `801538C4` | change one cell's kind while the game runs | handle only |
+| `801CD2F8`, `801CD438` | ledges to jump from: puts the ones near the party in place; the jump **(ours)** | jump |
+
+## People and their scripts
+
+| Function | What | Seen in |
+|---|---|---|
+| `801DC798` | runs an object's script, one command after the other | talk, broker |
+| `801E1288` | a script's question: is this part of the story done, which section is this, who leads? | contest, meeting |
+| `80191828`, `801917D4` | read a story flag; set one | contest, handle |
+| `801DAC08`, `801DAAC0` | talking to whoever the leader faces; a talk that starts a script instead of a text | contest, shop |
+| `801E1610`, `801E0854`, `801E0944`, `801E0598` | put one more person on the map: a free slot, the kinds of people, the first values | contest |
+| `801DB45C`, `801DB2C8` | wandering about: when to take a step, the step | broker, shop |
+| `80152BB4` | next picture of a person's animation | all |
+| `80191958` | is the leader inside this rectangle of cells? | dig, contest |
+| `80194AE8` | put an item in the bag: kind, number, how many | dig, battle |
+
+A map's data (`[80116BE8]`) starts with a list of pointers. Known so far: +0x00 exits, +0x08 and +0x0C people and
+things, +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts, +0x24 the map's own functions,
++0x28 its function for every arrival, +0x2C where which enemies live, +0x38 ledges **(+0x14, +0x2C and +0x38 ours)**.
+
+## World map
+
+| Function | What | Seen in |
+|---|---|---|
+| `800F8844` | is this place or road shown yet? | world, meeting |
+| `801F0860`, `801F0D1C` | the place the party stands at; is Shift known? | world, meeting |
+| `801F37FC` | the "?" over the leader's head on a road | meeting only |
+| `801F8A6C` | what the "?" leads to | meeting |
+
+## Shops, inns and minigames
+
+| Function | What | Seen in |
+|---|---|---|
+| `801AF694`, `801AF6FC` | a shop: copies its list of goods, looks up a price | shop only |
+| `80195210`, `801E25E0` | an inn: everyone healthy again; waiting for the answer to a question | inn |
+| `801F1428` | Sarai: offers to the man who sells what he knows | broker only |
+| `801F0F7C` | Sandflier Valley: is something buried under this shovel? The list of places and finds is in the code **(ours)** | dig only |
 
 ## Text
 
@@ -116,6 +155,31 @@ Phases 0, 4 and 6 (`801AA9D0`, `801AB520`, `801CC804`) have not been seen runnin
 | `801AF9D8` | the numbers that pop up | battle |
 | `801D8208` | can this skill be learned from the enemy? | special |
 | `801BA2B4` | open a battle window | battle |
+| `801AEC7C`, `801B9B18` | get the party and the enemies ready before the first round | foulu |
+| `8019671C` | work out a fighter's battle values | battle, special |
+| `801D3B58`, `801D4910`, `801D4E10` | damage of a blow; how much the elements change it; is it a weak spot? | battle |
+| `801D378C` | does the target resist a bad condition? | foulu |
+| `801DF3FC` | put a condition on the target | battle |
+| `801AF948`, `801BA12C`, `801BA1F0` | one tick of the numbers; of the effects | battle |
+| `801C37E8`, `801C38A8` | the health bars | battle |
+| `801D24E0` | end of a round: commands and guards are cleared | foulu |
+
+What enemies do:
+
+| Function | What | Seen in |
+|---|---|---|
+| `801CD4BC`, `801D6238` | the enemy's turn begins; it decides what to do | foulu |
+| `801D68D8`, `801D6B64` | whom to hit; whom to use a skill on | foulu |
+| `801D72D0` | anyone in the front row, by chance | foulu |
+| `801D6650` | someone may step in the way for a friend | foulu |
+
+After the battle:
+
+| Function | What | Seen in |
+|---|---|---|
+| `801CCA50`, `801CCCC8`, `801CCD10` | experience: begin, show, count | battle |
+| `801CD518`, `801CD84C`, `801CD8AC` | money, then what the enemies dropped | battle |
+| `801956EC`, `80195358` | how much is missing to the next level; add experience to somebody | battle, special |
 
 ## Picture and camera
 
@@ -144,7 +208,7 @@ start there.
 | `801172AF`, `801172A7` | who leads; steps left to the next battle |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |
-| `8011A94A` | bit 0: a menu covers the map |
+| `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand |
 | `8011DECC` | the open message box |
 | `8011DED4` | battle state: +0 phase, +15 command cursor |
 | `801C6EC0`, `801C79B8` | enemies (0x1C8 bytes each) and party in battle (0x1A4 bytes each) |
@@ -155,5 +219,5 @@ start there.
 
 ## Not mapped yet
 
-Dragons and what masters teach (the story has to get there first), shops, fishing, the minigames, Fou-Lu's part,
-music, and the choices enemies make.
+Dragons and what masters teach (the story has to get there first), fishing, the later minigames, the rest of Fou-Lu's
+part, and music.

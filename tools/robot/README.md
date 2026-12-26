@@ -10,8 +10,15 @@ remote control and reads the game's own memory, so it knows where it is and what
 |---|---|
 | `bof4.py` | The `Game` class: buttons, walking, talking, doors, the world map, fights, camping, saving, loading, pictures |
 | `first_save.py` | Plays from power-on to the first save, closes the game, starts it again, loads and compares |
+| `explore.py` | Plays on from a saved state without being told how: talks to everyone, looks everywhere, takes every way out, and saves a state whenever the story moves |
+| `ground.py` | Where one can walk: the game's own rules for a step, stairs, ledges and stepping stones |
+| `minigames.py` | The games within the game |
+| `mips.py` | Runs one of the game's functions on a copy of its memory, to ask it things such as how high the ground is |
 | `functions.py` | Plays short scenes and counts which of the game's functions run. The source of [docs/FUNCTIONS.md](../../docs/FUNCTIONS.md) |
 | `boot.py` | Starts the game and takes a picture every so often |
+
+`explore.py --cheat` keeps the party healthy and leaves ordinary enemies one hit from defeat. That is for getting
+through the story to look for freezes; it says nothing about whether a fight can be won.
 
 Everything it writes (saves, states, pictures) goes into the work folder you give it. Keep that outside this
 repository.
