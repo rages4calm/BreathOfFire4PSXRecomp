@@ -22,6 +22,7 @@ import tower
 import wagons
 from bof4 import CHEST, WAYS, WORLD, Stuck
 
+DRAGONSLAYER = 0x56                          # the sword Lord Yuna hands over, the only one that cuts what holds Elina
 CAMP = 0x101A                                           # where the party sits round the fire
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,7 +47,7 @@ class Explorer:
         self.lifts, self.heard = set(), ""   # niches that led to another map; the last thing said in a long scene
         self.links, self.fresh = {}, {}      # which way led where, map by map; what there is to do and was never done
         self.led = set()                     # who went first since the story last moved
-        self.heard = set()                   # where and how far in the story the leader was chosen by what the map asks
+        self.asked_who = set()                   # where and how far in the story the leader was chosen by what the map asks
         self.lost = {}                       # walks that ended half-way, as when a crate went down on the way
         self.last, self.start = game.story(), time.time()
 
@@ -361,6 +362,9 @@ class Explorer:
             return f"jumping {'north east south west'.split()[what[2] // 2]} from {what[1]} {'with' if what[3] else 'without'} the wind"
         if what[0] == "skill":
             g.skill(*what[1:])
+            g.play_on(600)
+            if "with this sword" in " ".join(g.said[-2:]) and g.wear(0, DRAGONSLAYER):
+                g.skill(*what[1:])
             return f"{NAMES[what[3]]} uses a skill from {what[1]}"
         if g.go(what[1]) and what[0] == "push":
             g.step(60, *g.arrows(what[2]))
@@ -388,9 +392,9 @@ class Explorer:
         so let that one go first, once for every step of the story."""
         g = self.g
         s, story = g.state(), str(g.story())
-        if not s["free"] or s["map"] in (WORLD, bof4.TENT, CAMP) or (s["map"], story) in self.heard:
+        if not s["free"] or s["map"] in (WORLD, bof4.TENT, CAMP) or (s["map"], story) in self.asked_who:
             return
-        self.heard.add((s["map"], story))
+        self.asked_who.add((s["map"], story))
         now = g.u8(bof4.OBJECTS + g.u8(bof4.LEADER) * 0xFC + 0xC0)
         wanted = {m[1][0] for m in re.finditer(rb"\xf0\x0a([\x00-\x05])", b"".join(g.read(0x801F0800 + i, 4096) for i in range(0, 0x4000, 4096)))}
         for who in sorted(wanted - {now} & set(g.party())) if now not in wanted else ():

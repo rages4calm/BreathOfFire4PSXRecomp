@@ -626,6 +626,27 @@ class Game:
             self.step(20)
         return who in self.read(ORDER, 3)
 
+    def wear(self, who, weapon):
+        """In the menu: put this weapon from the bag on one of the front row. True when it is worn."""
+        order, worn = list(self.read(ORDER, 3)), lambda: self.u8(SAVED + who * 0x98 + 0x80)
+        if who not in order or worn() == weapon:
+            return worn() == weapon
+        self.tap("SQUARE", 4, 360)
+        for button, wait in *[("DOWN", 20)] * 2, ("CROSS", 90), ("CROSS", 90), *[("DOWN", 40)] * order.index(who), ("CROSS", 90):
+            self.tap(button, 4, wait)
+        for n in range(12):                  # the list has only what they can carry, so try one after the other
+            self.tap("CROSS", 4, 60)
+            for _ in range(n):
+                self.tap("DOWN", 4, 30)
+            self.tap("CROSS", 4, 90)
+            if worn() == weapon:
+                break
+        for _ in range(8):
+            if self.state()["free"]:
+                break
+            self.tap("TRIANGLE", 4, 90)
+        return worn() == weapon
+
     def lead(self, who):
         """Let this one go first. False when nobody can change places here."""
         for _ in range(5):
