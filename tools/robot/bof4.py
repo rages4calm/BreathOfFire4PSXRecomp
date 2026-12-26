@@ -903,6 +903,8 @@ class Game:
                 s["free"] = s["menu"] = False                          # up there nobody walks about, and there is no compass
             if (s["map"], s["section"]) != came[0]:
                 came = (s["map"], s["section"]), self.frame
+            if minigames.sea(self):
+                continue
             calm = calm + 1 if s["free"] else 0
             if calm > 3:
                 if minigames.walk(self):

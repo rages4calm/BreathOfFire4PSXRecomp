@@ -223,6 +223,17 @@ and `801FD024` point to Nina and Iggy: +0xC where they are along the mast (0x800
 The points go straight to the total, with 3,000, 2,000 or 1,000 more within 10, 20 or 30 seconds (`801F94C8`). The clock stays as
 it was afterwards, and the voyage is on the same map: story bits 16 and 17 of area 14 tell them apart.
 
+### Under sail **(ours)**
+
+Map `0821` is the open sea, free to roam once the party has landed in Lyp. CIRCLE rows, CROSS sets and strikes the sails,
+TRIANGLE drops anchor beside a harbour. With the sails up the ship does not go against the wind. Its record is `80119404`
+(+0xC x, +0x14 z); the supplies are the u16 at `801F4150`, 342 at the start, and rowing eats them fastest.
+
+### The wreck off the Island of Fire **(ours)**
+
+Map `0471`. The wisp beside the leader turns yellow near a rotten plank and red right next to one; a rotten plank is an exit
+to section 2 of the same map, the hold.
+
 ## World map
 
 | Function | What | Seen in |
@@ -233,6 +244,12 @@ it was afterwards, and the voyage is on the same map: story bits 16 and 17 of ar
 | `801F8A6C` | what the "?" leads to | meeting |
 
 The roads are drawn when the world map is loaded; a story bit that opens one changes nothing while it is on screen.
+A place is 20 bytes: where it is (2), the story bit that shows it (area, bit; from 0x80 on a list of bits at `800FB788`),
+its four roads (4), where each arrow leads (4), then kind and name. Kind 5 are the forks and clearings called "?", and one
+can go into those too: the way into the jungle south of Lyp is one **(ours)**.
+The files `SCENARIO/SCE00` to `SCE29` hold what belongs to the story as a whole rather than to one map, one file for each
+story area. They are at `801F8800` while their area is being played. `SCE15` opens the roads around the jungle by the side
+the party leaves map `830` and `450` from **(ours)**.
 
 ## Shops, inns and minigames
 
