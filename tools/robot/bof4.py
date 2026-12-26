@@ -17,6 +17,7 @@ import struct
 import subprocess
 import time
 
+import cubes
 from ground import WAYS, Ground
 import minigames
 import tower
@@ -435,7 +436,8 @@ class Game:
         """Dash this many cells in one direction. Returns how many it was, or None when something else began."""
         self.ran = way
         s = now = self.state()
-        keys = self.button(4), *self.arrows(way)
+        slow = (s["map"], s["section"]) == cubes.ROOM        # there the button for dashing works the switches
+        keys = *([] if slow else [self.button(4)]), *self.arrows(way)
         for _ in range(12):                  # turning round takes a moment
             self.step(2, *keys)
             now = self.state()
@@ -444,7 +446,7 @@ class Game:
         else:
             self.step(8)
             return 0
-        self.step(8 * (cells - 1), *keys)    # one step takes 8 frames
+        self.step((16 if slow else 8) * (cells - 1), *keys)  # one step takes 8 frames, 16 without dashing
         for _ in range(30):
             was, now = now, self.state()
             if not now["free"]:

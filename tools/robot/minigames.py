@@ -8,6 +8,7 @@ import struct
 
 import angler
 import crane
+import cubes
 import ferry
 import herder
 import mast
@@ -457,6 +458,6 @@ def walk(g):
         return False
     g.playing = True
     try:
-        return beams(g) or fen(g) or logs(g) or ship.pick(g) or angler.supper(g) or swamp.play(g) or trap(g) or dig(g) or breach(g) or boxes(g) or locks(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
+        return beams(g) or fen(g) or logs(g) or ship.pick(g) or angler.supper(g) or swamp.play(g) or trap(g) or dig(g) or breach(g) or boxes(g) or locks(g) or cubes.play(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
     finally:
         g.playing = False

@@ -277,6 +277,20 @@ runs faster. So a chicken is steered from behind, five cells off. Tak is the fir
 | `801F1F58` | points: 2,000 for Tak, 100 for each other one, then the bonus under "Game points" |
 | `801F15BC` | the end; story 17.11, 12, 13 and 14 = at least two, five, ten and fifteen caught |
 
+### The floor of cubes in the First Emperor's Tomb **(ours)**
+
+Map `0x427`, section 1, code in AREAD039. Six cubes (things of kind 32) lie on ten by ten cells, x 4 to 13 and z 6 to 15. The list of
+switches is at `801F2C24`, 8 bytes each: place, direction, what it does.
+
+| Address | What |
+|---|---|
+| `801F2FC4` | the floor, a byte per cell: `0` free, `N` blocked, `A` / `B` a red / blue cube, small letters while one moves |
+| `801F1A04` | is the party at a switch? If so it draws the light and hands the button on |
+| `801F1BB8` | starts all cubes of a row or column: CROSS one way, CIRCLE the other. Each moves one cell if the floor there is free at that moment, in the order of the list |
+| `801F2584` | looks for three of one colour in a row: first north of the pedestal, then to its west or east. The places are at `801F2ECC` |
+
+Near the switches (`801F29C0`) a direction does nothing while CROSS or CIRCLE is held, so nobody can dash there.
+
 ## Fishing **(ours)**
 
 Its program is in the file of every fishing spot, at `801AA000`. What is seen are things of the usual list (`801192CC`, 0x9C bytes

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import atlas
 import barrels
+import cubes
 import swamp
 import bof4
 import tower
@@ -189,7 +190,7 @@ class Explorer:
             elif any(p["type"] == barrels.BARREL for p in g.people()) :
                 key = here, "clear", n
                 out.append((self.tried.get(key, 0) * 1000 + 350, key, ("clear", e)))
-        for c, side, d in g.sights():        # things to look at or open; many work from one side only
+        for c, side, d in g.sights() if here[:2] != cubes.ROOM else ():        # things to look at or open; many work from one side only
             key = here, "look", c, side[2], d
             if key not in self.tried or key in self.asking:
                 far = abs(side[0] - x) + abs(side[1] - z)
