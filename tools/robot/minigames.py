@@ -409,11 +409,53 @@ def breach(g):
     return g.bring(5) and g.skill(*WEAK[at], 5) or True
 
 
+RIVER = 0x448
+
+
+def boxes(g):
+    """Cray pushes the first box on the river along the bank until it meets the second. Both together lead past the wall
+    in the way. Nobody may stand on the box, so the three come from the side."""
+    if g.state()["map"] != RIVER or not any(p["type"] == 128 and (p["x"], p["z"]) == (22, 11) for p in g.people()) or (22, 9) not in g.reach():
+        return False
+    g.bring(2)
+    return g.lead(2) and all(g.go(cell) for cell in ((14, 8), (18, 9), (18, 10), (20, 10))) and g.shove((20, 10), 2)
+
+
+LOCKS, FLAGS = 0x1015, 0x8011B878
+
+
+def locks(g):
+    """The basin between the gates of the locks. The first gate (flag 12) lets the water in, the middle one (14) lets it
+    out, and each opens only while the other is shut. A raised gate is as high as the towers beside it, so it is also a way
+    across. Boxes can be pushed from the ledges while the water is high (flag 15), and walked on from there while it is low:
+    two pushes and all three of them make a bridge to the south bank."""
+    if g.state()["map"] != LOCKS or (57, 19) in (reach := g.reach()):
+        return False
+    first, middle, high = (g.u32(FLAGS) >> n & 1 for n in (12, 14, 15))
+
+    def boxes():
+        return {(round(p["x"]), round(p["z"])) for p in g.people() if p["type"] == 128}
+
+    def lever(cell, way):
+        if not (g.go(cell) and g.face(way)):
+            return False
+        g.tap("CROSS", 4, 240)
+        return True
+
+    if (16, 7) not in reach:                 # still on the south bank, before the first gate
+        return not first and lever((8, 20), 4)
+    push = next(((cell, way) for box, cell, way in (((25, 13), (23, 12), 2), ((40, 15), (41, 14), 6)) if box in boxes()), None)
+    if bool(high) != bool(push):             # the other gate has to be shut first
+        return lever((16, 7), 0) if first or not middle and push else lever((32, 7), 0)
+    before = boxes()
+    return bool(push) and g.bring(2) and (g.shove(*push) or g.step(60) or boxes() != before)
+
+
 def walk(g):
     if getattr(g, "playing", False):         # these walk about themselves
         return False
     g.playing = True
     try:
-        return beams(g) or fen(g) or logs(g) or ship.pick(g) or angler.supper(g) or swamp.play(g) or trap(g) or dig(g) or breach(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
+        return beams(g) or fen(g) or logs(g) or ship.pick(g) or angler.supper(g) or swamp.play(g) or trap(g) or dig(g) or breach(g) or boxes(g) or locks(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
     finally:
         g.playing = False

@@ -250,6 +250,19 @@ takes the party off by itself. Persons 1 and 2 are trunks that lie in wait at z 
 frame, one as the party boards the raft on the last rope, one when that raft has gone some eight cells. A trunk that meets
 the raft carries the party up to the bank with the chest instead of doing harm.
 
+### The boxes and the locks on the river **(ours)**
+
+South of Chiqua the way to the capital is two maps of boxes in the water (`0x448`, code in AREAD072; `0x1015`, AREAM021). A box is
+a person of kind 128 on 2 by 2 cells; Cray pushes it when he stands more than one step below its top, that is from a ledge, not from
+the bank. It slides until what lies ahead is too high (`801F0B84` in the first map, `801F10F0` in the second, give the number of cells),
+and its top becomes ground: `801F0880` / `801F0A4C` write walking code 0 under it and 0x10 / 1 back where it was. In the first
+map a push does nothing while one of the three stands where the first box starts.
+
+The locks are three gates, flags of `8011B878`: 12 the first (x = 12), 13 the last (x = 46), 14 the middle one, which leads to the
+drain; 15 = the water is high. Opening 12 or 13 lets the water in, 14 lets it out, and the program refuses each while the other kind
+is open. High and low water are 1.25 cells apart, so boxes are pushed from the ledges at high water and walked on at low water. A raised
+gate stands level with its towers: `801F166C` and `801F1790` keep the party on top of it.
+
 ## Fishing **(ours)**
 
 Its program is in the file of every fishing spot, at `801AA000`. What is seen are things of the usual list (`801192CC`, 0x9C bytes
