@@ -259,11 +259,11 @@ class Explorer:
                 out.append((self.tried.get(key, 0) * 1000 + 305 - 5 * wind + 150 * self.visits.get(key, 0) + abs(c[0] - x) + abs(c[1] - z), key, ("leap", c, d, wind)))
         for p in g.people():                 # who has nothing to say may still answer to what someone in the party can do
             quiet = not p["talks"] or any(k[:3] == (here, "talk", p["message"]) for k in self.lost)
-            if p["kind"] != "person" or p["type"] in (CHEST, barrels.BARREL) or not quiet:
+            if p["kind"] != "person" or p["type"] in (CHEST, barrels.BARREL) or not (quiet or p["type"] == 1):
                 continue
             spots = [(abs(c[0] - x) + abs(c[1] - z), c, d) for c in heights for d in range(0, 8, 2) if abs(heights[c] - p["h"]) < 1
                      and abs(c[0] + WAYS[d][0] - p["x"]) < 0.9 and abs(c[1] + WAYS[d][1] - p["z"]) < 0.9]
-            for who in g.party() if spots else ():
+            for who in (g.party() if quiet else [0]) if spots else ():     # type 1 is a thing one can ask about; a sword may do more
                 key = here, "skill", p["slot"], who
                 if key not in self.tried:
                     far, c, d = min(spots)
@@ -288,6 +288,8 @@ class Explorer:
                 if 1.5 <= abs(dx) + abs(dz) < 6 and (key not in self.tried or key in self.lifts):
                     cost = 299 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
                     out.append((self.tried.get(key, 0) * 1000 + cost + abs(c[0] - x) + abs(c[1] - z), key, ("push", c, d)))
+        # the wings of a door are people to walk into, too, but behind them is a way out, and that is on the list already
+        out = [o for o in out if o[2][0] != "push" or o[1] in self.lifts or tuple(o[2][1][i] + WAYS[o[2][2]][i] for i in (0, 1)) not in out_there]
         return sorted(out, key=lambda o: o[0])
 
     def detour(self, here, options, rank):
