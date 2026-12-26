@@ -2,7 +2,7 @@
 
 **Breath of Fire IV** (PlayStation, USA, SLUS-01324) as a native game, built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
-**Status: early.** It builds for Windows and [Linux](docs/LINUX.md), and there is nothing to download yet. A robot player has played the whole story, from the first scene to both endings, with weakened enemies: no crash or freeze. The settings menu in the game (Esc) and the Companion launcher work in tests. Nobody has played it with a real controller yet.
+**Status: early.** It builds for Windows, [Linux](docs/LINUX.md) and [Android](docs/ANDROID.md), and there is nothing to download yet. A robot player has played the whole story, from the first scene to both endings, with weakened enemies: no crash or freeze. The settings menu in the game (Esc) and the Companion launcher work in tests. Nobody has played it with a real controller yet.
 
 > **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
 
@@ -48,7 +48,7 @@ Your disc is only read, never copied or changed. No BIOS file is needed: the bui
 
 Most of the game's code is loaded from the disc while you play. `aot/overlays.json` lists where that code is, so the build can compile all of it ahead of time. `tools/make_code_map.py` writes that list from your disc.
 
-`python tools/build.py --linux --mode release` builds the Linux version on Windows; it also needs a Debian 11 sysroot (`LINUX_SYSROOT`), pkgconf and wayland-scanner, and `tools/package.py --linux` packs it.
+`python tools/build.py --linux --mode release` builds the Linux version on Windows; it also needs a Debian 11 sysroot (`LINUX_SYSROOT`), pkgconf and wayland-scanner, and `tools/package.py --linux` packs it. `--android` builds the [Android app](docs/ANDROID.md#building-it), which nobody has run yet.
 
 The launcher is a separate program in [launcher](launcher), for .NET 8: `dotnet build launcher/Game.Companion.csproj -c Release`. Every option it and the game show comes from one list, `options/options.json`.
 

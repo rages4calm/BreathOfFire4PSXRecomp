@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Not released yet. The first version, for Windows and Linux.
+Not released yet. The first version, for Windows and Linux, and an Android app that nobody has run yet.
 
 - Breath of Fire IV as a PC game, from your own American disc (SLUS-01324). Without a change in the settings it plays and looks as it did on the PlayStation, except that the console's start-up screen is skipped.
 - **Breath of Fire IV Companion**, the launcher: choose your disc, change every option, set keys and controller, back up saves, make a problem report.
@@ -20,5 +20,6 @@ Not released yet. The first version, for Windows and Linux.
 - **Uncut English:** two cut scenes, the skill Identify and the Dengeki Store, each with its own switch.
 - **Hacks and languages** from patches you bring yourself. Tried with Better Descriptions, Cancel Button is Circle, Identify and the German translation.
 - **Fast-forward** and **rewind**.
+- **Android:** an app with the Companion and touch buttons that say what they do where you are. Built and tested in parts on a computer, never on a phone.
 
 Not tried by a person yet, and not with a real controller: a robot played the story from the first scene to both endings, with weakened enemies.

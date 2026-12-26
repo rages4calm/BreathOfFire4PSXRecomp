@@ -9,6 +9,12 @@ set(PSX_GL_BATCH_IMPL LLE CACHE STRING "OpenGL textured batching: LLE or HLE" FO
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared engine")
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
 psxrecomp_add_title()
+if(ANDROID)                                       # inside the library, calls and variables are reached directly, not through its table of names
+    target_compile_options(psx-runtime PRIVATE -fsigned-char -fno-semantic-interposition -fvisibility=hidden $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>)
+    # .NET loads every library that shows a JNI_OnLoad when a process starts; without it, GameActivity.java loads the game, in its own process.
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/hide.map" "{ global: *; local: JNI_OnLoad; };\n")
+    target_link_options(psx-runtime PRIVATE -Wl,-Bsymbolic "-Wl,--version-script,${CMAKE_CURRENT_BINARY_DIR}/hide.map")
+endif()
 
 # The one list of options, for the in-game settings. The launcher reads the same file.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

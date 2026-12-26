@@ -15,6 +15,7 @@
 #include "bof4_mouse.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
+#include "bof4_touch.h"
 #include "bof4_voice.h"
 #include "cpu_state.h"
 #include "func_override.h"
@@ -64,12 +65,12 @@ bool skip(void) {
 }
 
 /* The button for the logo, when there is something to press. */
-uint16_t logo(uint32_t at) {
+uint16_t logo(uint32_t at, uint16_t touch) {
     static bool was = true;                            /* a button still down from starting the program does not count */
     static int turn = 0;
     if (psx_mod_read_half(kFile) != kLogo) { was = true; return 0; }
     if (skip()) return ++turn & 4 ? START : 0;
-    const bool now = (uint16_t)~(psx_mod_read_byte(at - 1) | psx_mod_read_byte(at) << 8 | STICKS) || bof4_mouse_click(), begins = now && !was;
+    const bool now = (uint16_t)~(psx_mod_read_byte(at - 1) | psx_mod_read_byte(at) << 8 | STICKS) || touch || bof4_mouse_click(), begins = now && !was;
     was = now;
     return begins ? START : 0;
 }
@@ -81,6 +82,7 @@ int movie(CPUState *) {
 
 int pad_read(CPUState *cpu) {
     const uint32_t at = cpu->gpr[5] + kButtons;
+    const uint16_t touch = cpu->gpr[4] ? 0 : bof4_touch_pad();
     if (bof4_jukebox_waits()) {                        /* a song is on its way: no door and no fight until it is there */
         const uint8_t was[] = {psx_mod_read_byte(at - 1), psx_mod_read_byte(at)};
         for (const uint32_t i : {0u, 1u}) psx_mod_write_byte(at - i, 0xFF);
@@ -89,7 +91,7 @@ int pad_read(CPUState *cpu) {
         return 1;
     }
     if (!cpu->gpr[4])                                  /* the first controller */
-        if (const uint16_t play = bof4_minigames_press(cpu); const uint16_t press = play ? play : logo(at)) {      /* a small game that plays itself; the names are the game's own */
+        if (const uint16_t play = bof4_minigames_press(cpu); const uint16_t press = play ? play : logo(at, touch)) {      /* a small game that plays itself; the names are the game's own */
             const uint8_t was[] = {psx_mod_read_byte(at - 1), psx_mod_read_byte(at)};
             psx_mod_write_byte(at - 1, (uint8_t)~press);
             psx_mod_write_byte(at, (uint8_t)~(press >> 8));
@@ -99,7 +101,7 @@ int pad_read(CPUState *cpu) {
             psx_mod_write_byte(at, was[1]);
             return 1;
         }
-    const uint16_t mouse = cpu->gpr[4] ? 0 : bof4_mouse_press();
+    const uint16_t mouse = cpu->gpr[4] ? 0 : bof4_mouse_press() | touch;
     if (!wish() && !mouse) return 0;
     const uint8_t sent = psx_mod_read_byte(at), first = psx_mod_read_byte(at - 1);
     uint8_t taken = sent | 0x70;

@@ -149,6 +149,9 @@ std::string player_folder() {
         if (__wargv ? !std::wcscmp(__wargv[i], L"--data-dir") : __argv && !std::strcmp(__argv[i], "--data-dir"))
             asked = fs::u8path(beside) / (__wargv ? fs::path(__wargv[i + 1]) : fs::path(__argv[i + 1]));
 #else
+#if defined(__ANDROID__)
+    if (const char *folder = std::getenv("BOF4_DATA_DIR")) asked = folder;       /* FolderFirst.java, before the game is loaded */
+#endif
     std::ifstream line("/proc/self/cmdline", std::ios::binary);
     for (std::string word; std::getline(line, word, '\0');)
         if (word == "--data-dir" && std::getline(line, word, '\0')) asked = fs::u8path(beside) / word;
@@ -167,6 +170,7 @@ std::string player_folder() {
 /* Started by the launcher or by a double click, what the game writes about itself goes nowhere, and a player with a problem
  * has nothing to send. Then it goes to logs/game.log; the run before stays as game-previous.log. */
 void keep_log() {
+#if !defined(__ANDROID__)               /* there the toolkit hands it to the system's log */
     bool wanted = std::getenv("BOF4_LOG") != nullptr;
 #ifdef _WIN32
     const HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
@@ -189,6 +193,7 @@ void keep_log() {
 #endif
     std::setvbuf(stderr, nullptr, _IONBF, 0);
     std::fprintf(stderr, "Breath of Fire IV Recomp " BOF4_VERSION "\n");
+#endif
 }
 
 /* The toolkit starts with a sharper picture than the PlayStation when nothing is saved. The rule here is that

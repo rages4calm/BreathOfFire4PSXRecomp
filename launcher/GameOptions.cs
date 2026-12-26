@@ -21,6 +21,8 @@ public sealed class GameOptions
         public string Clash { get; init; } = "";
         /// <summary>Packs: every folder in this one, beside the game, is a choice too.</summary>
         public string Folder { get; init; } = "";
+        /// <summary>Of use on a phone.</summary>
+        public bool Phone { get; init; } = true;
     }
 
     public IReadOnlyList<Entry> All { get; }
@@ -82,7 +84,8 @@ public sealed class GameOptions
                 ? needs.EnumerateObject().ToDictionary(need => need.Name, need => (IReadOnlyList<string>)need.Value.EnumerateArray().Select(value => value.GetString()!).ToArray(), StringComparer.Ordinal)
                 : new();
             all.Add(new(row, store, number, start, when) { Fraction = number && row.Choices!.Any(choice => choice.Value.Contains('.')), Clash = option.TryGetProperty("clash", out var clash) ? clash.GetString()! : "",
-                Folder = option.TryGetProperty("folder", out var packs) ? packs.GetString()! : "" });
+                Folder = option.TryGetProperty("folder", out var packs) ? packs.GetString()! : "",
+                Phone = !option.TryGetProperty("phone", out var phone) || phone.GetBoolean() });
         }
         return new(all, intros);
     }

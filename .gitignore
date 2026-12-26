@@ -56,6 +56,9 @@ SCPH*
 /build/
 /build-*/
 /dist/
+# The Android app: the built game and its data files, put here by tools/package_android.py
+/launcher/android/native/
+/launcher/android/package/
 
 # Private notes, logs and player reports
 /private/

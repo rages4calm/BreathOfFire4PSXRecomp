@@ -49,6 +49,11 @@ struct Watch {
     }
 };
 Watch s_mouse{"game.mouse"}, s_run{"comfort.run"};
+#if defined(__ANDROID__)
+bool mouse_on() { return true; }                       /* a finger on the picture; TouchOverlay.java decides whether it gets here */
+#else
+bool mouse_on() { return s_mouse.now() != 0; }
+#endif
 
 struct Line { int x = 0, y = 0, w = 0, h = 0; uint32_t from = 0; int age = 99, rank = 0; } s_line;
 struct Pointer { float x = 0, y = 0; bool left = false, right = false, there = false; } s_test;
@@ -344,8 +349,8 @@ struct Register {
 
 }  // namespace
 
-uint16_t bof4_mouse_press() { return s_last = s_mouse.now() ? mouse() : 0; }
-bool bof4_mouse_click() { return s_mouse.now() && pointer().left; }
+uint16_t bof4_mouse_press() { return s_last = mouse_on() ? mouse() : 0; }
+bool bof4_mouse_click() { return mouse_on() && pointer().left; }
 void bof4_mouse_clicked() { s_clicked = SDL_GetTicks(); }
 void bof4_mouse_spent() { s_spent = true; }
 void bof4_mouse_wheel(int steps) { s_wheel = std::clamp(s_wheel + steps, -8, 8); }

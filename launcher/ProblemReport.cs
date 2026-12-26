@@ -45,6 +45,7 @@ public static class ProblemReport
         if (newest is not null) Add("Game log", newest.FullName);
         if (newest is { Name: "game.log" }) Add("Game log of the run before", Path.Combine(newest.DirectoryName!, "game-previous.log"));
         Add("How the last run ended", Path.Combine(gameFolder, "psx_last_run_report.json"));
+        if (HostPlatform.GameLog?.Invoke() is { Length: > 0 } log) text.Append($"\n--- System log ---\n{(log.Length > LogHead + LogTail ? log[..LogHead] + "\n[...]\n" + log[^LogTail..] : log)}\n");
         foreach (var name in new[] { "bof4.ini", "settings.toml" }) Add("Settings, " + name, Path.Combine(gameFolder, name));
         return Anonymous(text.ToString(), gameFolder);
 
@@ -65,7 +66,15 @@ public static class ProblemReport
 
 public sealed partial class GameAdapter
 {
-    private IEnumerable<LauncherTool> ReportTools => new[]
+    private IEnumerable<LauncherTool> ReportTools => HostPlatform.ShareReport is { } share
+        ? new[]
+        {
+            new LauncherTool("report", "Problem report", "After a crash: opens your phone's share menu with the last error, the game's log, your settings, the version and the device model. You choose where it goes; nothing is sent by itself.",
+                context => Task.FromResult(share(ProblemReport.Text(CurrentFolder(context.Profile), DisplayVersion, HostPlatform.DescribeDevice?.Invoke()))
+                    ? LauncherToolResult.Success("Send it to yourself, or paste it in a report on the project's GitHub page.") : LauncherToolResult.Failure("Nothing on this device can share text.")),
+                RequiresCleanDraft: false),
+        }
+        : HostPlatform.Mobile ? Array.Empty<LauncherTool>() : new[]
         {
             new LauncherTool("report", "Problem report", "Something went wrong? Writes the game's log, your settings and the version to a text file and opens it, to copy into a report on the project's GitHub page. Nothing is sent by itself.",
                 context =>

@@ -3,6 +3,7 @@
  *
  * It is drawn as pixels on a small canvas that is stretched by a whole number, so it is sharp in any window. */
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -19,6 +20,7 @@
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_playtest.h"
+#include "bof4_touch.h"
 #include "bof4_voice.h"
 #include "host_keymap.h"
 #include "mod_plugins.h"
@@ -59,7 +61,8 @@ struct Menu {
     std::mutex mutex;
     const PsxMenuHost *host = nullptr;
     SDL_Window *window = nullptr;
-    bool open = false;
+    std::atomic<bool> open{false}, ready{false}, on_saves{false};      /* a phone's own thread asks for these (bof4_touch.cpp) */
+    bool finger = false;                /* one is on the screen */
     bool dirty = true, restart = false, pad = false;   /* pad: the last input came from a controller */
     int list = 0;                       /* the list of the guide that is open */
     int page = 0, row = 0, top = 0, shown = 1;   /* page 0 is the game page, the last one is the save states */
@@ -84,7 +87,23 @@ struct Menu {
     GLuint program = 0, vao = 0, texture = 0, caption = 0, clock = 0;
     GLint place_of_t = 0;                              /* the picture, in the shader */
 };
-Menu m;
+Menu &m = *new Menu;                    /* never destroyed: a phone still asks while the game ends */
+
+/* A phone in the player's hands: rows that a finger can hit, and letters as large on a screen of many dots as on one of few. */
+#if defined(__ANDROID__)
+bool by_touch() { return !m.pad; }
+bool upright() { return bof4_touch_below() != 0; }     /* the touch buttons lie under the picture; sideways they are gone while this is open (TouchLayout.java) */
+float dots() { return m.window ? SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(m.window)) : 0; }      /* in one of Android's own points */
+#elif !defined(PSX_NO_DEBUG_TOOLS)
+struct { float dots = 0; bool upright = false; } s_phone;      /* the test at the end of this file plays a phone */
+bool by_touch() { return s_phone.dots > 0; }
+bool upright() { return s_phone.upright; }
+float dots() { return s_phone.dots; }
+#else
+constexpr bool by_touch() { return false; }
+constexpr bool upright() { return false; }
+constexpr float dots() { return 0; }
+#endif
 
 int page_count() { return bof4_page_count() + 3 + bof4_guide_on() + bof4_stats_page_on(); }
 int slots_page() { return page_count() - 1; }
@@ -186,6 +205,11 @@ void build() {
         for (int i = 0; i < bof4_option_count(); ++i) {
             const Bof4Option *o = bof4_option(i);
             if (o->page != m.page - 1 || m.list) continue;
+#if defined(__ANDROID__)
+            if (o->desktop) continue;
+#else
+            if (o->desktop && dots() > 0) continue;
+#endif
             Row r; r.kind = Row::OPTION; r.option = o; r.label = o->label; r.help = o->help; r.live = usable(*o);
             const std::string value = bof4_hack_blocks(o) ? o->def : value_of(*o);
             const int at = choice_of(*o, value);
@@ -241,7 +265,13 @@ std::vector<std::string> wrap(const std::string &s, size_t across) {
     size_t at = 0;
     while (at < s.size()) {
         const size_t space = std::min(s.find(' ', at), s.size());
-        const std::string word = s.substr(at, space - at);
+        std::string word = s.substr(at, space - at);
+        for (size_t cut; word.size() > across; word.erase(0, cut)) {       /* an address in a narrow column: after its last dot that fits */
+            const size_t dot = word.rfind('.', across - 1);
+            cut = dot == std::string::npos ? across : dot + 1;
+            if (!lines.back().empty()) lines.emplace_back();
+            lines.back() = word.substr(0, cut);
+        }
         if (!lines.back().empty() && lines.back().size() + 1 + word.size() > across) lines.emplace_back();
         if (!lines.back().empty()) lines.back() += ' ';
         lines.back() += word;
@@ -250,34 +280,56 @@ std::vector<std::string> wrap(const std::string &s, size_t across) {
     return lines;
 }
 
-constexpr int kHead = 54, kFoot = 24, kRow = 16, kHelp = 60;
+constexpr int kHelp = 60;
 constexpr int kThumbW = 128, kThumbH = 96;             /* the toolkit gives this size only (savestate.h) */
-struct Shape { int x, w, left, right; } shape = {};
+/* Where everything lies. The rows end at `edge`; on a phone held sideways the help has a column of its own beside them. */
+struct Shape { int x, w, left, edge, head, foot, row; } shape = {0, 0, 0, 0, 54, 24, 16};     /* asked for before the first picture: the mouse moves while the menu opens */
 struct Tab { int x, w; };
 std::vector<Tab> g_tabs;
+struct Spot { int x, y, w, h; Act act; };              /* the menu's own buttons, for a finger */
+std::vector<Spot> g_spots;
+
+int scale_for(int fb_w, int fb_h) {
+    const int scale = std::max(1, std::min((fb_h + 60) / 300, fb_w / 300));
+    /* Many dots on a small screen: letters of twelve points, where there is room for them. */
+    return dots() > 0 ? std::max(scale, std::min({(int)(1.5f * dots() + 0.5f), fb_w / 320, fb_h / 236})) : scale;
+}
+void spot(int x, int y, int w, int h, const char *text, Act act, bool lit = false) {
+    fill(x, y, w, h, lit ? kGold : kEdge); fill(x + 1, y + 1, w - 2, h - 2, lit ? kSelected : kPanel);
+    write(x + (w - width(text)) / 2, y + (h - 8) / 2, text, lit ? kOnRed : kText);
+    g_spots.push_back({x, y, w, h, act});
+}
 
 void paint(int fb_w, int fb_h) {
-    m.scale = std::max(1, std::min((fb_h + 60) / 300, fb_w / 300));
+    m.scale = scale_for(fb_w, fb_h);
     m.w = fb_w / m.scale; m.h = fb_h / m.scale;
     m.px.assign((size_t)m.w * m.h, kShade);
-    const bool slots = m.page == slots_page();
-    const int w = std::min(m.w - 8, 440), x = (m.w - w) / 2, left = x + 14, right = x + w - 14;
-    shape = {x, w, left, right};
-    for (int j = 0; j < m.h; ++j) std::fill_n(m.px.begin() + (size_t)j * m.w + x, w, j < 30 || j >= m.h - kFoot ? kBar : kPanel);
+    const bool slots = m.page == slots_page(), touch = by_touch(), wide = touch && !upright(), split = wide && m.w >= 480;
+    const int side = wide && m.w * 10 > m.h * 19 ? 24 : 4;             /* the round corners and the camera of a long phone */
+    const int w = std::min(m.w - 2 * side, split ? 640 : 440), x = (m.w - w) / 2, left = x + 14, right = x + w - 14;
+    const int edge = split ? left + (right - left) * 62 / 100 : right, head = touch ? 28 : 54, foot = wide ? 28 : 24, line = wide ? 22 : touch ? 20 : 16;
+    shape = {x, w, left, edge, head, foot, line};
+    g_spots.clear();
+    for (int j = 0; j < m.h; ++j) std::fill_n(m.px.begin() + (size_t)j * m.w + x, w, j < (touch ? head : 30) || j >= m.h - foot ? kBar : kPanel);
     fill(x, 0, 2, m.h, kEdge); fill(x + w - 2, 0, 2, m.h, kEdge); fill(x + 3, 0, 1, m.h, kLine); fill(x + w - 4, 0, 1, m.h, kLine);
-    write(left, 8, "SETTINGS", kTitle, 2);
-    if (m.restart) write(right - width("Restart to apply"), 12, "Restart to apply", kDim);
-    else if (const std::string playing = std::string(bof4_hack_name()).substr(0, (size_t)std::max(0, right - left - 144) / 8); !playing.empty()) write(right - width(playing), 12, playing, kDim);
-    fill(x + 4, 30, w - 8, 1, kLine);
+    if (touch) {
+        spot(x + 6, 3, 32, head - 6, "<", PREV);
+        spot(x + w - 38, 3, 32, head - 6, ">", NEXT);
+    } else {
+        write(left, 8, "SETTINGS", kTitle, 2);
+        if (m.restart) write(right - width("Restart to apply"), 12, "Restart to apply", kDim);
+        else if (const std::string playing = std::string(bof4_hack_name()).substr(0, (size_t)std::max(0, right - left - 144) / 8); !playing.empty()) write(right - width(playing), 12, playing, kDim);
+        fill(x + 4, 30, w - 8, 1, kLine);
+    }
     /* tabs */
     g_tabs.clear();
-    const int pages = page_count();
+    const int pages = page_count(), tabs = touch ? x + 46 : left, tabs_end = touch ? x + w - 46 : right, tabs_y = touch ? 9 : 37;
     int total = 0;
     for (int p = 0; p < pages; ++p) total += width(page_label(p));
-    int gap = (right - left - total) / std::max(1, pages - 1), first = 0, last = pages - 1;
+    int gap = (tabs_end - tabs - total) / std::max(1, pages - 1), first = 0, last = pages - 1;
     if (gap < 8) {                                     /* too many for the panel: the ones around the chosen page */
         gap = 10;
-        const int room = right - left - 24;
+        const int room = tabs_end - tabs - (touch ? 0 : 24);
         int used = width(page_label(m.page));
         for (first = last = m.page;;) {
             const int before = first > 0 ? gap + width(page_label(first - 1)) : 1 << 20, after = last < pages - 1 ? gap + width(page_label(last + 1)) : 1 << 20;
@@ -285,90 +337,112 @@ void paint(int fb_w, int fb_h) {
             else if (used + before <= room) { used += before; --first; }
             else break;
         }
-        if (first > 0) write(left, 37, "<", kDim);
-        if (last < pages - 1) write(right - 8, 37, ">", kDim);
+        if (first > 0 && !touch) write(left, tabs_y, "<", kDim);
+        if (last < pages - 1 && !touch) write(right - 8, tabs_y, ">", kDim);
     }
-    int tx = left + (first > 0 ? 14 : 0);
+    int tx = tabs + (first > 0 && !touch ? 14 : 0);
     for (int p = 0; p < pages; ++p) {
         if (p < first || p > last) { g_tabs.push_back({-1000, 0}); continue; }
         const std::string name = page_label(p);
-        write(tx, 37, name, p == m.page ? kTitle : kText);
-        if (p == m.page) fill(tx, 47, width(name), 2, kTitle);
+        write(tx, tabs_y, name, p == m.page ? kTitle : kText);
+        if (p == m.page) fill(tx, tabs_y + 10, width(name), 2, kTitle);
         g_tabs.push_back({tx, width(name)});
         tx += width(name) + std::min(gap, 24);
     }
-    fill(x + 4, 50, w - 8, 1, kLine);
+    fill(x + 4, touch ? head - 1 : 50, w - 8, 1, kLine);
     /* rows */
-    const size_t across = (size_t)std::max(8, (right - left) / 8);
+    const int help_x = split ? edge + 22 : left;
+    const size_t across = (size_t)std::max(8, (right - help_x) / 8);
     std::vector<std::string> help;
-    int help_h = slots ? kThumbH + 12 : kHelp;
+    int help_h = split ? 0 : slots ? kThumbH + 12 : kHelp;
     if (!slots && !m.rows.empty()) {                   /* room for the longest text of the page, and for a note under it */
         const Row &r = m.rows[m.row];
         help = wrap(r.option && bof4_hack_blocks(r.option) ? std::string("Not with ") + bof4_hack_name() + (r.option->clash ? ": only for the original English game." : ", which brings this itself.") : r.option && !r.live ? std::string("Needs \"") + bof4_option_find(r.option->when)->label + "\". " + r.help : r.help, across);
         size_t most = help.size();
         for (const Row &other : m.rows) most = std::max(most, wrap(other.help, across).size());
-        help_h = std::max(help_h, std::min(17 + 11 * (int)most, m.h - kHead - kFoot - 6 - 4 * kRow));
+        if (!split) help_h = std::max(help_h, std::min(17 + 11 * (int)most, m.h - head - foot - 6 - 4 * line));
     }
     const int count = (int)m.rows.size();
-    m.shown = std::max(1, (m.h - kHead - kFoot - help_h - 6) / kRow);
+    m.shown = std::max(1, (m.h - head - foot - help_h - 6) / line);
     if (m.row < m.top) m.top = m.row;
     if (m.row >= m.top + m.shown) m.top = m.row - m.shown + 1;
     m.top = std::clamp(m.top, 0, std::max(0, count - m.shown));
     for (int i = m.top; i < std::min(count, m.top + m.shown); ++i) {
         const Row &r = m.rows[i];
-        const int y = kHead + (i - m.top) * kRow;
+        const int y = head + (i - m.top) * line;
         const bool on = i == m.row;
-        if (on) fill(left - 6, y, right - left + 12, kRow, r.live || r.kind == Row::SLOT ? kSelected : kLine);
+        if (on) fill(left - 6, y, edge - left + 12, line, r.live || r.kind == Row::SLOT ? kSelected : kLine);
         const uint32_t c = on ? (r.live || r.kind == Row::SLOT ? kOnRed : kText) : r.live ? kText : kDim;
-        const int from = left + (r.option && r.option->when ? 12 : 0), room = right - from - 8, middle_x = right - 96 - width(r.middle);
+        const int from = left + (r.option && r.option->when ? 12 : 0), room = edge - from - 8, middle_x = edge - 96 - width(r.middle);
         std::string label = r.label, v = on && r.kind == Row::OPTION && r.live ? "< " + r.value + " >" : r.value;
-        if (!v.empty()) {                              /* a narrow picture: without the arrows, and then a shorter name */
+        int label_y = y + (line - 8) / 2, value_y = label_y;
+        if (touch && (width(label) + width(v) > room || (!r.middle.empty() && from + width(label) + 8 > middle_x))) {     /* a line of its own for each */
+            label_y = y + (line - 18) / 2; value_y = label_y + 10;
+            label = cut(label, room); v = cut(v, room);
+        } else if (!v.empty()) {                       /* a narrow picture: without the arrows, and then a shorter name */
             if (width(label) + width(v) > room) v = cut(r.value, room - 40);
             label = cut(label, r.middle.empty() ? room - width(v) : middle_x - 8 - from);
         }
-        if (!r.middle.empty()) write(middle_x, y + 4, r.middle, c);
-        write(from, y + 4, label, c);
-        write(right - width(v), y + 4, v, on && r.live ? kGold : c);
+        if (!r.middle.empty()) write(middle_x, value_y, r.middle, c);
+        write(from, label_y, label, c);
+        write(edge - width(v), value_y, v, on && r.live ? kGold : c);
     }
-    if (m.top > 0) write(right + 2, kHead, "^", kTitle);
-    if (m.top + m.shown < count) write(right + 2, kHead + (m.shown - 1) * kRow + 6, "v", kTitle);
+    if (touch && count > m.shown) {                    /* how much more there is: a finger slides the list */
+        const int track = m.shown * line, thumb = std::max(16, track * m.shown / count);
+        fill(edge + 8, head, 2, track, kLine); fill(edge + 8, head + (track - thumb) * m.top / (count - m.shown), 2, thumb, kTitle);
+    } else if (!touch) {
+        if (m.top > 0) write(right + 2, head, "^", kTitle);
+        if (m.top + m.shown < count) write(right + 2, head + (m.shown - 1) * line + 6, "v", kTitle);
+    }
     /* help */
-    int y = m.h - kFoot - help_h;
-    fill(left, y, right - left, 1, kLine);
+    int y = split ? head : m.h - foot - help_h;
+    if (split) fill(edge + 15, head, 1, m.h - head - foot, kLine); else fill(left, y, right - left, 1, kLine);
     y += 6;
-    const auto note = m.note.empty() ? std::vector<std::string>() : wrap(m.note, slots ? (size_t)(right - left - kThumbW - 12) / 8 : across);
+    const auto note = m.note.empty() ? std::vector<std::string>() : wrap(m.note, slots && !split ? (size_t)(right - left - kThumbW - 12) / 8 : across);
     if (slots) {
         if (m.thumb_slot != m.row) {
             m.thumb.assign(kThumbW * kThumbH, 0);
             m.thumb_slot = m.row;
             if (!m.host->state_thumb(m.row, m.thumb.data(), kThumbW, kThumbH)) m.thumb.clear();
         }
-        fill(left, y, kThumbW, kThumbH, kBar);
+        fill(help_x, y, kThumbW, kThumbH, kBar);
         for (int j = 0; j < kThumbH && !m.thumb.empty(); ++j)
             for (int i = 0; i < kThumbW; ++i) {
                 const unsigned p = m.thumb[(size_t)j * kThumbW + i];
-                if (y + j < m.h && left + i < m.w) m.px[(size_t)(y + j) * m.w + left + i] = rgba(p >> 16 & 255, p >> 8 & 255, p & 255);
+                if (y + j < m.h && help_x + i < m.w) m.px[(size_t)(y + j) * m.w + help_x + i] = rgba(p >> 16 & 255, p >> 8 & 255, p & 255);
             }
-        if (m.thumb.empty()) write(left + (kThumbW - 40) / 2, y + (kThumbH - 8) / 2, "Empty", kDim);
-        const int text_x = left + kThumbW + 12;
-        int ty = y;
+        if (m.thumb.empty()) write(help_x + (kThumbW - 40) / 2, y + (kThumbH - 8) / 2, "Empty", kDim);
+        const int text_x = split ? help_x : help_x + kThumbW + 12;
+        int ty = split ? y + kThumbH + 8 : y;
+        if (!split || note.empty())                    /* no room for both */
         for (const auto &line : wrap(m.host->state_available() ? "A save state keeps the exact moment. The game's own saves are safer to keep for long."
                                                                : "Save states are not available right now.", (size_t)(right - text_x) / 8))
             { write(text_x, ty, line, kText); ty += 11; }
-        for (const auto &line : note) { write(text_x, ty + 8, line, kTitle); ty += 11; }
+        for (const auto &line : note) { write(text_x, ty + (split ? 0 : 8), line, kTitle); ty += 11; }
     } else {
-        const int end = m.h - kFoot - 11 * (int)note.size();
+        const int end = m.h - foot - 11 * (int)note.size();
         int ty = y;
-        for (const auto &line : help) { if (ty + 8 < end) write(left, ty, line, kText); ty += 11; }
-        for (size_t i = 0; i < note.size(); ++i) write(left, end + 11 * (int)i, note[i], kTitle);
+        for (const auto &line : help) { if (ty + 8 < end) write(help_x, ty, line, kText); ty += 11; }
+        for (size_t i = 0; i < note.size(); ++i) write(help_x, end + 11 * (int)i, note[i], kTitle);
     }
     /* foot */
-    fill(x + 4, m.h - kFoot, w - 8, 1, kLine);
-    write(left, m.h - kFoot + 8, m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back")
-                                       : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back", kDim);
+    fill(x + 4, m.h - foot, w - 8, 1, kLine);
+    if (wide) {
+        const Row *r = m.rows.empty() ? nullptr : &m.rows[m.row];
+        int bx = right + 6;
+        const auto add = [&](const char *text, Act act) { const int bw = width(text) + 24; bx -= bw; spot(bx, m.h - foot + 4, bw, foot - 7, text, act); bx -= 8; };
+        add(m.list ? "Back" : "Close", m.list ? BACK : TOGGLE);
+        if (slots && m.host->state_available()) { add("Save here", SAVE); if (r && r->live) add("Load", OK); }
+        const std::string hint = m.restart ? "Restart to apply" : count > m.shown ? "Slide for more" : "";
+        if (left + width(hint) < bx) write(left, m.h - foot + 10, hint, kDim);
+    } else
+        write(left, m.h - foot + 8, touch ? (m.restart ? "Restart to apply" : slots ? "Tap a slot, then Load or Save" : "Tap a line, or use the buttons")
+                                  : m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back")
+                                          : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back", kDim);
     /* signing in */
     if (m.typing) {
-        const int qw = std::min(330, m.w - 8), qh = 96, qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
+        const int qw = std::min(330, m.w - 8), qh = 96, qx = (m.w - qw) / 2, qy = touch ? 4 : (m.h - qh) / 2;      /* above the phone's keyboard */
+        g_spots.clear();
         fill(qx - 2, qy - 2, qw + 4, qh + 4, kEdge); fill(qx, qy, qw, qh, kBar);
         write(qx + 14, qy + 10, m.typing == 1 ? "Your name on retroachievements.org" : "Password", kGold);
         std::string shown = m.typing == 2 ? std::string(m.typed.size(), '*') : m.typed;
@@ -383,12 +457,18 @@ void paint(int fb_w, int fb_h) {
     /* question */
     if (!m.question.empty()) {
         const auto lines = wrap(m.question, 34);
-        const int qw = 300, qh = 40 + (int)lines.size() * 11, qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
+        const int qw = 300, qh = (touch ? 56 : 40) + (int)lines.size() * 11, qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
         fill(qx - 2, qy - 2, qw + 4, qh + 4, kEdge); fill(qx, qy, qw, qh, kBar);
         int ty = qy + 10;
         for (const auto &line : lines) { write(qx + 14, ty, line, kText); ty += 11; }
-        write(qx + 70, qy + qh - 16, m.answer ? "  No" : "> No", m.answer ? kText : kTitle);
-        write(qx + 180, qy + qh - 16, m.answer ? "> Yes" : "  Yes", m.answer ? kTitle : kText);
+        if (touch) {
+            g_spots.clear();
+            spot(qx + 14, qy + qh - 34, 128, 26, "No", BACK, !m.answer);
+            spot(qx + qw - 142, qy + qh - 34, 128, 26, "Yes", OK, m.answer != 0);
+        } else {
+            write(qx + 70, qy + qh - 16, m.answer ? "  No" : "> No", m.answer ? kText : kTitle);
+            write(qx + 180, qy + qh - 16, m.answer ? "> Yes" : "  Yes", m.answer ? kTitle : kText);
+        }
     }
 }
 
@@ -443,7 +523,7 @@ void show(bool open) {
     if (open == m.open) return;
     if (!open && m.typing) type_in(0);
     if (!open) bof4_mouse_spent();
-    m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0;
+    m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0; m.finger = false;
     if (open) { m.page = m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
     m.open = open;
     m.host->set_paused(open ? 1 : 0);
@@ -605,10 +685,51 @@ void click(float px, float py, bool press) {
     if (press && y >= 32 && y < 50)
         for (int p = 0; p < (int)g_tabs.size(); ++p)
             if (x >= g_tabs[p].x - 4 && x < g_tabs[p].x + g_tabs[p].w + 4) { go_page(p); return; }
-    const int row = m.top + (y - kHead) / kRow;
-    if (x < shape.x || x >= shape.x + shape.w || y < kHead || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
+    const int row = m.top + (y - shape.head) / shape.row;
+    if (x < shape.x || x >= shape.x + shape.w || y < shape.head || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
     if (row != m.row) { m.row = row; m.note.clear(); m.dirty = true; }
-    if (press) act(m.rows[m.row].kind == Row::OPTION && x < shape.right - 8 * ((int)m.rows[m.row].value.size() + 2) && x > shape.x + shape.w / 2 ? LEFT : OK);
+    if (press) act(m.rows[m.row].kind == Row::OPTION && x < shape.edge - 8 * ((int)m.rows[m.row].value.size() + 2) && x > shape.x + shape.w / 2 ? LEFT : OK);
+}
+
+/* A finger that did not slide. A line is chosen first, so its help can be read; its value changes when the value itself is tapped. */
+void tap(int x, int y) {
+    for (const Spot &s : g_spots)
+        if (x >= s.x - 4 && x < s.x + s.w + 4 && y >= s.y - 4 && y < s.y + s.h + 4) {
+            if (!m.question.empty()) m.answer = s.act == OK;
+            act(s.act);
+            return;
+        }
+    if (!m.question.empty() || m.typing) return;
+    if (y < shape.head) {
+        for (int p = 0; p < (int)g_tabs.size(); ++p)
+            if (x >= g_tabs[p].x - 6 && x < g_tabs[p].x + g_tabs[p].w + 6) { go_page(p); return; }
+        return;
+    }
+    const int row = m.top + (y - shape.head) / shape.row;
+    if (x < shape.x || x > shape.edge + 12 || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
+    m.row = row; m.note.clear(); m.dirty = true;
+    const Row &r = m.rows[row];
+    if (r.kind == Row::OPTION) {
+        const int value_x = shape.edge - std::max(56, width(r.value) + 32) - 8;
+        if (x >= value_x) act(x < value_x + 32 ? LEFT : RIGHT);
+    } else if (r.kind != Row::SLOT) act(OK);           /* a save state has buttons of its own */
+}
+enum Touch { FINGER_DOWN, FINGER_MOVED, FINGER_UP };
+void finger(float px, float py, Touch what) {
+    static bool slid = false;
+    static int from_x = 0, from_y = 0, from_top = 0;
+    int ww = 1, wh = 1;
+    SDL_GetWindowSize(m.window, &ww, &wh);
+    const int x = (int)(px * m.w / std::max(1, ww)), y = (int)(py * m.h / std::max(1, wh));
+    if (what == FINGER_DOWN) { m.finger = true; slid = false; from_x = x; from_y = y; from_top = m.top; return; }
+    if (!m.finger) return;
+    if (what == FINGER_UP) { m.finger = false; if (!slid) tap(from_x, from_y); return; }
+    if (std::abs(y - from_y) > 7 && from_y >= shape.head && m.question.empty() && !m.typing) slid = true;
+    if (std::abs(x - from_x) > 24) slid = true;         /* not a tap any more, wherever it goes */
+    if (!slid || from_y < shape.head || !m.question.empty() || m.typing) return;
+    const int top = std::clamp(from_top + (from_y - y) / shape.row, 0, std::max(0, (int)m.rows.size() - m.shown));
+    if (top == m.top) return;
+    m.top = top; m.row = std::clamp(m.row, top, top + m.shown - 1); m.note.clear(); m.dirty = true;
 }
 
 /* The save state key (F7 unless the player chose another) goes straight to the saves, and closes them again. */
@@ -640,7 +761,7 @@ int take_event(const SDL_Event *e) {
         if (saves) go_page(slots_page());
         return 1;
     }
-    const bool from_controller = e->type == PAD_DOWN || (e->type == PAD_MOVE && std::abs(PAD_VALUE(e)) > 18000);
+    const bool from_controller = e->type == PAD_DOWN || (e->type == PAD_MOVE && std::abs(PAD_VALUE(e)) > 18000), by_pad = m.pad;
     if (from_controller != m.pad && (from_controller || e->type == SDL_KEYDOWN || e->type == SDL_MOUSEBUTTONDOWN)) {
         m.pad = from_controller;
         m.dirty = true;
@@ -681,8 +802,10 @@ int take_event(const SDL_Event *e) {
         act(a); hold(a);
         return 1;
     }
-    case SDL_MOUSEMOTION: click((float)e->motion.x, (float)e->motion.y, false); return 1;
+    case SDL_MOUSEMOTION: if (by_touch()) finger((float)e->motion.x, (float)e->motion.y, FINGER_MOVED); else click((float)e->motion.x, (float)e->motion.y, false); return 1;
+    case SDL_MOUSEBUTTONUP: if (!by_touch()) { m.finger = false; return 0; } finger((float)e->button.x, (float)e->button.y, FINGER_UP); return 1;
     case SDL_MOUSEBUTTONDOWN:
+        if (by_touch()) { m.finger = false; if (!by_pad) finger((float)e->button.x, (float)e->button.y, FINGER_DOWN); return 1; }       /* after a controller, the first touch only changes the look */
         if (e->button.button == SDL_BUTTON_LEFT) click((float)e->button.x, (float)e->button.y, true);
         else if (e->button.button == SDL_BUTTON_RIGHT) act(BACK);
         return 1;
@@ -705,15 +828,25 @@ int on_event(void *, const void *raw) {
     X(PFNGLDELETEVERTEXARRAYSPROC, glDeleteVertexArrays) X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) X(PFNGLUNIFORM1IPROC, glUniform1i) \
     X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate) X(PFNGLBLENDEQUATIONSEPARATEPROC, glBlendEquationSeparate) \
     X(PFNGLBINDBUFFERPROC, glBindBuffer) X(PFNGLACTIVETEXTUREPROC, glActiveTexture) X(PFNGLBINDSAMPLERPROC, glBindSampler)
+#if defined(__ANDROID__)
+#define SHADER_VERSION "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n"
+#else
 #define SHADER_VERSION "#version 330 core\n"
+#endif
 #define DECLARE(type, name) type p_##name = nullptr;
 GL_FUNCTIONS(DECLARE)
+
+const char *s_no_menu = "";        /* why it did not start: a phone's problem report is all we get to see */
 
 bool load_gl() {
     bool ok = true;
 #define LOAD(type, name) p_##name = (type)SDL_GL_GetProcAddress(#name); ok = ok && p_##name;
     GL_FUNCTIONS(LOAD)
-    if (!ok) return false;
+    if (!ok) {
+#define MISSING(type, name) if (!p_##name) s_no_menu = "the menu misses " #name;
+        GL_FUNCTIONS(MISSING)
+        return false;
+    }
     const char *vertex = SHADER_VERSION "out vec2 uv;\nvoid main(){vec2 p=vec2((gl_VertexID&1)*2,(gl_VertexID>>1)*2);uv=vec2(p.x,1.0-p.y);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
     const char *fragment = SHADER_VERSION "in vec2 uv;\nout vec4 c;\nuniform sampler2D t;\nvoid main(){c=texture(t,uv);}";
     const auto compile = [](GLenum kind, const char *source) {
@@ -729,6 +862,7 @@ bool load_gl() {
     GLint linked = 0;
     p_glGetProgramiv(m.program, GL_LINK_STATUS, &linked);
     m.place_of_t = p_glGetUniformLocation(m.program, "t");
+    if (!linked) s_no_menu = "the graphics driver refused the menu's shader";
     p_glGenVertexArrays(1, &m.vao);
     glGenTextures(1, &m.texture);
     return linked != 0;
@@ -780,7 +914,10 @@ void blit(GLuint what, const PsxMenuPicture &p, int fb_h, bool upload) {
     glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a); glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
     glGetIntegerv(GL_BLEND_EQUATION_RGB, &eq); glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &eq_a);
     const GLenum caps[] = {GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE, GL_SCISSOR_TEST, GL_STENCIL_TEST,
-GL_FRAMEBUFFER_SRGB};
+#if !defined(__ANDROID__)
+                           GL_FRAMEBUFFER_SRGB,
+#endif
+    };
     constexpr int kCaps = sizeof caps / sizeof *caps;
     GLboolean was[kCaps], mask[4];
     for (int i = 0; i < kCaps; ++i) { was[i] = glIsEnabled(caps[i]); glDisable(caps[i]); }
@@ -821,12 +958,15 @@ bool prepare(int fb_w, int fb_h, bool *redrawn) {
 #if !defined(PSX_NO_DEBUG_TOOLS)
     test_keys();
 #endif
+    m.on_saves = m.open && m.page == slots_page() && m.question.empty();
     if (fb_w <= 0 || fb_h <= 0 || !m.open) return false;
     bof4_achievements_idle();
     if (static Uint64 next = 0; m.page == achievements_page() && !m.list && SDL_GetTicks() >= next) { next = SDL_GetTicks() + 500; build(); }   /* the answer of the site */
     if (m.held != NONE && SDL_GetTicks() >= m.repeat_at) { act(m.held); m.repeat_at = SDL_GetTicks() + 90; }
     static int last_w = 0, last_h = 0;
-    *redrawn = m.dirty || fb_w != last_w || fb_h != last_h;
+    static bool last_upright = false;
+    *redrawn = m.dirty || fb_w != last_w || fb_h != last_h || last_upright != upright();
+    last_upright = upright();
     if (*redrawn) { paint(fb_w, fb_h); last_w = fb_w; last_h = fb_h; m.dirty = false; }
     return true;
 }
@@ -864,7 +1004,7 @@ bool clock_box(int fb_w, int fb_h, bool fresh, PsxMenuPicture *out, bool *redraw
     static std::vector<uint32_t> px;
     const auto lines = bof4_timer_lines();
     if (lines.empty() || fb_w < 100 || fb_h < 100) return false;
-    const int scale = std::max(1, (fb_h + 60) / 300), corner = bof4_timer_corner(), gap = 6 * scale;
+    const int scale = dots() > 0 ? scale_for(fb_w, fb_h) : std::max(1, (fb_h + 60) / 300), corner = bof4_timer_corner(), gap = 6 * scale;
     std::string now;
     for (const auto &l : lines) now += l.text + (char)('0' + l.tone);
     *redrawn = fresh || now != was;
@@ -927,11 +1067,15 @@ int on_picture(void *, int fb_w, int fb_h, PsxMenuPicture *out) {
 }
 
 int on_attach(void *, void *window, void *gl, const PsxMenuHost *host) {
-    if (gl && !load_gl()) return 0;
+    if (gl && !load_gl()) {
+        std::fprintf(stdout, "psxrecomp: in-game menu not started: %s\n", s_no_menu);
+        std::fflush(stdout);
+        return 0;
+    }
     std::lock_guard<std::mutex> lock(m.mutex);
     m.window = static_cast<SDL_Window *>(window);
     m.host = host;
-    m.dirty = true;
+    m.dirty = m.ready = true;
     return 1;
 }
 void on_detach(void *) {
@@ -946,7 +1090,7 @@ void on_detach(void *) {
     bof4_playtest_detach();
     if (m.host && !m.host->session_ending) return;      /* only another OpenGL context: the page that is open stays */
     m.host = nullptr;
-    m.open = false;
+    m.open = m.ready = false;
     bof4_achievements_close();
     bof4_lifetime_close();
 }
@@ -954,9 +1098,9 @@ int is_open(void *) { return m.open; }
 void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if (m.host) show(open != 0); }
 
 #if !defined(PSX_NO_DEBUG_TOOLS)
-/* Tests only. "check W H" draws every line of every page for a window of that size and answers which texts touch each other or
- * leave the panel; "paint W H PAGE ROW FILE" writes one as RGBA; "caption W H FILE" does
- * that with the captions. */
+/* Tests only. "check W H DOTS UPRIGHT" draws every line of every page for that screen and answers which texts touch each other or leave
+ * the panel; "paint W H DOTS UPRIGHT PAGE ROW FILE" writes one as RGBA; "tap X Y" is a finger on the last one; "caption W H FILE" does
+ * that with the captions. DOTS is how many dots make one of Android's points; 0 is a computer. */
 std::string judge(const std::vector<Said> &all) {
     std::string found;
     for (size_t i = 0; i < all.size(); ++i) {
@@ -972,8 +1116,14 @@ std::string judge(const std::vector<Said> &all) {
 int command(const char *args, char *reply, int cap) {
     std::lock_guard<std::mutex> lock(m.mutex);
     char what[16] = "", file[260] = "";
-    int w = 0, h = 0, page = 0, row = 0;
-    if (!m.host) { std::snprintf(reply, (size_t)cap, "not ready"); return 0; }
+    int w = 0, h = 0, up = 0, page = 0, row = 0;
+    float d = 0;
+    if (!m.host || std::sscanf(args, "%15s", what) != 1) { std::snprintf(reply, (size_t)cap, "not ready"); return 0; }
+    if (!std::strcmp(what, "tap") && std::sscanf(args, "%*s %d %d", &w, &h) == 2) {
+        tap(w, h);
+        std::snprintf(reply, (size_t)cap, "page %d list %d row %d top %d of %d, note %s, question %s", m.page, m.list, m.row, m.top, (int)m.rows.size(), m.note.c_str(), m.question.c_str());
+        return 0;
+    }
     if (std::sscanf(args, "caption %d %d %259s", &w, &h, file) == 3) {
         PsxMenuPicture p{};
         bool redrawn;
@@ -982,7 +1132,10 @@ int command(const char *args, char *reply, int cap) {
         std::snprintf(reply, (size_t)cap, "%d %d %d %d %d", p.w, p.h, p.x, p.y, p.scale);
         return 0;
     }
-    if (std::sscanf(args, "%15s %d %d %d %d %259s", what, &w, &h, &page, &row, file) < 3 || w < 100 || h < 100) { std::snprintf(reply, (size_t)cap, "check W H | paint W H PAGE ROW FILE"); return 0; }
+    if (std::sscanf(args, "%*s %d %d %f %d %d %d %259s", &w, &h, &d, &up, &page, &row, file) < 4 || w < 100 || h < 100) { std::snprintf(reply, (size_t)cap, "check W H DOTS UPRIGHT | paint W H DOTS UPRIGHT PAGE ROW FILE | tap X Y"); return 0; }
+#if !defined(__ANDROID__)
+    s_phone.dots = d; s_phone.upright = up != 0;
+#endif
     std::vector<Said> all;
     if (!std::strcmp(what, "paint")) {
         if (page != m.page || m.rows.empty()) go_page(page);
@@ -990,14 +1143,14 @@ int command(const char *args, char *reply, int cap) {
         s_said = &all; paint(w, h); s_said = nullptr;
         if (std::ofstream out(file, std::ios::binary); *file && out) out.write((const char *)m.px.data(), (std::streamsize)(m.px.size() * 4));
         std::snprintf(reply, (size_t)cap, "%d %d %d shown %d of %d%s", m.w, m.h, m.scale, m.shown, (int)m.rows.size(), judge(all).c_str());
-        return 0;
+        return 0;                                      /* the phone stays, for a tap */
     }
     std::string found;
     int drawn = 0;
     const int was = m.page;
     std::vector<std::pair<int, int>> pages;            /* and the lists behind them */
     for (int p = 0; p < page_count(); ++p) pages.push_back({p, 0});
-    for (int l = 1; l <= 5 && bof4_guide_on(); ++l) pages.push_back({guide_page(), l});
+    for (int l = 1; l <= 6 && bof4_guide_on(); ++l) pages.push_back({guide_page(), l});
     for (int l = 1; l <= 2 && bof4_stats_page_on(); ++l) pages.push_back({stats_page(), l});
     for (const auto &[p, l] : pages) {
         go_page(p);
@@ -1010,6 +1163,9 @@ int command(const char *args, char *reply, int cap) {
             if (!bad.empty() && found.size() < 600) found += std::string("\\n") + page_label(p) + " " + std::to_string(r) + bad;
         }
     }
+#if !defined(__ANDROID__)
+    s_phone = {};
+#endif
     go_page(was);
     std::snprintf(reply, (size_t)cap, "%d x %d, %d dots each, %d pictures: %s", m.w, m.h, m.scale, drawn, found.empty() ? "nothing touches" : found.c_str());
     return 0;
@@ -1020,3 +1176,8 @@ struct Register { Register() { psx_mod_register_command("bof4.menu", command); }
 const PsxMenuProvider kProvider = {PSX_MENU_ABI_VERSION, "bof4", nullptr, on_attach, on_event, is_open, set_open, on_draw, on_detach, on_picture};
 [[maybe_unused]] const int g_registered = psx_menu_set_provider(&kProvider);
 }  // namespace
+
+int bof4_menu_is_open() { return m.open; }
+int bof4_menu_on_saves() { return m.on_saves; }
+int bof4_menu_is_ready() { return m.ready; }
+const char *bof4_menu_missing() { return s_no_menu; }

@@ -15,6 +15,8 @@ public sealed class DiscCheck
     }
 
     public const string Wanted = "Breath of Fire IV (USA)";
+    /// <summary>Android's file window hands over one file at a time, as a copy without its neighbours.</summary>
+    public const string PhoneHelp = "The game needs your own PlayStation disc as a file on this device: a .chd, or the big .bin (Track 1). The .cue is not needed.";
     private readonly string serial;
     private readonly string[] sizes, sha1s;
     /// <summary>The SHA-256 of the data track, which the packages made for hacks name.</summary>
@@ -43,7 +45,8 @@ public sealed class DiscCheck
     /// <summary>Quick: a whole track is never read here, only looked up.</summary>
     public Verdict Look(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return new(Kind.NotChosen, $"Choose your disc, {Wanted}: the .cue, .bin or .chd file.");
+        if (string.IsNullOrWhiteSpace(path)) return new(Kind.NotChosen, $"Choose your disc, {Wanted}: {(HostPlatform.Mobile ? "a .chd, or the big .bin (Track 1)" : "the .cue, .bin or .chd file")}.");
+        if (HostPlatform.Mobile && Path.GetExtension(path).Equals(".cue", StringComparison.OrdinalIgnoreCase) && !Alone(path)) return Wrong("Choose the big .bin (Track 1) itself, or a .chd: the .cue only names the other files, and the app cannot open those through it.");
         try
         {
             var disc = Open(path);
@@ -57,7 +60,7 @@ public sealed class DiscCheck
                 return new(Kind.NotChecked, "Your disc has not been checked yet. The first check takes a moment.", disc.Path, track);
             if (sha1s.Contains(hashes.Sha1))
                 return new(Kind.Right, $"Your disc is right: {Wanted}.", disc.Kind == DiscFileKind.Image ? Cue(track.FilePath) : disc.Path);
-            return Wrong("This is the right game, but the copy on this computer is not the same as the original disc. It went wrong while copying, or it was changed with a patch. Nothing is wrong with the disc itself: copy it again. A patched copy goes on the page Hacks & languages.");
+            return Wrong("This is the right game, but the copy on this device is not the same as the original disc. It went wrong while copying, or it was changed with a patch. Nothing is wrong with the disc itself: copy it again. A patched copy goes on the page Hacks & languages.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -81,15 +84,38 @@ public sealed class DiscCheck
     /// <summary>A .cue for a .bin that has none that fits. The game never plays the disc's second track.</summary>
     private string Cue(string bin)
     {
-        var text = $"FILE \"{bin}\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n";
-        // The whole disc in one file: the data ends where the second track begins.
-        if (new FileInfo(bin).Length is var all && Cut(new(1, "", "", 0, all)).Length is var data && data < all && data / DiscImage.RawSector is var end) text += $"  TRACK 02 MODE2/2352\n    INDEX 01 {end / 4500:D2}:{end / 75 % 60:D2}:{end % 75:D2}\n";
+        var text = Sheet(bin, bin);
         if (!File.Exists(repaired) || File.ReadAllText(repaired) != text)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(repaired)!);
             File.WriteAllText(repaired!, text);
         }
         return repaired!;
+    }
+
+    private string Sheet(string bin, string name)
+    {
+        var text = $"FILE \"{name}\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n";
+        // The whole disc in one file: the data ends where the second track begins.
+        if (new FileInfo(bin).Length is var all && Cut(new(1, "", "", 0, all)).Length is var data && data < all && data / DiscImage.RawSector is var end) text += $"  TRACK 02 MODE2/2352\n    INDEX 01 {end / 4500:D2}:{end / 75 % 60:D2}:{end % 75:D2}\n";
+        return text;
+    }
+
+    private const string OwnCue = "REM made by the Breath of Fire IV app";
+    private static bool Alone(string cue) { try { return File.ReadLines(cue).FirstOrDefault() == OwnCue; } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; } }
+
+    /// <summary>On a phone: a picked .bin gets the .cue the game wants, beside the app's own copy of it. The game never plays the disc's second track.</summary>
+    public IReadOnlyDictionary<string, System.Text.Json.JsonElement> TakeInDisc(IReadOnlyDictionary<string, System.Text.Json.JsonElement> values)
+    {
+        if (!values.TryGetValue(GameAdapter.DiscId, out var chosen) || chosen.GetString() is not { Length: > 0 } path || !Path.GetExtension(path).Equals(".bin", StringComparison.OrdinalIgnoreCase)) return values;
+        try
+        {
+            if (DiscImage.Open(path) is not { Kind: DiscFileKind.Image, DataTrack: { } track } || PlayStationDisc.Read(track) is null) return values;
+            var cue = Path.ChangeExtension(path, ".cue");
+            File.WriteAllText(cue, OwnCue + "\n" + Sheet(path, Path.GetFileName(path)));
+            return new Dictionary<string, System.Text.Json.JsonElement>(values, StringComparer.Ordinal) { [GameAdapter.DiscId] = OptionValue.From(cue) };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return values; }   // Look says what is wrong
     }
 
     private static Verdict Wrong(string message) => new(Kind.Wrong, message);

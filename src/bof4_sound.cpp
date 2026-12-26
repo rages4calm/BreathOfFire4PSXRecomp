@@ -6,7 +6,11 @@
 #include "mod_plugins.h"
 
 namespace {
+#if defined(__ANDROID__)
+constexpr int kAutomatic = 120;                        /* a phone stops a program for longer than a computer does */
+#else
 constexpr int kAutomatic = 80;
+#endif
 
 void start() {
     static const int kDelay[] = {kAutomatic, 40, 60, 80, 120, 180};      /* the choices of sound.delay */

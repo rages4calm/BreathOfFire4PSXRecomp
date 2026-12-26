@@ -15,6 +15,7 @@ LIST = json.loads((ROOT / "options/options.json").read_text(encoding="utf-8"))
 OPTIONS = {o["id"]: o for o in LIST["options"]}
 CHANGES = {"screen.brightness": "110", "video.antialiasing_mode": '"fxaa"', "audio.spu_hq": "true", "comfort.flashing": "less", "hotkeys.fast_forward_speed": "5"}
 SIZES = (640, 480), (960, 720), (1280, 720), (1280, 960), (1920, 1080), (2560, 1080), (3840, 2160), (5120, 1440), (768, 1280)
+PHONES = (2400, 1080, 2.6, 0), (2340, 1080, 3, 0), (1600, 720, 2, 0), (1280, 720, 2, 0), (2560, 1600, 2, 0), (1080, 830, 2.6, 1), (720, 560, 2, 1), (1440, 1100, 3.5, 1)     # wide, high, dots to a point, upright
 
 
 def main():
@@ -51,14 +52,14 @@ def main():
         menu = lambda text: g.cmd("mod_cmd", name="bof4.menu", args=text)["reply"]
         first = settings.read_text()
         must('internal_resolution = "1x"' in first and "fast_boot = true" in first, "the first start writes the original's settings")
-        for w, h in SIZES:
-            answer = menu(f"check {w} {h}")
-            must("nothing touches" in answer, f"{w} x {h}: {answer}")
+        for w, h, dots, upright in (*((w, h, 0, 0) for w, h in SIZES), *PHONES):
+            answer = menu(f"check {w} {h} {dots} {upright}")
+            must("nothing touches" in answer, f"{w} x {h}{' phone' * bool(dots)}{' upright' * upright}: {answer}")
         if a.pictures:
             from PIL import Image
             for page in range(9):
                 raw = a.work.resolve() / "page.rgba"
-                w, h, *rest = menu(f"paint 1280 720 {page} 1 {raw.as_posix()}").split()
+                w, h, *rest = menu(f"paint 1280 720 0 0 {page} 1 {raw.as_posix()}").split()
                 Image.frombytes("RGBA", (int(w), int(h)), raw.read_bytes()).save(a.work / "shots" / f"menu_{page}.png")
         g.cmd("turbo", enabled=0)
         g.cmd("continue")

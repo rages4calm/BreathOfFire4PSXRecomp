@@ -39,7 +39,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         StartupFolder = startup.Folder;
         this.options = options;
         this.hacks = hacks;
-        disc = new(gameToml, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")), Path.Combine(DataRoot, GameId, "disc"));
+        disc = new(gameToml, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")), HostPlatform.Mobile ? null : Path.Combine(DataRoot, GameId, "disc"));
         if (OperatingSystem.IsLinux() && MoveGame.Note is not null) _ = Task.Run(() => FinishMove());     // it may wait for the Companion that moved the game to close
     }
 
@@ -71,16 +71,18 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         var rows = new List<OptionDefinition>
         {
-            OptionDefinition.FilePath(DiscId, DiscPage, "Your disc", "", PathPicker.File("PlayStation discs", "cue", "bin", "chd"), "Breath of Fire IV (USA). It is only read, never changed."),
+            OptionDefinition.FilePath(DiscId, DiscPage, "Your disc", "", PathPicker.File("PlayStation discs", "cue", "bin", "chd"),
+                HostPlatform.Mobile ? DiscCheck.Wanted + ". The app makes a copy of about 650 MB for itself." : DiscCheck.Wanted + ". It is only read, never changed."),
             OptionDefinition.FolderPath(FolderId, DiscPage, "Game folder", folder, MoveGame.Note is null ? "The folder holding the game. Normally already set." : "The folder the game is in. To have it on another drive, press Move the game."),
         };
         rows.AddRange(HackRows(hacks));
         rows.AddRange(options.All.Select(entry => entry.Row));
         if (rows.FindLastIndex(row => options.Find(row.Id)?.Folder.Length > 0) is >= 0 and var last) rows.Insert(last + 1, PackRow(options));
         rows.AddRange(NativeConfig.KeyRows());
+        rows.RemoveAll(row => !HostPlatform.Offers(row, options));
         var intros = new Dictionary<string, string>(options.Intros, StringComparer.Ordinal)
         {
-            [DiscPage] = "The game needs your own PlayStation disc as a file: a .cue with its .bin files, or a .chd.",
+            [DiscPage] = HostPlatform.Mobile ? DiscCheck.PhoneHelp : "The game needs your own PlayStation disc as a file: a .cue with its .bin files, or a .chd.",
             [HackPage] = "Play the game with someone's hack or in another language. You bring the file; the launcher makes it ready from your own disc.",
             [NativeConfig.KeysPage] = "The keys that stand in for the PlayStation buttons. A controller has its own page.",
         };
@@ -90,7 +92,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     /// <summary>Every id and value here must be in options.json; the tests check it.</summary>
     internal static readonly IReadOnlyDictionary<string, JsonElement> EnhancedValues = new Dictionary<string, JsonElement>
     {
-        ["video.internal_resolution"] = OptionValue.From("4x"), ["video.antialiasing_mode"] = OptionValue.From("fxaa"),
+        ["video.internal_resolution"] = OptionValue.From(HostPlatform.Mobile ? "2x" : "4x"), ["video.antialiasing_mode"] = OptionValue.From("fxaa"),
         ["video.geometry_correction"] = OptionValue.From(true),
     };
     /// <summary>These ship shorter than on the PlayStation. The default of every other option is the original.</summary>
@@ -102,7 +104,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public IReadOnlyList<OptionPreset> Presets => new[]
     {
         new OptionPreset("original", "Original", "Every option as on the PlayStation, the waiting too. Keys and controllers stay as they are.",
-            options.All.Where(entry => !IsButton(entry.Id)).ToDictionary(entry => entry.Id, entry => Waits.TryGetValue(entry.Id, out var original) ? original : entry.Row.DefaultValue)),
+            options.All.Where(entry => HostPlatform.Offers(entry.Row, options) && !IsButton(entry.Id)).ToDictionary(entry => entry.Id, entry => Waits.TryGetValue(entry.Id, out var original) ? original : entry.Row.DefaultValue)),
         new OptionPreset("enhanced", "Enhanced", "A sharper 3D world with smooth edges, that does not wobble. Everything else stays as you set it.", EnhancedValues),
     };
 
@@ -153,7 +155,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     public override void ApplySettings(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values, string expectedRevision)
     {
-        values = TakeInPack(TakeIn(values));
+        values = TakeInPack(TakeIn(HostPlatform.Mobile ? disc.TakeInDisc(WithHidden(profile, values)) : values));
         var errors = OptionValidation.Validate(Definition, values).Concat(ValidateCustom(profile, values)).ToArray();
         if (errors.Length > 0) throw new SettingsValidationException(errors);
         Directory.CreateDirectory(ProfileDirectory(profile));
@@ -164,7 +166,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         // The launcher's own file: its two keys, plus anything else a newer launcher saved there.
         var stored = base.ReadSettings(profile);
         var json = stored.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone(), StringComparer.Ordinal);
-        foreach (var key in LauncherKeys)
+        foreach (var key in LauncherKeys.Where(values.ContainsKey))              // a phone lacks some of the rows
             // A value never chosen stays unsaved, so it keeps following the game folder.
             if (!Same(values[key], current.Values[key])) json[key] = values[key].Clone();
         var jsonChanged = json.Count != stored.Values.Count || json.Any(pair => !Same(stored.Values[pair.Key], pair.Value));
@@ -181,6 +183,14 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         else if (!HoldsGame(folder) || GameProcess.IsRunning(folder)) edits = Array.Empty<FileEdit>();
         if (changed && SelectionEdit(folder, Playing(values)?.Id) is { } selection) edits = edits.Append(selection).ToArray();
         Commit(edits, WriteJson);
+    }
+
+    /// <summary>On a phone some rows are not shown; what the files say for them stays.</summary>
+    private IReadOnlyDictionary<string, JsonElement> WithHidden(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values)
+    {
+        var all = ReadSettings(profile).Values.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        foreach (var (id, value) in values) all[id] = value;
+        return all;
     }
 
     private void RequireWritable(string folder, string doing)
@@ -271,6 +281,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (!GameProcess.IsRunning(folder) && SelectionEdit(folder, Playing(values)?.Id) is { } selection) Commit(new[] { selection }, () => { });
         // The folder is named, so that nothing in the environment (RECOMP_DATA_DIR, RecompLauncher's own) sends the game to other settings and saves than these.
         var arguments = new[] { "--no-launcher", "--disc", disc.Look(Text(values, DiscId)).Mount!, "--data-dir", folder };
+        // A phone keeps no file by itself: the log is the way to see what happened there.
+        if (HostPlatform.Mobile) return new(HostPlatform.GameRoute, folder, arguments.Concat(new[] { "--log-file", Path.Combine(folder, "logs", "game.log") }).ToArray());
         return new(Path.Combine(folder, GameProcess.ExeName), folder, arguments, new Dictionary<string, string> { ["BOF4_LOG"] = "1" });
     }
 
