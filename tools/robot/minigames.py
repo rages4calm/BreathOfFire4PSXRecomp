@@ -9,6 +9,7 @@ import struct
 import crane
 import mast
 import sandflier
+import ship
 import storeroom
 import swamp
 import thief
@@ -26,7 +27,6 @@ FEN, SNAKE = (0x42D, 0x42E), 27
 POND, BANK = (0x40A, 0), (33, 30)                    # logs on the water before the Oracle of Wind's house; from here onto the first one
 BACK = 29, 51                                       # from here over the last one, back to where the pond is entered
 TOLD, CHANGING = 0x8011B7E8, 0x80114870              # bit 31: the elders have told the way to Mt. Glom; 4: the map changes
-SEA = 0x821                                         # the open sea
 BARE = SAND, crane.MAP, sandflier.RIDE, mast.SHIP, 0x22C             # the compass is away there without a menu being open
 PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
 
@@ -174,16 +174,20 @@ def desert(g):
 
 
 def sea(g):
-    """The ship on the open sea. It is free to go anywhere, but nothing in the story asks for it: back into the harbour."""
-    s = g.state()
-    if s["map"] != SEA or s["mode"] not in ("field", "message"):
+    """The ship on the open sea: to the island with the herbs when they are wanted, else into the harbour of Lyp."""
+    s, bits = g.state(), g.story().get(15, ())
+    if (s["map"], s["section"]) == ship.HERBS:
+        g.herbs = True
+    if s["map"] != ship.SEA or s["mode"] not in ("field", "message"):
         return False
     if s["mode"] == "message":               # the help: its last line closes it
         for _ in range(4):
             g.tap("DOWN", 4, 12)
         g.tap("CROSS", 4, 60)
+    elif 10 in bits and 12 not in bits and not getattr(g, "herbs", False):
+        ship.sail(g, ship.HERB)
     else:
-        g.tap("TRIANGLE", 4, 60)
+        ship.sail(g, ship.LYP)
     return True
 
 
@@ -396,6 +400,6 @@ def walk(g):
         return False
     g.playing = True
     try:
-        return beams(g) or fen(g) or logs(g) or swamp.play(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
+        return beams(g) or fen(g) or logs(g) or ship.pick(g) or swamp.play(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
     finally:
         g.playing = False

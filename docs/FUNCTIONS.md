@@ -232,9 +232,15 @@ north and south roll it a cell at a time over ground `0x40`, or step over to a l
 
 ### Under sail **(ours)**
 
-Map `0821` is the open sea, free to roam once the party has landed in Lyp. CIRCLE rows, CROSS sets and strikes the sails,
-TRIANGLE drops anchor beside a harbour. With the sails up the ship does not go against the wind. Its record is `80119404`
-(+0xC x, +0x14 z); the supplies are the u16 at `801F4150`, 342 at the start, and rowing eats them fastest.
+Map `0821` is the open sea, free to roam once the party has landed in Lyp. LEFT and RIGHT turn the ship, CIRCLE rows, CROSS
+sets and strikes the sails, TRIANGLE sends the boat ashore. With the sails up the ship does not go against the wind. Its record
+is `80119404` (+0xC x, +0x14 z). The supplies are the u16 at `801F4150`: one less every two frames, whatever the ship does.
+
+`801F35A4` looks for the place to go ashore: `801F3D18` has twelve of 16 bytes (x, z, map, section, then where the party
+stands and which way it looks), and the ship must be within one cell of x, z. The first two are Shikk and Lyp, then the fishing
+spot `0831`, the Island of Fire, and eight small islands that are all map `0238` in different sections. The eleventh, at 44,44, is
+the Nameless Island with the herbs; it is there only once someone has told the party about it (story 42.128). The herbs are cut with Ryu's
+sword.
 
 ### The wreck off the Island of Fire **(ours)**
 
