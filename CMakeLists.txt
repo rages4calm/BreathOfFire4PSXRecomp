@@ -47,7 +47,19 @@ if(UNIX AND NOT APPLE AND TARGET SDL3-static)       # the same on Linux, where t
 endif()
 
 file(STRINGS VERSION _version LIMIT_COUNT 1)
-set_property(SOURCE src/bof4_options.cpp APPEND PROPERTY COMPILE_DEFINITIONS "BOF4_VERSION=\"${_version}\"")
+
+# RetroAchievements: the official library, and requests over the system's own HTTPS.
+file(GLOB _rcheevos third_party/rcheevos/src/*.c third_party/rcheevos/src/rapi/*.c third_party/rcheevos/src/rcheevos/*.c
+     third_party/rcheevos/src/rhash/md5.c)
+add_library(bof4_rcheevos STATIC ${_rcheevos} src/achievements/ra_http.c)
+target_include_directories(bof4_rcheevos PUBLIC third_party/rcheevos/include PRIVATE third_party/rcheevos/src)
+target_compile_options(bof4_rcheevos PRIVATE -w)
+if(WIN32)
+    target_link_libraries(bof4_rcheevos PUBLIC winhttp)
+endif()
+target_link_libraries(psx-runtime PRIVATE bof4_rcheevos)
+
+set_property(SOURCE src/bof4_achievements.cpp src/bof4_options.cpp APPEND PROPERTY COMPILE_DEFINITIONS "BOF4_VERSION=\"${_version}\"")
 if(WIN32)                                         # what Windows shows under Properties, Details
     string(REPLACE "." "," _numbers "${_version}.0")
     configure_file(cmake/version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/version.rc" @ONLY)

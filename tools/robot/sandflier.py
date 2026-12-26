@@ -1,8 +1,9 @@
 """The sandflier: from one end of a way through the desert to the other.
 
 The way is a map of 22 x 22 squares, each 16 steps wide, in the ride's own code; which of the four ways is at 0x801F7C1C.
-A square holds 0 for open sand, 0x38 for rock and anything else for a piece with walls. How those run shows in the little
-map on the screen, where a dot is 4 steps: the robot reads it off the picture once and steers along the middle of the sand.
+A square holds 0 for open sand, 0x38 for rock and anything else for a piece with walls. How those run was read once off the
+little map on the screen, where a dot is 4 steps; it is see-through, so only a picture over light sand shows it well. The
+robot steers along the middle of the sand.
 """
 import heapq
 import math
@@ -12,19 +13,37 @@ RIDE = 0x824
 PLACE, HEADING = 0x80119394, 0x801193CA      # x and z, a step is 0x10000; 0 is south, 0x400 east, of 0x1000
 SPEED = 0x801F7BE4                           # what is added to x, and at +8 to z
 MAP = 13, 125, 88                            # the little map on the screen: its corner and its size, a dot for 4 steps
-RIM = 3                                      # what is drawn over its edge
+WAYS, WAY = 0x801F745C, 0x801F7C1C            # where each way is, and which one it is
+SHAPES = """
+ffff fff0 1111 000f eeee 1110 0001 000e eee0 fff1 111f eeef fffe 00ff ffff ffff
+3333 0000 cccc ff00 0000 ffff ffff ffff 33ff 0000 0000 0000 cc00 cccc ffcc ff00
+0000 - 0033 00ff - fffe fff1 1113 00ef eeec ff10 0001 000e 3331 001f eeef
+fffe 1110 0001 ccce ffe0 - - ffcc 0000
+""".split()                                   # of each piece: 16 dots in rows, a bit is 1 for sand
 
 
-def sand(game, picture):
-    """The dots of the little map that are sand."""
+def sand(game):
+    """The dots of the little map that are sand, without the sand all around it. A piece never seen: off the picture."""
     from PIL import Image
-    im = Image.open(picture).convert("RGB")
-    k = im.size[0] // 320
-    dot = lambda x, y: im.getpixel(((MAP[0] + x) * k + k // 2, (MAP[1] + y) * k + k // 2))
-    return {(x, y) for x in range(RIM, MAP[2] - RIM) for y in range(RIM, MAP[2] - RIM) if sum(dot(x, y)) < 330 and dot(x, y)[0] < 120}
+    pieces = game.read(game.u32(WAYS + 4 * game.u32(WAY)), 22 * 22)
+    picture = Image.open(game.shot("sandflier")).convert("RGB") if any(SHAPES[p] == "-" for p in pieces) else None
+
+    def is_sand(x, y):
+        shape = SHAPES[pieces[y // 4 * 22 + x // 4]]
+        if shape != "-":
+            return int(shape, 16) >> (y % 4 * 4 + x % 4) & 1
+        colour = picture.getpixel((MAP[0] + x, MAP[1] + y))
+        return sum(colour) < 330 and colour[0] < 120
+    inside = range(edge(game), MAP[2] - edge(game))
+    return {(x, y) for x in inside for y in inside if is_sand(x, y)}
 
 
-def way(dots, start, goal=None):
+def edge(game):
+    """How many dots along the edges are outside."""
+    return 1 if game.u32(WAY) else 2
+
+
+def way(dots, start, rim):
     """The dots from start to the far end of the way, along the middle of the sand."""
     near = [(dx, dy) for dx in range(-3, 4) for dy in range(-3, 4)]
     free = {d: min((max(abs(dx), abs(dy)) for dx, dy in near if (d[0] + dx, d[1] + dy) not in dots
@@ -40,8 +59,8 @@ def way(dots, start, goal=None):
                 if n in free and (new := c + math.hypot(dx, dy) * (1 + 12 / free[n] ** 2)) < cost.get(n, 1e9):
                     cost[n], came[n] = new, d
                     heapq.heappush(queue, (new, n))
-    ends = [d for d in cost if any(v < RIM + 3 or v >= MAP[2] - RIM - 3 for v in d)]
-    end = goal or max(ends, key=lambda d: math.dist(d, start))
+    ends = [d for d in cost if any(v in (rim, MAP[2] - rim - 1) for v in d)]
+    end = max(ends, key=lambda d: math.dist(d, start))
     path = [end]
     while came[path[-1]]:
         path.append(came[path[-1]])
@@ -57,15 +76,8 @@ def drive(game, log=print, frames=60 * 240):
     while game.frame < end and game.u16(0x8011C944) == RIDE:
         x, z = place()
         if path is None:
-            picture = game.shot("sandflier")
-            here = round(x / 4), round(z / 4)
-            dots = sand(game, picture) if picture else set()
-            if len(dots) < 500:
-                game.step(30)
-                continue
-            dots |= {(here[0] + a, here[1] + b) for a in range(-4, 5) for b in range(-2, 3)
-                     if RIM <= here[0] + a < MAP[2] - RIM and RIM <= here[1] + b < MAP[2] - RIM}
-            path = way(dots, min(dots, key=lambda d: math.dist(d, here)))
+            here, dots = (x / 4, z / 4), sand(game)
+            path = way(dots, min(dots, key=lambda d: math.dist(d, here)), edge(game))
             while len(path) < 6:
                 path.append(path[-1])
             log(f"sandflier: {len(path)} dots from {path[0]} to {path[-1]}")

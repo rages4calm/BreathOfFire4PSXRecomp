@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Companion.Launcher.Core;
+using Companion.Launcher.RetroAchievements;
 using Companion.Launcher.Input;
 using Companion.Launcher.Updates;
 
@@ -322,6 +323,7 @@ try
         adapter.BuildLaunchPlan(profile, controller.Snapshot.Values, false);
         Check(File.ReadAllText(state) == said, "the choice is checked again before the start");
         var rows = adapter.CheckOptions(profile, controller.Snapshot.Values);
+        Check(adapter.GameFor(profile, controller.Snapshot.Values) is null && adapter.BlockedReason(profile, controller.Snapshot.Values)!.StartsWith("Achievements are only for the original"), "no achievements with a hack");
         Check(rows.Options["comfort.descriptions"].Contains("Trange Tale v2") && rows.Notes[GameAdapter.PlayId].Contains("Descriptions") && !rows.Options.ContainsKey("game.buttons"), "what needs the English texts is off with an unknown patch, and the page lists it");
         running = true;
         Check(Fails(() => controller.Commit(GameAdapter.PlayId, On("original")), "a change while the game runs").Contains("Close the game"), "not while the game runs");
@@ -332,7 +334,7 @@ try
         File.WriteAllText(list, listed.Replace("\"unknown\"", "\"hack\"").Replace("\"Own\": null", "\"Own\": \"game.buttons\""));
         var known = new LauncherController(Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)));
         rows = Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)).CheckOptions(profile, known.Snapshot.Values);
-        Check(rows.Options["game.buttons"].Contains("brings this itself") && !rows.Options.ContainsKey("comfort.descriptions") && rows.Notes[GameAdapter.PlayId].Contains("Off while you play it: Yes and back buttons."), "a known hack: " + rows.Notes[GameAdapter.PlayId]);
+        Check(rows.Options["game.buttons"].Contains("brings this itself") && !rows.Options.ContainsKey("comfort.descriptions") && rows.Notes[GameAdapter.PlayId].Contains("Off while you play it: Yes and back buttons, Use RetroAchievements."), "a known hack: " + rows.Notes[GameAdapter.PlayId]);
         File.WriteAllText(list, listed);
         // A copy of the disc in one file, for the translations with a program of their own.
         var copy = Path.Combine(root, "copy.bin");
@@ -342,6 +344,15 @@ try
         FileQuestions.Save = ask;
         Check(said2!.Succeeded && File.ReadAllBytes(copy).AsSpan().StartsWith(plain) && new FileInfo(copy).Length > plain.Length, "the disc copied into one file: " + said2.Message);
         controller.Commit(GameAdapter.PlayId, On("original"));
+        Check(adapter.GameFor(profile, controller.Snapshot.Values) is { GameId: 11292 } && adapter.BlockedReason(profile, controller.Snapshot.Values) is null, "achievements with the original game");
+        controller.Commit("cheats.ap", OptionValue.From("full"));
+        Check(adapter.CheckOptions(profile, controller.Snapshot.Values).Notes.TryGetValue("retroachievements.enabled", out var rests) && rests.Contains("Cheats"), "says that achievements rest with cheats");
+        controller.Commit("cheats.ap", OptionValue.From("original"));
+        Check(!adapter.CheckOptions(profile, controller.Snapshot.Values).Notes.ContainsKey("retroachievements.enabled"), "and not without them");
+        adapter.CredentialStore(profile).Save(new("Tester", "made-up"));
+        Check(File.ReadAllLines(Path.Combine(folder, "retroachievements.token")) is ["Tester", "made-up", ..], "the sign-in is left where the game reads it");
+        adapter.CredentialStore(profile).Clear();
+        Check(!File.Exists(Path.Combine(folder, "retroachievements.token")), "and taken away again");
         Check(File.ReadAllText(state) == Before && !File.ReadAllText(settings).Contains("hacks") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "the original game has everything back: " + File.ReadAllText(state));
         File.WriteAllText(settings, "settings_format = 2\n[memcard]\ndir = \"D:/my cards\"\n");
         controller = new(adapter);

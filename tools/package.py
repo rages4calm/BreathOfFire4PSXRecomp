@@ -19,6 +19,7 @@ import zipfile
 from PIL import Image
 
 from clean_kit_paths import clean
+import make_recomplauncher
 import make_settings_doc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +46,8 @@ def licences(to):
             if f.is_file():
                 name = f"{core.name}-{f.parent.name + '-' if 'third_party' in f.parts else ''}{f.name}"
                 shutil.copy2(f, to / (name if name.endswith((".txt", ".md")) else name + ".txt"))
+    shutil.copy2(ROOT / "third_party/audio/LICENSE-dr_libs", to / "dr_libs-LICENSE.txt")
+    shutil.copy2(ROOT / "third_party/rcheevos/LICENSE", to / "rcheevos-LICENSE.txt")
     tools = Path(cache("CMAKE_C_COMPILER")).parents[1]
     shutil.copy2(tools / "deps/share/licenses/SDL3/LICENSE.txt", to / "SDL3-LICENSE.txt")
     shutil.copy2(tools / "LICENSE.TXT", to / "llvm-mingw-LICENSE.txt")
@@ -93,7 +96,7 @@ def check(folder):
             bad.append(f"{rel}: has a login token in it")
         if b"dear imgui" in data.lower():        # the toolkit's own launcher; this project never ships it
             bad.append(f"{rel}: has recomp-ui in it")
-    for need in (*GAME, LAUNCHER, "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
+    for need in (*GAME, LAUNCHER, "recomplauncher.json", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
         if not (folder / need).is_file():
             bad.append(f"{need}: missing")
     if bad:
@@ -124,6 +127,7 @@ def main():
     for f in ("README.md", "CHANGELOG.md", "LICENSE"):
         shutil.copy2(ROOT / f, stage / f)
     licences(stage / "licenses")
+    make_recomplauncher.main(stage / "recomplauncher.json")
     check(stage)
     archive.unlink(missing_ok=True)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

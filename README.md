@@ -16,6 +16,8 @@
 - **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit
 - **Read aloud** by a voice of your computer, and captions: [docs/READ_ALOUD.md](docs/READ_ALOUD.md)
 - **Music packs** from your own files, and a jukebox with all 96 songs in the settings menu: [docs/MUSIC.md](docs/MUSIC.md)
+- **RetroAchievements** in Casual mode, new and not yet proven with a real unlock:
+  [docs/RETROACHIEVEMENTS.md](docs/RETROACHIEVEMENTS.md)
 - **Uncut English**, each part with its own switch: two cut scenes, Scias's cut skill Identify, and the closed Dengeki Store with its lottery, in English
 - **Hacks and languages:** give the launcher a patch you downloaded and your disc stays as it is. Tried with Better Descriptions, Cancel Button is Circle, Identify and the German translation. Each one keeps its own saves, and the launcher says which options do not go with it
 
@@ -23,7 +25,7 @@
 
 - Crisp sprites
 - The rest of the small games playing themselves, and what to do next in the guide
-- Text read aloud, picture packs, and more translations
+- Picture packs and more translations
 - Randomizer, then Archipelago
 
 It will play like the original until you turn something on. Every option is in the Breath of Fire IV Companion launcher and in the menu in the game (Esc): [docs/SETTINGS.md](docs/SETTINGS.md) lists them.
@@ -55,6 +57,7 @@ The launcher is a separate program in [launcher](launcher), for .NET 8: `dotnet 
 - [bof4-notes](https://github.com/glitch-in-the-herring/bof4-notes) by glitch-in-the-herring: game formulas and file notes
 - [Almar's Guides](https://almarsguides.com/) and [DEH Designs](http://www.dehdesigns.com/bof_iv/): where dragons and masters are found
 - [dr_libs](https://github.com/mackron/dr_libs) by David Reid and [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett: reading the sound files of music packs
+- [rcheevos](https://github.com/RetroAchievements/rcheevos) by RetroAchievements: the official library behind the achievements
 - navarchos, Ratty and FlamePurge, whose hacks showed how the cut content can come back
 - Naro, Ioev, navarchos and Twisted Phoenix, whose hacks and translation the launcher knows by name. None of them is included: you bring the file
 

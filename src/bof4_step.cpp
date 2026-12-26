@@ -1,5 +1,6 @@
 /* What this port does once in every step of the game. */
 #include <initializer_list>
+#include "bof4_achievements.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_voice.h"
@@ -22,6 +23,7 @@ int vsync(CPUState *cpu) {
     bof4_voice_step();
     bof4_uncut_step();
     bof4_store_step();
+    bof4_achievements_step();
     for (const uint32_t shortcut : {PSX_MOD_SHORTCUT_REWIND, PSX_MOD_SHORTCUT_SAVE_STATE_MENU, PSX_MOD_SHORTCUT_FAST_FORWARD, PSX_MOD_SHORTCUT_FAST_FORWARD_TOGGLE})
         psx_mod_allow_direct_shortcut(shortcut);       /* one button alone, if the player chose that; each session forgets it */
     return bof4_comfort_wait(cpu);

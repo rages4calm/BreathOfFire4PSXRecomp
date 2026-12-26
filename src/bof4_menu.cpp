@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "bof4_achievements.h"
 #include "bof4_guide.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
@@ -64,6 +65,9 @@ struct Menu {
     /* a question over the page */
     std::string question;
     int answer = 0, asked_kind = 0, asked_slot = 0;
+    /* signing in to RetroAchievements: 1 the name, 2 the password */
+    int typing = 0;
+    std::string typed, user;
     /* a held pad button repeats */
     Act held = NONE;
     Uint64 repeat_at = 0;
@@ -84,6 +88,10 @@ int slots_page() { return page_count() - 1; }
 int jukebox_page() { return slots_page() - 1; }
 int guide_page() { return bof4_guide_on() ? jukebox_page() - 1 : -1; }
 const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == guide_page() ? "Guide" : p == jukebox_page() ? "Jukebox" : bof4_page_label(p - 1); }
+int achievements_page() {
+    for (int p = 0; p < bof4_page_count(); ++p) if (!std::strcmp(bof4_page_label(p), "RetroAchievements")) return p + 1;
+    return -1;
+}
 
 /* ---- values ---- */
 std::string value_of(const Bof4Option &o) {
@@ -172,12 +180,19 @@ void build() {
     } else {
         for (int i = 0; i < bof4_option_count(); ++i) {
             const Bof4Option *o = bof4_option(i);
-            if (o->page != m.page - 1) continue;
+            if (o->page != m.page - 1 || m.list) continue;
             Row r; r.kind = Row::OPTION; r.option = o; r.label = o->label; r.help = o->help; r.live = usable(*o);
             const std::string value = bof4_hack_blocks(o) ? o->def : value_of(*o);
             const int at = choice_of(*o, value);
             r.value = at >= 0 ? o->labels[at] : o->stick ? std::to_string(percent(value)) + "%" : value;
             m.rows.push_back(r);
+        }
+        if (m.page == achievements_page()) {
+            if (m.list) { Row r; r.kind = Row::GUIDE; r.label = "Back"; m.rows.push_back(r); }
+            for (const Bof4GuideRow &g : bof4_achievement_rows(m.list)) {
+                Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live;
+                m.rows.push_back(r);
+            }
         }
     }
     m.row = std::clamp(m.row, 0, std::max(0, (int)m.rows.size() - 1));
@@ -345,6 +360,20 @@ void paint(int fb_w, int fb_h) {
     fill(x + 4, m.h - kFoot, w - 8, 1, kLine);
     write(left, m.h - kFoot + 8, m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back")
                                        : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back", kDim);
+    /* signing in */
+    if (m.typing) {
+        const int qw = std::min(330, m.w - 8), qh = 96, qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
+        fill(qx - 2, qy - 2, qw + 4, qh + 4, kEdge); fill(qx, qy, qw, qh, kBar);
+        write(qx + 14, qy + 10, m.typing == 1 ? "Your name on retroachievements.org" : "Password", kGold);
+        std::string shown = m.typing == 2 ? std::string(m.typed.size(), '*') : m.typed;
+        if (m.typing == 2 && m.pad && !m.typed.empty()) shown.back() = m.typed.back();      /* the letter being chosen */
+        if (shown.size() > 34) shown = shown.substr(shown.size() - 34);
+        fill(qx + 12, qy + 26, qw - 24, 18, kPanel);
+        write(qx + 18, qy + 31, shown + "_", kText);
+        int ty = qy + 54;
+        for (const auto &line : wrap(m.pad ? "Up and down: change the letter. Right: next letter. B: erase. Start: done."
+                                           : m.typing == 1 ? "Enter: go on. Esc: back." : "Sent to retroachievements.org once and never kept. Enter: sign in. Esc: back.", 38)) { write(qx + 14, ty, line, kDim); ty += 11; }
+    }
     /* question */
     if (!m.question.empty()) {
         const auto lines = wrap(m.question, 34);
@@ -368,10 +397,45 @@ std::string refused(int slot) {
 }
 
 /* ---- acting ---- */
-enum { ASK_LOAD = 100, ASK_SAVE };
+enum { ASK_LOAD = 100, ASK_SAVE, ASK_SIGN_OUT };
 void ask(const std::string &text, int kind, int slot = 0) { m.question = text; m.answer = 0; m.asked_kind = kind; m.asked_slot = slot; m.dirty = true; }
+/* The name and the password: typed, or picked letter by letter with a controller. */
+void type_in(int what) {
+    std::fill(m.typed.begin(), m.typed.end(), '\0');
+    m.typed.clear();
+    m.typing = what;
+    m.dirty = true;
+#if defined(PSX_SDL3)
+    if (what) SDL_StartTextInput(m.window); else SDL_StopTextInput(m.window);
+#else
+    if (what) SDL_StartTextInput(); else SDL_StopTextInput();
+#endif
+}
+void typed_done() {
+    if (m.typed.empty()) return;
+    if (m.typing == 1) { m.user = m.typed; type_in(2); return; }
+    bof4_achievements_sign_in(m.user, m.typed);
+    type_in(0);
+    build();
+}
+void typed_erase() { if (m.typed.empty()) type_in(m.typing == 2 ? 1 : 0); else m.typed.pop_back(); m.dirty = true; }
+void typed_letter(int by) {
+    static const char kLetters[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.!?@#$%&*+=,;:/\\()[]{}<>'\"^~`| ";
+    if (m.typed.empty()) { m.typed = "a"; m.dirty = true; return; }
+    const char *at = std::strchr(kLetters, m.typed.back());
+    const int count = (int)sizeof kLetters - 1;
+    m.typed.back() = kLetters[((at ? (int)(at - kLetters) : 0) + by + count) % count];
+    m.dirty = true;
+}
+void act_typing(Act a) {
+    if (a == UP || a == DOWN) typed_letter(a == UP ? 1 : -1);
+    else if ((a == RIGHT || a == OK) && m.typed.size() < 100) { m.typed += 'a'; m.dirty = true; }
+    else if (a == LEFT || a == BACK) typed_erase();
+}
+
 void show(bool open) {
     if (open == m.open) return;
+    if (!open && m.typing) type_in(0);
     m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0;
     if (open) { m.page = m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
     m.open = open;
@@ -407,9 +471,11 @@ void answer(bool yes) {
         m.host->request_exit(PSX_MENU_EXIT_RELAUNCH);
     } else if (m.asked_kind == ASK_LOAD) { if (m.host->state_load(m.asked_slot)) show(false); else m.note = "Could not load."; }
     else if (m.asked_kind == ASK_SAVE) { if (m.host->state_save(m.asked_slot)) show(false); else m.note = "Could not save."; }
+    else if (m.asked_kind == ASK_SIGN_OUT) { bof4_achievements_sign_out(); build(); }
 }
 void act(Act a) {
     m.dirty = true;
+    if (m.typing) { act_typing(a); return; }
     if (!m.question.empty()) {
         if (a == LEFT || a == RIGHT || a == UP || a == DOWN) m.answer ^= 1;
         else if (a == BACK) m.question.clear();
@@ -432,7 +498,8 @@ void act(Act a) {
         if (!count) break;
         const Row r = m.rows[m.row];
         if (r.kind == Row::OPTION) change(r, 1);
-        else if (r.kind == Row::GUIDE) { if (m.list && !m.row) open_list(0); else if (r.number) open_list(r.number); }
+        else if (r.kind == Row::GUIDE) { if (m.list && !m.row) open_list(0); else if (r.number > 0) open_list(r.number);
+                                        else if (r.number && r.live) { if (bof4_achievements_signed_in()) ask("Sign out of RetroAchievements?", ASK_SIGN_OUT); else type_in(1); } }
         else if (r.kind == Row::SONG) {
             if (!r.live) break;
             bof4_jukebox_play(r.number);
@@ -519,6 +586,7 @@ void hold(Act a) {
 }
 void click(float px, float py, bool press) {
     int ww = 1, wh = 1;
+    if (m.typing) return;
     SDL_GetWindowSize(m.window, &ww, &wh);
     const int x = (int)(px * m.w / std::max(1, ww)), y = (int)(py * m.h / std::max(1, wh));
     if (!m.question.empty()) {
@@ -562,14 +630,25 @@ int take_event(const SDL_Event *e) {
         m.dirty = true;
     }
     switch (e->type) {
+    case SDL_TEXTINPUT:
+        if (m.typing && m.typed.size() < 100) { m.typed += e->text.text; m.dirty = true; }
+        return m.typing != 0;
     case SDL_KEYDOWN: {
         if (KEY_MOD(e) & KMOD_ALT) return 0;            /* Alt+Enter is the toolkit's */
+        if (m.typing) {
+            const int k = KEY_OF(e);
+            if (k == SDLK_BACKSPACE) { if (!m.typed.empty()) typed_erase(); }
+            else if (k == SDLK_ESCAPE) type_in(0);
+            else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) typed_done();
+            return 1;
+        }
         if (saves_key(e)) { if (m.page == slots_page()) show(false); else go_page(slots_page()); return 1; }
         const Act a = from_key(KEY_OF(e));
         if (a != NONE && !(KEY_REPEAT(e) && (a == OK || a == BACK || a == SAVE))) act(a);
         return 1;
     }
     case PAD_DOWN: {
+        if (m.typing && PAD_BUTTON(e) == B_START) { typed_done(); return 1; }
         const Act a = l3 && r3 ? TOGGLE : from_pad(PAD_BUTTON(e));
         if (a != NONE) { act(a); hold(a); }
         return 1;
@@ -727,6 +806,8 @@ bool prepare(int fb_w, int fb_h, bool *redrawn) {
     test_keys();
 #endif
     if (fb_w <= 0 || fb_h <= 0 || !m.open) return false;
+    bof4_achievements_idle();
+    if (static Uint64 next = 0; m.page == achievements_page() && !m.list && SDL_GetTicks() >= next) { next = SDL_GetTicks() + 500; build(); }   /* the answer of the site */
     if (m.held != NONE && SDL_GetTicks() >= m.repeat_at) { act(m.held); m.repeat_at = SDL_GetTicks() + 90; }
     static int last_w = 0, last_h = 0;
     *redrawn = m.dirty || fb_w != last_w || fb_h != last_h;
@@ -797,6 +878,7 @@ void on_detach(void *) {
     if (m.host && !m.host->session_ending) return;      /* only another OpenGL context: the page that is open stays */
     m.host = nullptr;
     m.open = false;
+    bof4_achievements_close();
 }
 int is_open(void *) { return m.open; }
 void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if (m.host) show(open != 0); }

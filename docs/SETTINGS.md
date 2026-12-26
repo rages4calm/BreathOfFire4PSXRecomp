@@ -116,3 +116,9 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Setting | Choices | What it does |
 |---|---|---|
 | Music pack | what is there on your computer | Other recordings in place of the game's music. Each folder in "music", beside the game, is one pack. Songs a pack does not have are played by the game. |
+
+## RetroAchievements
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Use RetroAchievements | Off · **On** | Unlocks achievements while you play, once you are signed in. Without a sign-in the game never contacts the site. Casual only: save states and rewind rule out Hardcore. |

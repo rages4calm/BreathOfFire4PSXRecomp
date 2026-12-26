@@ -9,7 +9,8 @@
     {"id": "game", "label": "Game", "about": "A guide, starting up, rewinding and other helpers."},
     {"id": "cheats", "label": "Cheats", "about": "An easier game. As shipped, all of it is off, and it can be switched back at any time."},
     {"id": "uncut", "label": "Uncut", "about": "What was left out of the English version, back in its place."},
-    {"id": "packs", "label": "Packs", "about": "Music made by other players, in place of the game's own. No pack comes with the game."}
+    {"id": "packs", "label": "Packs", "about": "Music made by other players, in place of the game's own. No pack comes with the game."},
+    {"id": "retroachievements", "label": "RetroAchievements", "about": "Earn the achievements for Breath of Fire IV on retroachievements.org while you play, in Casual mode. New, and not yet proven with a real unlock."}
   ],
   "options": [
     {"id": "video.fullscreen", "page": "display", "label": "Full screen", "kind": "choice", "number": true, "store": "settings", "default": "0",
@@ -202,6 +203,9 @@
       "help": "His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves." },
     {"id": "packs.music", "page": "packs", "label": "Music pack", "kind": "choice", "store": "game", "default": "off", "folder": "music",
       "choices": [["off", "The game's own"]],
-      "help": "Other recordings in place of the game's music. Each folder in \"music\", beside the game, is one pack. Songs a pack does not have are played by the game." }
+      "help": "Other recordings in place of the game's music. Each folder in \"music\", beside the game, is one pack. Songs a pack does not have are played by the game." },
+
+    {"id": "retroachievements.enabled", "page": "retroachievements", "label": "Use RetroAchievements", "kind": "bool", "store": "game", "default": "true", "clash": "any",
+      "help": "Unlocks achievements while you play, once you are signed in. Without a sign-in the game never contacts the site. Casual only: save states and rewind rule out Hardcore." }
   ]
 }
