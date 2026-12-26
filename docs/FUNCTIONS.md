@@ -441,6 +441,11 @@ Skill 239 is Identify, which nobody learns in the English version. Its window co
 `801E9868` draws it. `801953E4` and `80195550` draw the small signs before a skill and before an item; the port puts
 them there in place of the words **(ours)**.
 
+A fight with rules of its own brings them along: byte +0x17 of `0x8011DED4` is set, and each enemy has a list of functions
+at +0x140, of which `801D6238` calls the third as that enemy's turn begins. Yuna's four guards are such a fight:
+`801EE888` writes 7 (nothing gets through) into all they can be hurt by, unless Fou-Lu has turned into a dragon; then 2
+**(ours)**.
+
 What enemies do:
 
 | Function | What | Seen in |

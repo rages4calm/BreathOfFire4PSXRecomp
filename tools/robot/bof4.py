@@ -990,12 +990,22 @@ class Game:
                     self.write(at + agility, struct.pack("<H", 1))
         self.heal()
 
+    def proof(self):
+        """Nothing hurts these enemies: blade, shot, magic, dragon. Yuna's four guards are so until Fou-Lu is a dragon."""
+        left = [e for e in self.enemies() if not e["down"]]
+        return left and all(self.read(ENEMIES + e["slot"] * 0x1C8 + 0xE6, 4) == b"\7" * 4 for e in left)
+
     def fight(self, frames=30000):
         """Everyone attacks until the battle is over."""
-        end, turn = self.frame + frames, 0
+        end, turn, dragon = self.frame + frames, 0, False
         while self.frame < end:
             if self.state()["mode"] != "battle":
                 return True
+            if not dragon and self.u8(BATTLE) == 1 and self.proof():        # the commands are open
+                dragon = True
+                self.step(60)
+                for button, wait in ("DOWN", 15), ("CROSS", 25), ("CROSS", 30), ("CROSS", 30):      # Special, Meditate, Astral
+                    self.tap(button, 3, wait)
             if self.cheat and turn % 8 == 0 and turn < 1200:        # a fight that will not end may be one to lose
                 self.weaken()
             turn += 1
