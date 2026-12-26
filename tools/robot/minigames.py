@@ -6,6 +6,7 @@ Where each one keeps its state comes from the documentation of bof4-recomp.
 CONTEST_CALL, CONTEST = 0x801FA718, 0x801FA810      # drinking in Sarai's tavern: +0 the phase (2: pick a drink), +4 the last one
 BROKER_PHASES, BROKER = 0x801F26B4, 0x801F26D4      # guessing the price of what a man in Sarai knows
 SAND = 0x41D                                        # looking for things in the sand with a shovel and a dog
+BUSY = 0x801172AA                                   # bit 0x40: the direction buttons don't walk now; 0x800: the party is dizzy
 WHEEL = 0x8011B898                                  # +2 wants a push, +3 got one, +4 strength left, +6 how fast
 MIST, ALONE = 0x433, 8                              # the hexed middle of Chamba; what the one who goes alone says when talked to
 PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
@@ -95,13 +96,15 @@ def mist(g):
 
 
 def trap(g):
-    """A foot caught in a trap: shake it loose with the direction buttons."""
-    if not g.text().endswith('shake it loose!"') or getattr(g, "shaken", None) == len(g.said):
+    """A foot caught in a trap, or dizzy from a rock on a rope: shake it off with the direction buttons. The message
+    comes the first time only."""
+    if not g.u16(BUSY) & 0x840 or not g.state()["free"]:
         return False
     for i in range(80):
         g.step(3, ("LEFT", "RIGHT", "UP", "DOWN")[i % 4])
-    g.shaken = len(g.said)
-    return True
+        if not g.u16(BUSY) & 0x840:
+            break
+    return not g.u16(BUSY) & 0x840
 
 
 GAMES = [contest, broker, wheel]

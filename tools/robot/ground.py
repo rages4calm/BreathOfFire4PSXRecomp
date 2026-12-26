@@ -64,8 +64,9 @@ class Ground:
         """0xE0 to 0xE3 is a ledge to jump from; the low bits say which way. One lands on the next such ledge, or bounces
         on from 0xE4, a stepping stone."""
         dx, dz = WAYS[d]
-        here = p if self.code(p) >> 4 == 14 else (p[0] + dx, p[1] + dz, p[2])
-        if self.code(here) >> 4 == 14 and (self.code(here) & 3) * 2 == d:
+        for here in p, (p[0] + dx, p[1] + dz, p[2]):     # two ledges in a row: where one lands, the next jump begins
+            if self.code(here) >> 4 != 14 or (self.code(here) & 3) * 2 != d:
+                continue
             last = 0
             for far in range(2, 20):
                 to = here[0] + far * dx, here[1] + far * dz, p[2]
@@ -74,7 +75,7 @@ class Ground:
                 elif self.code(to) >> 4 == 14 and (self.code(to) & 3) * 2 == (d + 4) % 8:
                     return to
                 elif far - last > 7:
-                    return None
+                    break
 
     def steps(self, p, goals, shut, walls):
         """The places next to this one that can be walked to, each with its direction (8 more for a jump, 16 for a ladder).
@@ -93,6 +94,9 @@ class Ground:
                 yield to, d + 8
                 continue
             n = self.beside(p, d)
+            if a >> 4 == 11 and (a & 3) * 2 == d:
+                yield n, d + 8               # 0xB0 to 0xB3: a drop to hop down, never up again
+                continue
             if a >> 4 == self.code(n) >> 4 == 7 and (a & 3) * 2 == d and abs(self.height(p) - self.height(n)) > 0x10000:
                 yield n, d + 16              # 0x70 to 0x73: the foot or the head of a ladder, the low bits say where to
                 continue

@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 
+import barrels
 import bof4
 from bof4 import CHEST, WAYS, WORLD, Stuck
 
@@ -21,9 +22,11 @@ class Explorer:
     def __init__(self, game, name="story", log=print):
         self.g, self.name, self.log = game, name, log
         self.asking = set()                  # what asked a question: worth another answer
+        self.quizzes = {}                    # what asked and has answers left to try: what another go costs
         self.tried, self.ever, self.visits, self.steps, self.random = {}, set(), {}, 0, random.Random(1)
         self.here = self.back = None         # the map it is on, and the exit it came in by
         self.inside = set()                  # places on the world map that were entered or left
+        self.skip = set()                    # maps there is no need to go to
         self.lost = {}                       # walks that ended half-way, as when a crate went down on the way
         self.last, self.start = game.story(), time.time()
 
@@ -41,6 +44,8 @@ class Explorer:
             return False
         self.steps += 1
         self.tried.clear()
+        self.quizzes.clear()
+        self.g.talks.clear()
         self.visits.clear()
         self.g.trod.clear()
         self.g.save(f"{self.name}_{self.steps}")
@@ -90,10 +95,11 @@ class Explorer:
             c = round(p["x"]), round(p["z"])
             if p["kind"] == "person" and p["type"] == CHEST and near(c) and (here, "chest", c) not in self.ever:
                 out.append((abs(c[0] - x) + abs(c[1] - z), (here, "chest", c), ("talk", p["slot"])))
-            if p["kind"] == "person" and p["talks"] and near(c, 2):
+            if p["kind"] == "person" and p["talks"] and p["type"] != barrels.BARREL and near(c, 2):
                 alike[p["message"]] = alike.get(p["message"], 0) + 1       # their slots change each time one comes back
                 key = here, "talk", p["message"], alike[p["message"]]
-                out.append((self.tried.get(key, 0) * 1000 + 400 * (key in self.ever) + abs(c[0] - x) + abs(c[1] - z), key, ("talk", p["slot"])))
+                again = 1000 * self.tried.get(key, 0) + 400 * (key in self.ever) if key not in self.quizzes else self.quizzes[key]
+                out.append((again + abs(c[0] - x) + abs(c[1] - z), key, ("talk", p["slot"])))
         exits = [(min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"]), n) for n, e in enumerate(g.exits())]
         if here[:2] != self.here:            # just come in: the way back is the last to take
             self.here, self.back = here[:2], min(exits)[1] if exits and min(exits)[0] < 4 else None
@@ -101,8 +107,11 @@ class Explorer:
             if g.doors(e["cells"]):
                 key = here, "exit", n
                 far = min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"])
-                cost = 300 + 400 * (e["to"] in (WORLD, 0, 1)) + 150 * (self.visits.get(key, 0) + (n == self.back)) + far
+                cost = 300 + 2000 * (e["to"] in self.skip) + 400 * (e["to"] in (WORLD, 0, 1)) + 150 * (self.visits.get(key, 0) + (n == self.back)) + far
                 out.append((self.tried.get(key, 0) * 1000 + cost, key, ("exit", e, key)))
+            elif any(p["type"] == barrels.BARREL for p in g.people()) :
+                key = here, "clear", n
+                out.append((self.tried.get(key, 0) * 1000 + 350, key, ("clear", e)))
         for c, side, d in g.sights():        # things to look at or open; many work from one side only
             key = here, "look", c, side[2], d
             if key not in self.tried or key in self.asking:
@@ -159,6 +168,9 @@ class Explorer:
                 self.tried.setdefault(("enter", g.place()), 1)
             self.visits[what[2]] = self.visits.get(what[2], 0) + 1
             return f"the way to {e['to']:04x}.{e['section']}"
+        if what[0] == "clear":
+            done = barrels.clear(g, what[1]["cells"]) and g.leave(cells=what[1]["cells"]) is not False
+            return f"pushing barrels out of the way to {what[1]['to']:04x}" + " in vain" * (not done)
         if what[0] == "look":
             g.use(what[1], what[2])
             return f"looking {'north east south west'.split()[what[2] // 2]} from {what[1]}"
@@ -199,6 +211,12 @@ class Explorer:
             self.ready(why)
             if len(self.g.asked) > asked:
                 self.asking.add(key)
+                if self.g.quiz:
+                    self.quizzes[key] = 10 if self.g.quiz > 1 else self.quizzes.get(key, 0) + 200
+                else:
+                    self.quizzes.pop(key, None)
+            else:
+                self.quizzes.pop(key, None)
 
 
 def main():
@@ -209,6 +227,7 @@ def main():
     p.add_argument("--start", required=True, help="the saved state to start from")
     p.add_argument("--name", default="story", help="how to name the states it saves")
     p.add_argument("--inside", type=int, nargs="*", default=[], help="places on the world map it knows already")
+    p.add_argument("--skip", type=lambda n: int(n, 16), nargs="*", default=[], help="maps there is no need to go to")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--peace", action="store_true", help="no random battles")
     p.add_argument("--cheat", action="store_true", help="weak enemies, a full party and few random battles")
@@ -217,6 +236,7 @@ def main():
         g.peace, g.cheat = a.peace, a.cheat
         e = Explorer(g, a.name)
         e.inside |= {*a.inside}
+        e.skip |= {*a.skip}
         try:
             e.play(a.minutes)
         except Stuck as why:

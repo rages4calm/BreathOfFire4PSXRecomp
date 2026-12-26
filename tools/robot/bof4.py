@@ -36,6 +36,7 @@ STORY = 0x8011B7D0                                     # one word of progress fo
 MENU_UP = 0x8011A94A                                   # bit 0: the compass is hidden, by a menu; or with bit 4 too, by the story
 SAVED, SAVED_SIZE = 0x8011A94C, 0x1700                 # what a save file holds after its 0x180-byte card header
 CHEST = 9                                               # the type of a person that is really a treasure chest
+TRAP = 26                                               # and of a thing that is a bear trap: Kyria is full of them
 BATTLE, ENEMIES, FIGHTERS = 0x8011DED4, 0x801C6EC0, 0x801C79B8
 WORLD, NODES, NODE = 0x805, 0x800FAE9C, 0x8011B728      # the world map, its 108 places of 20 bytes, the one the party is at
 MODES = {1: "loading", 2: "field", 3: "menu", 4: "message", 5: "battle", 6: "turning", 7: "shop", 8: "inn"}
@@ -54,7 +55,8 @@ class Game:
         self.walls, self.said, self.peace = {}, [], False       # peace: no random battles
         self.trod = set()                                       # every cell walked over: (map, section, x, z)
         self._ground = None, None
-        self.answer, self.asked = 0, []                         # which option play_on() picks when asked; what was asked
+        self.answer, self.asked = 0, []                         # which option play_on() picks when it has tried them all; what was asked
+        self.talks, self.quiz = {}, 0                           # which answers led where; 1 if the last talk has more to try, 2 for a chain
         self.work = Path(work).resolve()
         for name in ("cards", "shots", "states"):
             (self.work / name).mkdir(parents=True, exist_ok=True)
@@ -310,12 +312,14 @@ class Game:
     def _search(self, goals=None):
         """Everywhere the party can walk to: {place: (place before it, direction)}. With goals, (x, z) or (x, z, floor):
         until one is reached."""
-        s, people = self.state(), [p for p in self.people() if p["kind"] == "person"]
+        s, everyone = self.state(), self.people()
+        people = [p for p in everyone if p["kind"] == "person"]
         key, start = (s["map"], s["section"], *(round(p["h"], 1) for p in people if p["type"] == 0)), (*s["at"], s["layer"])
         # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone, a crate let down
         if self._ground[0] != key or self._ground[1].floor(s["layer"]) != self.ground():
             self._ground = key, Ground(b"".join(self.read(0x80000000 + i, 0x8000) for i in range(0, 0x200000, 0x8000)))
         shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in people if p["flags"] & 8 or p["type"] == CHEST}
+        shut |= {(round(p["x"]), round(p["z"]), n) for p in everyone if p["kind"] == "thing" and p["type"] == TRAP for n in (0, 1)}
         walls = self.walls.setdefault(key, set())
         came, queue = {start: None}, deque([start])
         while queue:
@@ -405,7 +409,7 @@ class Game:
             if now["mode"] != "field" or now["field"]:
                 return None
             if now["free"]:
-                return max(abs(now["at"][i] - start[i]) for i in (0, 1)) > 1
+                return now["at"] != start
         return None
 
     def waiting(self):
@@ -655,6 +659,32 @@ class Game:
     # --- scenes and battles -------------------------------------------------------------------
     def play_on(self, frames=20000):
         """Get through text, scenes and battles until the player can walk. What was said is kept in `said`."""
+        chain = [self.state()["map"], self.state()["section"]]
+        try:
+            return self._play_on(frames, chain)
+        finally:
+            self._learn(chain)
+
+    def _answer(self, options, chain):
+        """The next answer to try. One question may lead to another, so every chain of answers is followed to its end."""
+        count, done = self.talks.setdefault((*chain, str(options)), (len(options), set()))
+        i = next((i for i in range(count) if i not in done), self.answer % count)
+        chain += [str(options), i]
+        return i, done
+
+    def _learn(self, chain):
+        """This chain of answers is at its end; and a question with nothing left to try ends the one before it, too."""
+        self.quiz, deep = 0, len(chain) > 4
+        while len(chain) > 2:
+            *chain, i = chain
+            count, done = self.talks[tuple(chain)]
+            done.add(i)
+            if len(done) < count:
+                self.quiz = 2 if deep else 1
+                break
+            chain = chain[:-1]
+
+    def _play_on(self, frames, chain):
         end, calm, again = self.frame + frames, 0, {}
         while self.frame < end:
             s = self.state()
@@ -678,10 +708,16 @@ class Game:
             elif s["mode"] in ("shop", "inn"):       # an inn ends at the save screen
                 self.tap("TRIANGLE", 4, 20)
             elif s["mode"] == "message" and (asked := self.choice()):
-                options, n = asked[0], again.get(str(asked[0]), 0)      # asked again: the next answer, or it never ends
-                again[str(options)] = n + 1
-                self.asked.append((options, options[(self.answer + n) % len(options)]))
-                self.reply((self.answer + n) % len(options))
+                options = asked[0]
+                if str(options) in again:    # asked again: the next answer, or it never ends
+                    i, done = again[str(options)]
+                    done.add(i)
+                    i = (i + 1) % len(options)
+                else:
+                    i, done = self._answer(options, chain)
+                again[str(options)] = i, done
+                self.asked.append((options, options[i]))
+                self.reply(i)
             elif s["mode"] == "message":
                 text = self.text()
                 if text and not (self.said or [""])[-1].endswith(text):      # not the rest of the same text
