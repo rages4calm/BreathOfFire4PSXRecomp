@@ -1,5 +1,6 @@
 /* The option table, bof4.ini, and the first settings.toml. */
 #include "bof4_options.h"
+#include "bof4_rando.h"
 #include "bof4_voice.h"
 
 #include <algorithm>
@@ -50,7 +51,10 @@ int index_of(const Bof4Option &o, const char *value) {
     return -1;
 }
 
-bool fits(const Bof4Option &o, const std::string &value) { return index_of(o, value.c_str()) >= 0; }
+bool fits(const Bof4Option &o, const std::string &value) {
+    if (o.count) return index_of(o, value.c_str()) >= 0;
+    return value.size() <= 64 && value.find_first_of("\r\n") == std::string::npos;
+}
 
 using Names = std::vector<std::pair<std::string, std::string>>;             /* the value and the words for it */
 
@@ -276,9 +280,10 @@ const Bof4Option *bof4_option_find(const char *id) {
         if (!std::strcmp(o.id, id)) return &o;
     return nullptr;
 }
-const char *bof4_hack_name(void) { return hack().name.c_str(); }
+const char *bof4_hack_name(void) { return bof4_rando_on() && !hack().kind ? "the randomizer" : hack().name.c_str(); }
 int bof4_hack_blocks(const Bof4Option *o) {
     const Hack &h = hack();
+    if (bof4_rando_on() && !std::strcmp(o->id, "retroachievements.enabled")) return 1;
     return h.kind && (h.own.find(std::string(" ") + o->id + " ") != std::string::npos || o->clash == 2 || (o->clash == 1 && h.kind == 2) || (o->clash == 3 && h.kind == 1));
 }
 int bof4_page_count(void) { return (int)(sizeof kPages / sizeof *kPages); }
@@ -291,6 +296,10 @@ const char *bof4_option_get(const char *id) {
     std::lock_guard<std::mutex> lock(g_mutex);
     read_locked();
     const auto it = g_values.find(id);
+    if (!o->count && it != g_values.end()) {                /* free text: a copy, because the menu may change it */
+        static thread_local std::string text;
+        return (text = it->second).c_str();
+    }
     return it == g_values.end() ? o->def : o->values[index_of(*o, it->second.c_str())];
 }
 
@@ -311,3 +320,6 @@ int bof4_option_set(const char *id, const char *value) {
     return 2;
 }
 }
+
+/* After everything above is ready, and before main() reads settings.toml. */
+static struct Start { Start() { bof4_rando_start(); } } s_start;

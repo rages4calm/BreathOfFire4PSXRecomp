@@ -18,7 +18,7 @@ SHOWN = ("video.fullscreen", "video.vsync", "picture.shape", "video.internal_res
          "comfort.loading", "comfort.encounters", "comfort.flashing", "voice.read", "voice.captions", "game.buttons", "game.guide")
 # Not there: rows that take typed text (RecompLauncher has none), lists only this PC knows, what needs a file of the player's,
 # and the achievements, whose sign-in is in the game. All of them are in the game's own menu.
-NOT_THERE = ("video.window_width", "voice.name", "retroachievements.enabled")
+NOT_THERE = ("video.window_width", "voice.name", "randomizer.seed", "retroachievements.enabled")
 PAGES_NOT_THERE = ("packs",)
 
 

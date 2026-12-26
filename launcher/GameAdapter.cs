@@ -231,6 +231,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var answer = new OptionAvailability();
         foreach (var entry in options.All)
             if (options.Reason(entry, values) is { } reason) answer.Disable(entry.Id, reason);
+        if (Shuffled(values)) answer.Disable(AchievementsId, "Achievements are off with the randomizer.");
         foreach (var (id, note) in notes) answer.Note(id, note);
         if (Text(values, DiscId) is { Length: > 0 } path) answer.Note(DiscId, disc.Look(path).Message);
         if (Cheating(values)) answer.Note(AchievementsId, "Nothing unlocks while Party health, AP, Enemies, Max stats or Small games pay on the page Cheats is changed, or while small games play themselves.");

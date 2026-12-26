@@ -21,6 +21,8 @@
 - **Picture packs** from your own files, and collecting the game's pictures to make one: [docs/PICTURES.md](docs/PICTURES.md)
 - **RetroAchievements** in Casual mode, new and not yet proven with a real unlock:
   [docs/RETROACHIEVEMENTS.md](docs/RETROACHIEVEMENTS.md)
+- **Randomizer:** chests, hiding places, shops, what enemies leave behind, spells, lessons, enemy groups and music, each with its own
+  switch, and own saves for every seed: [docs/RANDOMIZER.md](docs/RANDOMIZER.md)
 - **Uncut English**, each part with its own switch: two cut scenes, Scias's cut skill Identify, and the closed Dengeki Store with its lottery, in English
 - **Hacks and languages:** give the launcher a patch you downloaded and your disc stays as it is. Tried with Better Descriptions, Cancel Button is Circle, Identify and the German translation. Each one keeps its own saves, and the launcher says which options do not go with it
 
@@ -28,7 +30,7 @@
 
 - The rest of the small games playing themselves, and what to do next in the guide
 - More translations
-- Randomizer, then Archipelago
+- Archipelago
 
 It will play like the original until you turn something on. Every option is in the Breath of Fire IV Companion launcher and in the menu in the game (Esc): [docs/SETTINGS.md](docs/SETTINGS.md) lists them.
 

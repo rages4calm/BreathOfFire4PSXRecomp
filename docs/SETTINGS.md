@@ -121,6 +121,22 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Dengeki Store | **Off** · On | Opens a cut shop with a lottery, in a wood south-west of Mt. Glom, once you know the way to the mountain. In English. Safe with old saves. |
 | Scias can Identify | **Off** · On | His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves. |
 
+## Randomizer
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Randomizer | **Off** · On | A new game with everything below shuffled. Your normal saves are not used and not changed. Achievements are off. |
+| Seed | text | The same seed with the same choices is the same game for everybody. Any text. Empty: the game makes one up. |
+| Chests | Off · **On** | What lies in the 167 chests. |
+| Hiding places | Off · **On** | What lies in the 39 places to search: barrels, cupboards, corners. Together with the chests, things move between both. |
+| Shops | **Off** · On | What the shops sell. A weapon shop still sells weapons, and each thing keeps its price. Three shops with rare goods stay. |
+| What enemies leave behind | **Off** · On | Each kind of enemy leaves other things behind. Meat, straw and scrap stay with those who have them: people ask for them. |
+| Spells learned by level | **Off** · On | Your friends learn each other's spells: healing in place of healing, attacks in place of attacks. What they can do from the start stays. |
+| What masters teach | **Off** · On | The 39 lessons of the masters change places. What a master asks for stays. |
+| Who fights together | **Off** · On | The enemies of a place stand together in other groups. No enemy leaves its place, so its strength stays fair. Bosses stay. |
+| Music of places | **Off** · On | Towns, dungeons and the world map play each other's songs. Battles and scenes keep their own. |
+| Spoiler file | **Off** · On | Writes what lies where into spoiler.txt in the save folder of the seed. |
+
 ## Packs
 
 | Setting | Choices | What it does |

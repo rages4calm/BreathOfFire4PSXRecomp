@@ -20,6 +20,7 @@
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_playtest.h"
+#include "bof4_rando.h"
 #include "bof4_touch.h"
 #include "bof4_voice.h"
 #include "host_keymap.h"
@@ -149,6 +150,7 @@ bool usable(const Bof4Option &o) {
 void set_value(const Bof4Option &o, const std::string &value) {
     if (o.own) {
         const int done = bof4_option_set(o.id, value.c_str());
+        if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
         if (!std::strcmp(o.id, "sound.delay")) { m.restart = true; m.note = "Starts working after a restart."; }
         if (done == 2) m.note = "Not saved: bof4.ini is in use or write-protected.";
         return;
@@ -214,6 +216,10 @@ void build() {
             const std::string value = bof4_hack_blocks(o) ? o->def : value_of(*o);
             const int at = choice_of(*o, value);
             r.value = at >= 0 ? o->labels[at] : o->stick ? std::to_string(percent(value)) + "%" : value;
+            if (!o->count) {                            /* the seed: written in the launcher, drawn anew here */
+                r.value = value.empty() ? "a new one" : value.size() > 24 ? value.substr(0, 22) + ".." : value;
+                r.help = "Left or right makes up a new one. The same seed with the same choices is the same game for everybody. The launcher takes a seed of a friend.";
+            }
             m.rows.push_back(r);
         }
         if (m.page == achievements_page()) {
@@ -318,7 +324,7 @@ void paint(int fb_w, int fb_h) {
     } else {
         write(left, 8, "SETTINGS", kTitle, 2);
         if (m.restart) write(right - width("Restart to apply"), 12, "Restart to apply", kDim);
-        else if (const std::string playing = std::string(bof4_hack_name()).substr(0, (size_t)std::max(0, right - left - 144) / 8); !playing.empty()) write(right - width(playing), 12, playing, kDim);
+        else if (const std::string playing = (bof4_rando_on() ? "Seed " + bof4_rando_seed() : std::string(bof4_hack_name())).substr(0, (size_t)std::max(0, right - left - 144) / 8); !playing.empty()) write(right - width(playing), 12, playing, kDim);
         fill(x + 4, 30, w - 8, 1, kLine);
     }
     /* tabs */
@@ -539,6 +545,7 @@ void change(const Row &r, int by) {
     if (!r.live) return;
     m.note.clear();
     const Bof4Option &o = *r.option;
+    if (!o.count) { set_value(o, bof4_rando_new_seed()); build(); return; }
     const std::string now = value_of(o);
     int at = choice_of(o, now);
     if (at < 0 && o.stick) {                           /* from 17% up is 20%, down is 15% */

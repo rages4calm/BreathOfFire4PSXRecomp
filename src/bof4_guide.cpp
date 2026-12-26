@@ -12,6 +12,7 @@
 
 #include "bof4_chests.h"
 #include "bof4_options.h"
+#include "bof4_rando.h"
 #include "host_osd.h"
 #include "mod_plugins.h"
 
@@ -174,7 +175,7 @@ std::vector<Bof4GuideRow> masters() {
         std::string help = m.where, value;
         help += bit(kMet, n) ? who.empty() ? " Nobody studies there." : " " + who + (who.find(',') == std::string::npos ? " studies" : " study") + " there." : std::string(" ") + m.asks;
         help += std::string(" Asks for ") + m.what + ":";
-        for (int i = 0; i < 4 && m.need[i]; ++i) help += (i ? ", " : " ") + shown(n, m.need[i]) + " (" + name(m.kind, m.gives[i]) + ")";
+        for (int i = 0; i < 4 && m.need[i]; ++i) help += (i ? ", " : " ") + shown(n, m.need[i]) + " (" + name(m.kind, m.kind == kSkill ? bof4_rando_lesson(m.gives[i]) : m.gives[i]) + ")";
         help += ".";
         if (!want) value = "all learned";
         else if (n == 12) value = std::string(ball(now)) + (now >= want ? ", go there" : "");

@@ -334,7 +334,7 @@ try
         File.WriteAllText(list, listed.Replace("\"unknown\"", "\"hack\"").Replace("\"Own\": null", "\"Own\": \"game.buttons\""));
         var known = new LauncherController(Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)));
         rows = Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)).CheckOptions(profile, known.Snapshot.Values);
-        Check(rows.Options["game.buttons"].Contains("brings this itself") && !rows.Options.ContainsKey("comfort.descriptions") && rows.Notes[GameAdapter.PlayId].Contains("Off while you play it: Yes and back buttons, Use RetroAchievements."), "a known hack: " + rows.Notes[GameAdapter.PlayId]);
+        Check(rows.Options["game.buttons"].Contains("brings this itself") && !rows.Options.ContainsKey("comfort.descriptions") && rows.Notes[GameAdapter.PlayId].Contains("Off while you play it: Yes and back buttons, Randomizer, Use RetroAchievements."), "a known hack: " + rows.Notes[GameAdapter.PlayId]);
         File.WriteAllText(list, listed);
         // A copy of the disc in one file, for the translations with a program of their own.
         var copy = Path.Combine(root, "copy.bin");
@@ -360,6 +360,18 @@ try
         Check(File.ReadAllText(settings).Contains("\"D:/my cards/hacks/trange-tale-v2-"), "a card folder of the player's own is the base");
         controller.Commit(GameAdapter.PlayId, On("original"));
         Check(File.ReadAllText(settings).Contains("\"D:/my cards\""), "and comes back");
+        // The randomizer: the seed is free text, the save folder the game sets stays while it is on and goes with it
+        controller.Commit("randomizer.enabled", OptionValue.From(true));
+        controller.Commit("randomizer.seed", OptionValue.From("  Ryu, was = here  "));
+        Check(File.ReadAllLines(Path.Combine(folder, "bof4.ini")).Contains("seed=Ryu, was = here"), "the seed is one line of the game's file: " + File.ReadAllText(Path.Combine(folder, "bof4.ini")));
+        Check(new LauncherController(adapter).Snapshot.Values["randomizer.seed"].GetString() == "Ryu, was = here", "and is read again");
+        Check(adapter.GameFor(profile, controller.Snapshot.Values) is null && adapter.BlockedReason(profile, controller.Snapshot.Values)!.Contains("randomizer"), "no achievements with the randomizer");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("\"D:/my cards\"", "\"D:/my cards/rando/ABCD1234\""));
+        controller = new(adapter);
+        controller.Commit("randomizer.shops", OptionValue.From(true));
+        Check(File.ReadAllText(settings).Contains("\"D:/my cards/rando/ABCD1234\""), "the seed's own saves stay while it is played");
+        controller.Commit("randomizer.enabled", OptionValue.From(false));
+        Check(File.ReadAllText(settings).Contains("\"D:/my cards\""), "and the ordinary ones are back after it: " + File.ReadAllText(settings));
 
         // Another start of the launcher, another copy of the game: the patch is kept, the download is not needed.
         File.Delete(Path.Combine(root, "Trange_Tale v2.ppf"));

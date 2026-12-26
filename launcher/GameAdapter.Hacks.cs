@@ -94,13 +94,15 @@ public sealed partial class GameAdapter
         if (Playing(values) is not { } entry) return;
         var own = (entry.Own ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var off = new List<string>();
+        var rows = new HashSet<string>(StringComparer.Ordinal);
         foreach (var option in options.All)
         {
             var reason = own.Contains(option.Id) ? $"{entry.Name} brings this itself."
                 : option.Clash == "any" || (option.Clash == "translation" && entry.Kind != "hack") || (option.Clash == "hack" && entry.Kind == "hack") ? $"Only for the original English game. You are playing {entry.Name}." : null;
             if (reason is null) continue;
             answer.Disable(option.Id, reason);
-            off.Add(option.Row.Label);
+            // The randomizer's own choices go with it: one word for all of them.
+            if (rows.Add(option.Id) && !option.When.Keys.Any(rows.Contains)) off.Add(option.Row.Label);
         }
         answer.Note(PlayId, string.Join(' ', new[] { entry.Author.Length > 0 ? $"By {entry.Author}." : "", entry.Note, off.Count == 0 ? "Goes with every option." : $"Off while you play it: {string.Join(", ", off)}.", hackProblems.GetValueOrDefault(entry.Id, "") }.Where(part => part.Length > 0)));
     }

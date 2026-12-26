@@ -19,10 +19,10 @@ def main(source, output):
     for n, o in enumerate(data["options"]):
         assert o["id"] not in seen and o["id"].count(".") == 1, o["id"]
         seen.add(o["id"])
-        choices = [["false", "Off"], ["true", "On"]] if o["kind"] == "bool" else o["choices"]
-        assert o["default"] in [c[0] for c in choices], o["id"]
-        out.append("static const char *const values_%d[] = {%s};" % (n, ", ".join(text(c[0]) for c in choices)))
-        out.append("static const char *const labels_%d[] = {%s};" % (n, ", ".join(text(c[1]) for c in choices)))
+        choices = [["false", "Off"], ["true", "On"]] if o["kind"] == "bool" else [] if o["kind"] == "text" else o["choices"]
+        assert not choices or o["default"] in [c[0] for c in choices], o["id"]
+        out.append("static const char *const values_%d[] = {%s};" % (n, ", ".join(text(c[0]) for c in choices) or "0"))
+        out.append("static const char *const labels_%d[] = {%s};" % (n, ", ".join(text(c[1]) for c in choices) or "0"))
         when, needs = next(iter(o["when"].items())) if o.get("when") else (None, [])
         clash = ("", "hack", "any", "translation").index(o.get("clash", ""))
         rows.append("    {%s, %s, %s, %d, %d, %d, %s, values_%d, labels_%d, %d, %s, %s, %d, %s, %d, %d, %d}," % (

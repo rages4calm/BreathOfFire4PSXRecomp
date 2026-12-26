@@ -107,6 +107,7 @@ public static class NativeConfig
         {
             changed |= Differs(entry.Id);
             var text = GameOptions.TextOf(after[entry.Id]);
+            if (entry.IsText) text = GameOptions.Line(text);
             // What already means the same stays as it is written.
             if (InFile(entry, settings, game) is { } now && GameOptions.ValueOf(entry, now) is { } same && GameOptions.TextOf(same) == text) continue;
             var own = entry.Store == GameOptions.Store.Game;
@@ -115,10 +116,13 @@ public static class NativeConfig
             else if (text.Length == 0) settings.Remove(section, key);
             else settings.Set(section, key, entry.IsSwitch ? TomlValue.Of(text == "true") : !entry.Number ? TomlValue.Of(text) : Number(entry, text));
         }
-        // A hack has a save folder of its own, below the ordinary one.
+        // A hack has a save folder of its own, below the ordinary one. A seed of the randomizer has one below that: the game sets it at its start, and
+        // here it only goes away again with the randomizer.
         var written = settings.Get("memcard", "dir") is { Kind: TomlKind.String, Text.Length: > 0 } set ? set.Text : null;
-        var ordinary = written is null ? null : HackFolder.Replace(written, "");
-        var wanted = hackSaves is not null ? $"{ordinary ?? "saves"}/hacks/{hackSaves}" : ordinary == "saves" && ordinary != written ? null : ordinary;
+        var seed = written is null ? "" : SeedFolder.Match(written).Value;
+        var ordinary = written is null ? null : HackFolder.Replace(written[..^seed.Length], "");
+        if (!(after.TryGetValue("randomizer.enabled", out var shuffled) && GameOptions.TextOf(shuffled) == "true")) seed = "";
+        var wanted = hackSaves is not null ? $"{ordinary ?? "saves"}/hacks/{hackSaves}{seed}" : seed.Length > 0 ? ordinary + seed : ordinary == "saves" && ordinary != written ? null : ordinary;
         if (wanted is null && written is not null) settings.Remove("memcard", "dir");
         else if (wanted is not null && wanted != written) settings.Set("memcard", "dir", TomlValue.Of(wanted));
         Add(SettingsFile, settingsBytes, settingsRevision, settings.ToBytes());
@@ -137,7 +141,7 @@ public static class NativeConfig
         return (edits, changed);
     }
 
-    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$");
+    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$"), SeedFolder = new(@"[\\/]rando[\\/][^\\/]+$");
 
     private static TomlValue Number(GameOptions.Entry entry, string text)
     {

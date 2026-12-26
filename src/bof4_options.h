@@ -11,7 +11,7 @@ typedef struct Bof4Option {
     int bare;                       /* written without quotes in settings.toml */
     const char *def;
     const char *const *values, *const *labels;
-    int count;
+    int count;                      /* 0: free text */
     const char *when, *when_values; /* only of use while option `when` has one of these values ("a|b") */
     int stick;                      /* 1: the stick's dead zone, 0 to 32767: chosen in percent, and other values are the player's own */
     const char *folder;             /* its choices are also the folders in this one, beside the game: packs */

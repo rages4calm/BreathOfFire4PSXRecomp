@@ -1,9 +1,11 @@
 /* The jukebox: plays any song of the game while the party walks around. The game does the work itself, with the calls its
  * own scenes make. A chosen song goes on in the next places too, until it is stopped here; a scene that asks for a song of
- * its own still gets it, and so do the small games that change songs while they run.
+ * its own still gets it, and so do the small games that change songs while they run. The randomizer's songs of places come in
+ * here too: they stand in for the place's own in the same way.
  *
  * What is chosen is kept in the game's memory, so saved states and rewinding stay right. */
 #include "bof4_music.h"
+#include "bof4_rando.h"
 
 #include "cpu_state.h"
 #include "func_override.h"
@@ -50,6 +52,7 @@ void ask_for(int first, int second) { keep(NEXT, first); keep(NEXT2, second); ke
 /* The game looks up the songs of a place: for the door the party goes through, on arrival, and after a scene. */
 int place_music(CPUState *cpu) {
     func_override_call_original(cpu);
+    if (const int own = psx_mod_read_byte(kWanted), other = bof4_rando_track(own); other != own) psx_mod_write_byte(kWanted, (uint8_t)other);
     const int first = psx_mod_read_byte(kWanted), second = psx_mod_read_byte(kWanted + 1), song = kept(SONG);
     if (!song) return 1;
     keep(PLACE, first);
@@ -60,15 +63,26 @@ int place_music(CPUState *cpu) {
     return 1;
 }
 
+/* With the randomizer the place's own song is another one. A scene that means it means the other one. */
+bool stands_in(int track) { return bof4_rando_track(track) != track && file_of(bof4_rando_track(track)) == psx_mod_read_half(kFile); }
+
 /* A scene starts a song of the file that belongs to the place, but the chosen song's file is there instead. */
 int start(CPUState *cpu) {
     const int track = cpu->gpr[4] & 0xFF;
-    if (s_own || !kept(SONG) || track >= kTrackCount) return 0;
+    if (s_own || track >= kTrackCount || (!kept(SONG) && !bof4_rando_music())) return 0;
     const bool busy = kept(STATE) != IDLE;
     if (!busy && file_of(track) == psx_mod_read_half(kFile)) return 0;
+    if (!busy && !kept(SONG) && stands_in(track)) { cpu->gpr[4] = (uint32_t)bof4_rando_track(track); return 0; }
     if (busy && kept(NEXT) != track && kept(NEXT) != kNone && file_of(kept(NEXT)) == file_of(track)) keep(NEXT2, track);
     else if (kept(NEXT) != track || !busy) ask_for(track, kNone);
     return 1;
+}
+
+/* The same for a scene that stops it. */
+int stop(CPUState *cpu) {
+    const int track = cpu->gpr[4] & 0xFF;
+    if (!s_own && !kept(SONG) && track < kTrackCount && psx_mod_read_byte(kNow) != track && psx_mod_read_byte(kNow + 2) != track && stands_in(track)) cpu->gpr[4] = (uint32_t)bof4_rando_track(track);
+    return 0;
 }
 
 /* Most songs come with a fight in the same file. The others go on through it. */
@@ -105,6 +119,7 @@ struct Register {
     Register() {
         func_override_add("bof4.jukebox.place", kPlaceMusic, place_music, FO_CREDIT_SELF);
         func_override_add("bof4.jukebox.start", kStart, start, FO_CREDIT_SELF);
+        func_override_add("bof4.jukebox.stop", kStop, stop, FO_CREDIT_SELF);
         func_override_add("bof4.jukebox.pause", kPause, pause, FO_CREDIT_SELF);
         func_override_add("bof4.jukebox.start_id", kStartId, start_id, FO_CREDIT_SELF);
         func_override_add("bof4.jukebox.stop_id", kStopId, stop_id, FO_CREDIT_SELF);

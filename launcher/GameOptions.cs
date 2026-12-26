@@ -15,6 +15,7 @@ public sealed class GameOptions
     {
         public string Id => Row.Id;
         public bool IsSwitch => Row.Kind == OptionKind.Boolean;
+        public bool IsText => Row.Kind == OptionKind.Text;
         /// <summary>A number with a decimal point somewhere in its choices is always written with one.</summary>
         public bool Fraction { get; init; }
         /// <summary>Stays at its default while playing "hack": a hack, "any": any hack or translation, "translation": a translation. Empty: never.</summary>
@@ -78,6 +79,7 @@ public sealed class GameOptions
                 "choice" => new OptionDefinition(id, section, Text("label"), OptionKind.Choice, OptionValue.From(start), help,
                     Choices: new LiveChoices(option.GetProperty("choices").EnumerateArray().Select(pair => new ChoiceItem(pair[0].GetString()!, pair[1].GetString()!))
                         .Concat(option.TryGetProperty("list", out var list) && list.GetString() == "voices" ? Voices.Choices() : Array.Empty<ChoiceItem>()))),
+                "text" => new OptionDefinition(id, section, Text("label"), OptionKind.Text, OptionValue.From(start), help),
                 var other => throw new InvalidDataException($"options.json: {id} has an unknown kind, {other}."),
             };
             var when = option.TryGetProperty("when", out var needs)
@@ -98,6 +100,7 @@ public sealed class GameOptions
     public static JsonElement? ValueOf(Entry entry, string text)
     {
         if (entry.IsSwitch) return text is "true" or "false" ? OptionValue.From(text == "true") : null;
+        if (entry.IsText) return OptionValue.From(Line(text));
         var choices = (LiveChoices)entry.Row.Choices!;
         // A pack that was deleted: the game's own.
         if (entry.Folder.Length > 0) return OptionValue.From(choices.Any(choice => choice.Value == text) ? text : entry.Default);
@@ -105,6 +108,14 @@ public sealed class GameOptions
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number)) return null;
         var same = choices.FirstOrDefault(choice => double.TryParse(choice.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var known) && known == number);
         return OptionValue.From(same?.Value ?? choices.Add(number.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>What the game takes as one line of text: no line breaks, up to 64 bytes.</summary>
+    public static string Line(string text)
+    {
+        var line = new string(text.Where(letter => !char.IsControl(letter)).ToArray()).Trim();
+        while (System.Text.Encoding.UTF8.GetByteCount(line) > 64) line = line[..(char.IsLowSurrogate(line[^1]) ? ^2 : ^1)].TrimEnd();
+        return line;
     }
 
     /// <summary>Why this option cannot be used with the current values, or null.</summary>

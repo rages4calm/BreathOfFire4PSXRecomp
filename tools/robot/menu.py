@@ -57,7 +57,7 @@ def main():
             must("nothing touches" in answer, f"{w} x {h}{' phone' * bool(dots)}{' upright' * upright}: {answer}")
         if a.pictures:
             from PIL import Image
-            for page in range(9):
+            for page in range(1 + len(LIST["pages"])):
                 raw = a.work.resolve() / "page.rgba"
                 w, h, *rest = menu(f"paint 1280 720 0 0 {page} 1 {raw.as_posix()}").split()
                 Image.frombytes("RGBA", (int(w), int(h)), raw.read_bytes()).save(a.work / "shots" / f"menu_{page}.png")

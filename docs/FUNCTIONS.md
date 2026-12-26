@@ -200,6 +200,11 @@ A chest is record 9, ten bytes: number, 0, x, z, direction, kind (0 item, 1 weap
 one, how many, 0. Money is the last two together. On the map it is a person of type 9 with the number at +8 and the contents
 from +9. `801D3944` opens it: it sets bit number of `8011B63C` and adds one to `8011B688`. There are 167 with a number of their
 own, between 0 and 171; 255 is one that has none.
+Some stand on two maps, before and after something has happened there; they share the number and hold the same.
+
+A hiding place is a record of eight bytes: x, z, direction and length of the edge, kind (0 to 3, or money together with the next
+byte), which one, number, and how many in the low half of the last byte. The high half of that byte says what it is: 0 a thing, 0x10
+money, from 0x20 on a text or a script. `801D29F8` finds it and `801D2BF4` gives it, and sets bit number of `8011B65C`. There are 39.
 
 ### Snakes, beams and logs **(ours)**
 
@@ -395,7 +400,7 @@ last two are written only when a combo ends (in `BATTLE/BTLMOVE.EMI`), so they s
 
 | Function | What | Seen in |
 |---|---|---|
-| `801AF694`, `801AF6FC` | a shop: copies its list of goods, looks up a price | shop only |
+| `801AF694`, `801AF6FC` | a shop: copies its list of goods, looks up a price. Which shop is at `8011A909`; the 41 lists of 32 bytes are at `801AF9A8` **(ours)** | shop only |
 | `80195210`, `801E25E0` | an inn: everyone healthy again; waiting for the answer to a question | inn |
 | `801F1428` | Sarai: offers to the man who sells what he knows | broker only |
 | `801F0F7C` | Sandflier Valley: is something buried under this shovel? The list of places and finds is in the code **(ours)** | dig only |
@@ -598,6 +603,12 @@ Ershin (the other ending), 30 Dragonne, 31 Angler, 32 Fou-Lu.
 The first byte of the record is how far the battle is: 1 while commands are chosen, 3 in a round, 7 after the last blow. What it brings is at
 `8011DF48` (experience) and `8011DF4C` (zenny).
 
+### Who stands on a map to be fought **(ours)**
+
+Each map with random battles brings a part for `801F5800`: eight groups of 20 bytes, then eight enemies of 0x108 bytes from +0xA0 on. A group is
+up to six pairs of three bytes, the first of them which enemy (0xFF nobody), and at +18 how likely it is, out of the total at +19 of the first. An enemy begins with its name;
++8 is its number, +0x28 its HP, and at +0x38 and +0x3C are the two things it may leave behind: number, then kind. `801B9858` picks a group.
+
 ### Dragons and masters **(ours)**
 
 A dragon's form is six bytes at `8011B8D8` for Ryu (Aura, Kaiser, Wyvern, Myrmidon, Behemoth, Mutant) and at `8011B8FC` for
@@ -605,12 +616,15 @@ Fou-Lu (Astral, Tyrant, Serpent, Myrmidon, Behemoth, Mutant): bit 0 of the first
 grown. `801CEB48` lets one grow when it is taken in a battle and the game points have passed the next mark; the marks, in
 thousands, are at `801E4EEC`: 10, 20, 35, 50.
 
+What a level brings is at `8019BBF8`: 800 bytes for each of the seven, 8 for each level. The first two are half the experience it takes, +6 the
+spell learned, +7 the one for Ershin's second list. `80196EB8` raises a level and `80197464` does it for Ershin when Deis wakes.
+
 The seven that help once in battle are two bits each at `8011B72C`: owned, and ready. `80195958` gives one. In order they
 are Sand, Mud, Grass, Wind, Sea, Rock, Tree, and their spells are the skills 67 to 73.
 
 The masters share one piece of code, `800F886C`, which twelve maps bring along. For each master there are 24 bytes at
 `800F9684`. How far a lesson has got is a byte at `8011B6A1` + master, counted from 1, 0xFF when all are done; who has been met is a bit
-from `8011B6A0`. `80193704` gives a name by kind and number (3 accessories, 4 skills), out of the table at `80021800`.
+from `8011B6A0`. The four lessons of a master are pairs of kind and number from +0xC of the 24 bytes. `80193704` gives a name by kind and number (3 accessories, 4 skills), out of the table at `80021800`.
 `80191828` and `801917D4` test and set a bit.
 
 ## Music **(ours)**
@@ -701,6 +715,8 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 | `8011AD88` | the order they walk in, the leader first **(ours)** |
 | `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed; at the wharf `801F2604`, a word for each jar and barrel **(ours)** |
 | `8011B63C` | which chests are open, one bit each **(ours)** |
+| `8011B65C` | which hiding places have been found, one bit each **(ours)** |
+| `8011936D` | the world map: 3 while walking, 5 with the big map open **(ours)** |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |
 | `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand; bit 1: it begins anew |

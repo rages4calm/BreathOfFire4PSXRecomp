@@ -18,10 +18,14 @@ public sealed partial class GameAdapter : IRetroAchievementsGame
     }
 
     public RaGameReference? GameFor(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values) =>
-        Playing(values) is null ? new("Breath of Fire IV", SetId, SetHash) : null;
+        Playing(values) is null && !Shuffled(values) ? new("Breath of Fire IV", SetId, SetHash) : null;
 
     public string? BlockedReason(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values) =>
-        Playing(values) is { } entry ? $"Achievements are only for the original English game. You are playing {entry.Name}." : null;
+        Playing(values) is { } entry ? $"Achievements are only for the original English game. You are playing {entry.Name}."
+            : Shuffled(values) ? "Achievements are off with the randomizer. Turn it off on its page to earn them." : null;
+
+    private static bool Shuffled(IReadOnlyDictionary<string, JsonElement> values) =>
+        values.TryGetValue("randomizer.enabled", out var on) && GameOptions.TextOf(on) == "true";
 
     /// <summary>Nothing unlocks while one of these is on, as in src/bof4_achievements.cpp. The sign-in stays usable: they can be changed in the game.</summary>
     private static bool Cheating(IReadOnlyDictionary<string, JsonElement> values) =>
