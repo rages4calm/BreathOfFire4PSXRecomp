@@ -10,7 +10,7 @@
 
 - **Widescreen** up to 32:9 that shows more of every map and battle, sharper 3D that doesn't wobble, people included, and smooth motion at 60 pictures a second
 - **Free camera** on the right stick, and walls that turn see-through where they hide you
-- **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, clearer descriptions of weapons and armor, a bag that sorts itself, and the yes and back buttons the way you like them, with matching pictures
+- **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, running without holding the button, skipping the opening, clearer descriptions of weapons and armor, a bag that sorts itself, and the yes and back buttons the way you like them, with matching pictures
 - **Guide** in the settings menu that reads your own game: game points, dragons and masters, where they are and what they ask for
 - **Small games:** a hint on how each one is done, or let five of them play themselves
 - **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit

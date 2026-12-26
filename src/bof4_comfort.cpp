@@ -15,6 +15,7 @@
 namespace {
 
 constexpr uint32_t kCountStep = 0x801D728C, kLeader = 0x801172AF;    /* somebody took a step; 1 when that means a battle. Who leads */
+constexpr uint32_t kDash = 0x801D930C, kDashButton = 0x80116D8C, kHolds = 0xE6;    /* (who): does this step go fast; which button that is; what this one holds */
 constexpr uint32_t kWon = 0x801CCA50, kFade = 0x8011C99E;        /* a won battle: waits until the fade is over (4), then counts once */
 constexpr uint32_t kExp = 0x8011DF48, kZenny = 0x8011DF4C;       /* what the battle gives */
 constexpr uint32_t kShare = 0x801CDDB0, kShares = 0x801C8390;    /* shares the experience out; one word for each of six places */
@@ -50,7 +51,7 @@ struct Choice {
     }
 };
 Choice s_battles{"comfort.encounters"}, s_exp{"comfort.exp"}, s_zenny{"comfort.zenny"}, s_pace{"comfort.battle_speed"}, s_text{"comfort.text_speed"},
-    s_enemy{"comfort.enemy_hp"}, s_save{"comfort.save"}, s_fallen{"comfort.share"}, s_bag{"comfort.bag"};
+    s_enemy{"comfort.enemy_hp"}, s_save{"comfort.save"}, s_fallen{"comfort.share"}, s_bag{"comfort.bag"}, s_run{"comfort.run"};
 
 /* Fewer battles: only every second or fourth step of the leader counts. More: a step counts two or four times. */
 int count_step(CPUState *cpu) {
@@ -65,6 +66,17 @@ int count_step(CPUState *cpu) {
         cpu->gpr[4] = who;
         func_override_call_original(cpu);
     }
+    return 1;
+}
+
+/* Always running: the button means the opposite. Where nobody can run, that stays so. */
+int dash(CPUState *cpu) {
+    if (!s_run.now()) return 0;
+    const uint32_t at = cpu->gpr[4] + kHolds;
+    const uint8_t holds = psx_mod_read_byte(at);
+    psx_mod_write_byte(at, holds ^ psx_mod_read_byte(kDashButton));
+    func_override_call_original(cpu);
+    psx_mod_write_byte(at, holds);
     return 1;
 }
 
@@ -213,7 +225,7 @@ void sort_bag() {
 }
 
 /* The first words of each: this code is loaded from the disc when it is needed, and other code can stand in its place. */
-constexpr uint32_t kCountStepIs[] = {0x3C028011, 0x944272AA, 0x27BDFFE8, 0xAFB00010}, kShareIs[] = {0x00003021, 0x3C028012, 0x2444DED4, 0x90830008},
+constexpr uint32_t kDashIs[] = {0x3C028011, 0x944372AA, 0x27BDFFE8, 0xAFB00010}, kCountStepIs[] = {0x3C028011, 0x944272AA, 0x27BDFFE8, 0xAFB00010}, kShareIs[] = {0x00003021, 0x3C028012, 0x2444DED4, 0x90830008},
                    kWonIs[] = {0x27BDFFE0, 0xAFBF001C, 0xAFB20018, 0xAFB10014}, kClockIs[] = {0x3C028012, 0x2445A94C, 0x8CA70444, 0x240203E7},
                    kEnemyBarIs[] = {0x27BDFFD8, 0xAFB20020, 0x3C128012, 0x8E47DE24},
                    kPlaceIs[] = {0x27BDFFD8, 0x24020805, 0xA7A20000, 0x3402FFFF};
@@ -231,6 +243,7 @@ struct Register {
     Register() {
         func_override_add("bof4.comfort.begins", kBegins, begins, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.step", kCountStep, count_step, kCountStepIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.comfort.run", kDash, dash, kDashIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.won", kWon, won, kWonIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.clock", kClock, clock_step, kClockIs, 4, FO_CREDIT_SELF);
         func_override_add("bof4.comfort.letters", kLetters, letters, FO_CREDIT_SELF);

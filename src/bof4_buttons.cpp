@@ -1,9 +1,12 @@
-/* Which buttons choose and go back.
+/* Which buttons choose and go back, and what ends the opening.
  *
  * Three buttons trade places before the game looks at the controller, and their signs trade places in video memory. The game
  * never writes a button's name: it always shows the sign out of its font, and the world map has a few of its own. So
  * whatever a page of help says stays true. The signs are told apart by their colours, which also puts them right after a
- * saved state that was made with other buttons. */
+ * saved state that was made with other buttons.
+ *
+ * The logo listens to START, the movie after it to three buttons. Here every button ends both, or they end by themselves
+ * when the player wants that. */
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -20,6 +23,10 @@
 namespace {
 
 constexpr uint32_t kPadRead = 0x8013AFA4, kButtons = 3;               /* (, controller): what it sent, a 0 for every pressed button */
+constexpr uint32_t kFile = 0x8011C998, kLogo = 571, kTitle = 572;      /* the file that was loaded last; the title brings the movie with it */
+constexpr uint32_t kMovie = 0x801CCFE0, kMovieOver = 0x801CF29C, kPressed = 0x80116D3A;       /* one picture of a movie; 1 when that was the last; the buttons just pressed */
+constexpr uint32_t kMovieIs[] = {0x27BDFFD8, 0x24040001, 0x00002821, 0x3C06801D};
+constexpr uint16_t START = 1 << 3, STICKS = 3 << 1;
 constexpr uint32_t kMap = 0x8011C944, kWorld = 0x805;
 constexpr uint32_t kLoadImage = 0x8016BBBC, kFree = 0x8001D640, kSlot = 0x60;      /* (rectangle, picture); behind what bof4_walls.cpp needs */
 constexpr int kSlots = 4;
@@ -48,6 +55,29 @@ Sign shown_for(Sign sign) {
     return sign;
 }
 
+bool skip(void) {
+    static unsigned seen = ~0u;
+    static bool chosen;
+    if (seen != bof4_options_generation) seen = bof4_options_generation, chosen = bof4_option_index("comfort.opening") == 1;
+    return chosen;
+}
+
+/* The button for the logo, when there is something to press. */
+uint16_t logo(uint32_t at) {
+    static bool was = true;                            /* a button still down from starting the program does not count */
+    static int turn = 0;
+    if (psx_mod_read_half(kFile) != kLogo) { was = true; return 0; }
+    if (skip()) return ++turn & 4 ? START : 0;
+    const bool now = (uint16_t)~(psx_mod_read_byte(at - 1) | psx_mod_read_byte(at) << 8 | STICKS), begins = now && !was;
+    was = now;
+    return begins ? START : 0;
+}
+
+int movie(CPUState *) {
+    if (psx_mod_read_half(kFile) == kTitle && (skip() || psx_mod_read_half(kPressed))) psx_mod_write_word(kMovieOver, 1);
+    return 0;
+}
+
 int pad_read(CPUState *cpu) {
     const uint32_t at = cpu->gpr[5] + kButtons;
     if (bof4_jukebox_waits()) {                        /* a song is on its way: no door and no fight until it is there */
@@ -58,7 +88,7 @@ int pad_read(CPUState *cpu) {
         return 1;
     }
     if (!cpu->gpr[4])                                  /* the first controller */
-        if (const uint16_t press = bof4_minigames_press(cpu)) {      /* a small game that plays itself; the names are the game's own */
+        if (const uint16_t play = bof4_minigames_press(cpu); const uint16_t press = play ? play : logo(at)) {      /* a small game that plays itself; the names are the game's own */
             const uint8_t was[] = {psx_mod_read_byte(at - 1), psx_mod_read_byte(at)};
             psx_mod_write_byte(at - 1, (uint8_t)~press);
             psx_mod_write_byte(at, (uint8_t)~(press >> 8));
@@ -185,7 +215,10 @@ void world(CPUState *cpu) {
 }
 
 struct Register {
-    Register() { func_override_add("bof4.buttons", kPadRead, pad_read, FO_CREDIT_SELF); }
+    Register() {
+        func_override_add("bof4.buttons", kPadRead, pad_read, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.buttons.movie", kMovie, movie, kMovieIs, 4, FO_CREDIT_SELF);
+    }
 } s_register;
 
 }  // namespace

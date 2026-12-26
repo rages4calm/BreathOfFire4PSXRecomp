@@ -52,7 +52,7 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 |---|---|---|
 | `801D10E0` | standing: reads the arrows and starts a step | still, walk |
 | `801D9948` | turns the pressed arrow into a map direction, using the camera's angle | walk |
-| `801D930C` | is the dash button held? | walk |
+| `801D930C` | is the dash button held? No where dashing is forbidden: flag 0x400 at `801172AA`, or a cell of kind 2 or 3 unless flag 0x80 is set. The button is in `80116D8C`, what the walker holds in its object at +0xE6 **(ours)** | walk |
 | `801D60F8` | may the party step from this cell to that one? | walk |
 | `80153A3C` | the cell next to this one, in a direction | walk |
 | `801D1B30` | moves the party along during a step | walk |
