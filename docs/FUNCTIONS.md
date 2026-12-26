@@ -164,6 +164,9 @@ their scripts at once; they wait for each other through one shared step number.
 | `89` | 2 | goes to the world map |
 | `49 n` | 2 | the party plays part n of the scene (`801D65B0`): who runs which script is in list n at header +0x08 |
 | `70`, `92` | 2 | goes on with another script of the map (header +0x20, +0x0C) |
+| `3D a b` | 3 | sets story bit a.b |
+| `F3 0E a b`, `F0 0E a b` | 4 | what follows is only for as long as story bit a.b is not set; once it is. Then `FC`: otherwise, `FD`: end |
+| `F0 0A n` | 3 | only when character n leads |
 | `02`, `C4`, `C6` to `CF` | 1 | the object is gone; the script ends |
 
 To see a scene without playing up to it, go to its map and give the command that starts it, `49 n` or the map's own `0F n`:
@@ -291,6 +294,25 @@ switches is at `801F2C24`, 8 bytes each: place, direction, what it does.
 
 Near the switches (`801F29C0`) a direction does nothing while CROSS or CIRCLE is held, so nobody can dash there.
 
+### The rolling cube and the stone lifts in the First Emperor's Tomb **(ours)**
+
+Map `0x428`, section 1, code in AREAD040. The cube is a thing of kind 33 that rolls a step the way the party walks on it. The step that would
+turn its red eye up takes health from everyone.
+
+| Address | What |
+|---|---|
+| `801F22B4` | the floor, 7 rows of 8 bytes, one per place of the cube: `0` floor, `F` hole, `N` wall, `T` pedestal; `801F1634` reads it |
+| `801F12D8` | one tick of the cube; `801F180C` carries who stands on it |
+| `801F0EC8` | which side is up; 1 is the red eye, and `801F1E88` takes the health off |
+
+Map `0x429`, section 0, code in AREAD041. Two blocks (things of kind 124) go up and down by themselves, the first at (12, 8) between
+heights 0 and 4, the second at (2, 4) between -2 and 4. Each waits 96 ticks at either end; while somebody is on it, it stays (+7).
+
+| Address | What |
+|---|---|
+| `801F1EE0` | one tick of a block. It opens and closes the four cells of its shaft (`801F2498`) |
+| `801F216C` | carries the party over the edge: only at the lower end going up and at the upper end going down, and not in the last 8 ticks |
+
 ## Fishing **(ours)**
 
 Its program is in the file of every fishing spot, at `801AA000`. What is seen are things of the usual list (`801192CC`, 0x9C bytes
@@ -325,7 +347,8 @@ its four roads (4), where each arrow leads (4), then kind and name. Kind 5 are t
 can go into those too: the way into the jungle south of Lyp is one **(ours)**.
 The files `SCENARIO/SCE00` to `SCE29` hold what belongs to the story as a whole rather than to one map, one file for each
 story area. They are at `801F8800` while their area is being played. `SCE15` opens the roads around the jungle by the side
-the party leaves map `830` and `450` from **(ours)**.
+the party leaves map `830` and `450` from. `SCE18` begins the evening at the camp (map `0x102E`) when the party leaves the place south of
+Kwanso (map `0x23C`) by its south side: a step of the story can hang on the way out of a map that says nothing about it **(ours)**.
 
 ## Shops, inns and minigames
 
@@ -493,7 +516,7 @@ them there in place of the words **(ours)**.
 A fight with rules of its own brings them along: byte +0x17 of `0x8011DED4` is set, and each enemy has a list of functions
 at +0x140, of which `801D6238` calls the third as that enemy's turn begins. Yuna's four guards are such a fight:
 `801EE888` writes 7 (nothing gets through) into all they can be hurt by, unless Fou-Lu has turned into a dragon; then 2
-**(ours)**.
+**(ours)**. Of the two guardians in the First Emperor's Tomb one is born with 7 for blades and shots: magic and a dragon's breath hurt it.
 
 What enemies do:
 
