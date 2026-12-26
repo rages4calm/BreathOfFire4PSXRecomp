@@ -36,6 +36,7 @@ PARTY, ORDER = 0x8011B6B4, 0x8011AD88                  # who is in the party; wh
 PEOPLE, THINGS = 0x801172B0, 0x801192CC                # 32 of 200 bytes, 32 of 156 bytes
 FIELD_FLAGS, STEPS_LEFT = 0x801172AA, 0x801172A7       # flag 0x2000: no random battles
 ACTIONS, CAMERA_YAW = 0x80116D84, 0x8013818E           # which button does what; which way "up" is
+RUIN = 0x498                                            # where Fou-Lu waits at the end
 BOX = 0x8011DECC                                       # the open text box
 STORY = 0x8011B7D0                                     # one word of progress for each part of the story
 TENT = 0x21E                                           # inside the tent of a camp
@@ -54,6 +55,12 @@ ARROWS = ("UP",), ("UP", "RIGHT"), ("RIGHT",), ("DOWN", "RIGHT"), ("DOWN",), ("D
 
 class Stuck(RuntimeError):
     pass
+
+
+def plain(raw):
+    """A text of the game without the codes that take something after them: 17 a face (2), 18 a second box (2), 0C where the
+    box goes (1), 04 the name of one of the party (1)."""
+    return re.sub(rb"\x17..|\x18..|\x0c.|\x04.", lambda m: b"*" if m[0][0] == 4 else b"", raw, flags=re.S)
 
 
 class Game:
@@ -268,7 +275,7 @@ class Game:
         if box >> 16 != 0x8011:
             return ""
         at = self.u32(box + 12)
-        raw = self.read(at, 400).split(b"\0")[0] if at >> 21 == 0x400 else b""
+        raw = plain(self.read(at, 400)).split(b"\0")[0] if at >> 21 == 0x400 else b""
         return "".join(chr(c) if 32 <= c < 127 else " " if c in (1, 2) else "" for c in raw)
 
     def choice(self):
@@ -279,14 +286,19 @@ class Game:
                 return None
             b = self.read(box, 0x30)
             at = struct.unpack_from("<I", b, 12)[0]
-            if at >> 21 != 0x400 or self.u8(at - 4) != 0x14:     # 0x14 begins a choice
+            if at >> 21 != 0x400:
                 return None
-            if b[0] == 2 and b[1]:
+            raw = plain(self.read(at, 120))
+            if b[0] == 4 and raw[0] == 0x14:                    # the answers come in a second box, over what was just said
+                raw = raw[2:]
+            elif self.u8(at - 4) != 0x14:                       # 0x14 begins a choice
+                return None
+            if b[0] in (2, 4) and b[1]:
                 break
             self.step(1)                     # it is still opening, and a button pressed now would be the answer
         else:
             return None
-        raw = re.sub(rb"\x09..", b"*", self.read(at, 120), flags=re.S)     # 9, number, kind: the name of an item
+        raw = re.sub(rb"\x09..", b"*", raw, flags=re.S)         # 9, number, kind: the name of an item
         options = raw.split(b"\0")[0].split(b"\1")
         return (["".join(chr(c) for c in o if 32 <= c < 127) for o in options], b[0x2B]) if len(options) > 1 else None
 
@@ -1007,13 +1019,17 @@ class Game:
     def weaken(self):
         """Leave ordinary enemies one hit from defeat and too slow to parry it. The invincible ones are left alone: the
         story decides about them."""
+        real = 1000000 if self.u16(MAP) == RUIN else 60000          # the last fights are won, however strong they are
         for e in self.enemies():
             at = ENEMIES + e["slot"] * 0x1C8
-            if not e["down"] and 1 < e["hp"] <= e["max"] < 60000:
+            if not e["down"] and 1 < e["hp"] <= e["max"] < real:
                 self.write(at + 0xB0, struct.pack("<I", 1))
-            if not e["down"] and e["max"] < 60000:
+            if not e["down"] and e["max"] < real:
                 for agility in 0xE2, 0x102:
                     self.write(at + agility, struct.pack("<H", 1))
+            if e["max"] >= 1000000:              # Fou-Lu by himself: his blows are meant for a party that did not skip its fights
+                for i in range(6):
+                    self.write(FIGHTERS + i * 0x1A4 + 0xD4, struct.pack("<I", 9999))
         self.heal()
 
     def proof(self):
@@ -1024,12 +1040,24 @@ class Game:
 
     def fight(self, frames=30000):
         """Everyone attacks until the battle is over."""
-        end, turn, dragon, asked = self.frame + frames, 0, False, False
+        end, turn, dragon, asked, guard = self.frame + frames, 0, False, False, False
         while self.frame < end:
             if self.state()["mode"] != "battle":
                 return True
+            asks = self.choice()
+            if asks and any("wrong" in o for o in asks[0]):     # Fou-Lu asks in the middle of the last fight: agreeing ends the world
+                self.asked.append((asks[0], next(o for o in asks[0] if "wrong" in o)))
+                self.reply(asks[0].index(self.asked[-1][1]))
+                end, turn = self.frame + frames, 0
+                continue
             if self.u8(BATTLE) != 1:                            # 1: the commands are open
                 asked = False
+            elif not asked and any(e["max"] >= 1000000 for e in self.enemies()):     # Fou-Lu: Ryu can only hold out
+                asked = True
+                if not guard:                                   # the menu remembers it for the next turns
+                    guard = True
+                    self.step(30)
+                    self.tap("UP", 3, 15)                       # Guard
             elif not asked and self.proof():                    # the first of the party turns into a dragon, then breathes at them
                 asked = True
                 self.step(60)

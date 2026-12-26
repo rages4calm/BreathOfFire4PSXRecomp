@@ -361,6 +361,13 @@ one section per floor: 5 fl, 4 fl, 3 fl, 2 fl, 1 fl, B1, B2, B3. Bits 99..102 at
 corner opens the choice of floors (rectangles x 7, z 2 and x 7, z 8), with its texts at `801F181C` and the sections it leads to
 at `801F185C`, four per lift and floor.
 
+**The end.** The hall behind the throne (map 200) has no exit in its ground codes; the way on is standing at its far end
+(x 27), which starts the chapter's own step to map 498, the ruin where Fou-Lu waits. The first fight there is Ryu alone against
+1,000,000 HP: attacking does nothing and one blow back is the end, but whoever chooses Guard for about five turns gets through,
+and Fou-Lu says something new after each. Then he asks his questions. Those answers come in a second text box over the first:
+the box record that `8011DECC` points at has 4 in byte 0 instead of 2, its text begins with `14` (a choice) after the box codes,
+and byte 2B is the line the cursor is on, as always **(ours)**.
+
 ## Shops, inns and minigames
 
 | Function | What | Seen in |

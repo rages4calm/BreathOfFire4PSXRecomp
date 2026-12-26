@@ -245,6 +245,12 @@ class Explorer:
             if key not in self.tried or key in self.lifts:
                 cost = 290 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
                 out.append((self.tried.get(key, 0) * 1000 + cost + abs(side[0] - x) + abs(side[1] - z), key, ("push", side, d)))
+        w, h = g._ground[1].floor(0)[:2] if g._ground[1] else (999, 999)
+        for c in heights:                    # ground that runs on past the edge of the map
+            for d in range(0, 8, 2):
+                key = here, "edge", d, c[2]
+                if not (0 <= c[0] + WAYS[d][0] < w and 0 <= c[1] + WAYS[d][1] < h) and key not in self.tried and w < 999:
+                    out.append((292 + 900 * (key in self.ever) + abs(c[0] - x) + abs(c[1] - z), key, ("push", c, d)))
         for p in g.people():                 # a gondola is one of the "people", and is boarded from one side only
             if p["kind"] != "person" or p["talks"] or p["type"] in (CHEST, barrels.BARREL):
                 continue

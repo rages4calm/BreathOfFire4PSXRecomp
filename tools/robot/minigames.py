@@ -27,6 +27,7 @@ WHEEL = 0x8011B898                                  # +2 wants a push, +3 got on
 MIST, ALONE = 0x433, 8                              # the hexed middle of Chamba; what the one who goes alone says when talked to
 PLAINS, RIDE, THINGS, YAW = 0x823, 0x801F7588, 0x801192CC, 0x8013818E       # +0 x, +8 z, +0x8C steps to the next fight
 BEAMS = 0x430, 1
+THRONE = 0x49D
 FEN, SNAKE = (0x42D, 0x42E), 27
 POND, BANK = (0x40A, 0), (33, 30)                    # logs on the water before the Oracle of Wind's house; from here onto the first one
 BACK = 29, 51                                       # from here over the last one, back to where the pond is entered
@@ -195,7 +196,16 @@ def sea(g):
     return True
 
 
-GAMES = [ferry.ride, herder.play, mast.contest, contest, broker, wheel, crane.load, plains, desert]
+def throne(g):
+    """Fou-Lu calls Ryu up the hall. The scene goes on only when he walks there, though no compass shows that he can."""
+    s = g.state()
+    if s["map"] != THRONE or s["mode"] != "field" or s["x"] > 45 or not g.said or "Come hither" not in g.said[-1]:
+        return False
+    g.step(20, *g.arrows(2))
+    return "on"
+
+
+GAMES = [ferry.ride, herder.play, mast.contest, contest, broker, wheel, crane.load, plains, desert, throne]
 
 
 def play(g):
