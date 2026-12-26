@@ -28,6 +28,8 @@ def main():
     settings, own = a.work / "data" / "settings.toml", a.work / "data" / "bof4.ini"
     for file in settings, own:
         file.unlink(missing_ok=True)            # as on the first start; last time's choices would shift every step below
+    own.parent.mkdir(exist_ok=True)
+    own.write_text("[game]\nguide = menu\n")    # its page and its lists have to fit as well
     bad = []
 
     def must(done, what):
@@ -54,7 +56,7 @@ def main():
             must("nothing touches" in answer, f"{w} x {h}: {answer}")
         if a.pictures:
             from PIL import Image
-            for page in range(8):
+            for page in range(9):
                 raw = a.work.resolve() / "page.rgba"
                 w, h, *rest = menu(f"paint 1280 720 {page} 1 {raw.as_posix()}").split()
                 Image.frombytes("RGBA", (int(w), int(h)), raw.read_bytes()).save(a.work / "shots" / f"menu_{page}.png")

@@ -62,6 +62,7 @@ class Explorer:
         self.g.talks.clear()
         self.visits.clear()
         self.g.trod.clear()
+        self.g.walls.clear()                 # somebody may have stood there
         self.g.save(f"{self.name}_{self.steps}")
         self.say(f"STORY {self.steps}: {' '.join(new)} after {why}")
         return True

@@ -230,6 +230,25 @@ The roads are drawn when the world map is loaded; a story bit that opens one cha
 | `801F0C70`, `801F19F8` | the crane at the wharf: what crane, crate and squares are doing; how arm and turn gain and lose speed **(ours)** | crane only |
 | `801F2470`, `801F2260` | the crane: what is under the hook; the clock **(ours)** | crane only |
 
+### Game points **(ours)**
+
+Every small game adds its points through `80196034` (how many; below zero takes away), which keeps `8011B764` between 0
+and 99,999. Who paid is told by where the call comes from:
+
+| Return address | Game | Points |
+|---|---|---|
+| `801F9888` | Sarai, the tavern | under 8 drinks 1,000, under 10 500, else 100 |
+| `801F110C` | Sarai, the broker | 1,000 at the first offer, else 500 |
+| `801F95C4` | the Dam, the wheel | speed 16 1,500, 15 1,000, 13 500, else 100 |
+| `801F2150` | the wharf, the storeroom | on top: under 7,200 ticks 1,500, under 9,000 1,000, under 10,800 500 |
+| `801F0A88` | the wharf, the crane | up to 7,000 (`801F27D6`), a tenth of it the next times |
+| `801F0AF8` | Pabpab, the herbs | 2,000, 1,000 or 500 |
+| `801F0A3C`, `801F09FC` | Mt. Ryft, the raft | 200 for each bag, 20 the next times |
+| `801F16C4`, `801F17E0` | Pauk, the chickens, later the pigs | on top: 3,000 for all twenty, 1,500 for 15, 1,000 for 10, 500 for 5; the pigs a tenth |
+| `801F5E8C` | the sandflier | this run less the best one so far; the six best are at `8011B9AC` |
+
+Hitting somebody with a skill takes one point away.
+
 ## Text
 
 | Function | What | Seen in |
@@ -340,6 +359,21 @@ After the battle:
 | `801CD518`, `801CD84C`, `801CD8AC` | money, then what the enemies dropped | battle |
 | `801956EC`, `80195358` | how much is missing to the next level; add experience to somebody | battle, special |
 
+### Dragons and masters **(ours)**
+
+A dragon's form is six bytes at `8011B8D8` for Ryu (Aura, Kaiser, Wyvern, Myrmidon, Behemoth, Mutant) and at `8011B8FC` for
+Fou-Lu (Astral, Tyrant, Serpent, Myrmidon, Behemoth, Mutant): bit 0 of the first byte says it is owned, 0x80 that it has
+grown. `801CEB48` lets one grow when it is taken in a battle and the game points have passed the next mark; the marks, in
+thousands, are at `801E4EEC`: 10, 20, 35, 50.
+
+The seven that help once in battle are two bits each at `8011B72C`: owned, and ready. `80195958` gives one. In order they
+are Sand, Mud, Grass, Wind, Sea, Rock, Tree, and their spells are the skills 67 to 73.
+
+The masters share one piece of code, `800F886C`, which twelve maps bring along. For each master there are 24 bytes at
+`800F9684`. How far a lesson has got is a byte at `8011B6A1` + master, counted from 1, 0xFF when all are done; who has been met is a bit
+from `8011B6A0`. `80193704` gives a name by kind and number (3 accessories, 4 skills), out of the table at `80021800`.
+`80191828` and `801917D4` test and set a bit.
+
 ## Picture and camera
 
 | Function | What |
@@ -406,4 +440,4 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 
 ## Not mapped yet
 
-Dragons and what masters teach, fishing, the later minigames, the rest of Fou-Lu's part, and music.
+Fishing, the raft, the sandflier and the chickens from within, the rest of Fou-Lu's part, and music.

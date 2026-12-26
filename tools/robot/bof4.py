@@ -350,7 +350,7 @@ class Game:
         # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone, a crate let down
         if self._ground[0] != key or self._ground[1].floor(s["layer"]) != self.ground():
             self._ground = key, Ground(self.memory())
-        shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in people if p["flags"] & 8 or p["type"] == CHEST}
+        shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in people if p["flags"] & 10 == 10 or p["type"] == CHEST}      # bit 1: drawn; who is not can be walked through
         shut |= {(round(p["x"]), round(p["z"]), n) for p in everyone if p["kind"] == "thing" and p["type"] == TRAP for n in (0, 1)}
         walls = self.walls.setdefault(key, set())
         came, queue, rides = {start: None}, deque([start]), minigames.rides(s)

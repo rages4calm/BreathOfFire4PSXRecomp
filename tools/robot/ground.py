@@ -107,7 +107,7 @@ class Ground:
                 continue                     # a slope to slide down, too steep to walk up
             if n[:2] not in goals and n not in goals:
                 c = self.code(n)             # 0x11 and 0xF0 to 0xF2 can't be stood on, but a diagonal step may cut past them
-                if n in shut or c in (0x11, 0xF0, 0xF1, 0xF2) or c >> 4 in (10, 14) or not self.edge(a, c) or not self.level(p, n):
+                if n in shut or c in (0x11, 0xF0, 0xF1, 0xF2) or c >> 4 == 10 or c >> 4 == 14 and (d % 2 or (c & 3) * 2 == d) or not self.edge(a, c) or not self.level(p, n):
                     continue
             if d % 2 and not (side(self.beside(p, d - 1), n) and side(self.beside(p, (d + 1) % 8), n)):
                 continue

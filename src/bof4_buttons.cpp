@@ -47,8 +47,18 @@ Sign shown_for(Sign sign) {
 }
 
 int pad_read(CPUState *cpu) {
-    if (!wish()) return 0;
     const uint32_t at = cpu->gpr[5] + kButtons;
+    if (!cpu->gpr[4])                                  /* the first controller */
+        if (const uint16_t press = bof4_minigames_press(cpu)) {      /* a small game that plays itself; the names are the game's own */
+            const uint8_t was[] = {psx_mod_read_byte(at - 1), psx_mod_read_byte(at)};
+            psx_mod_write_byte(at - 1, (uint8_t)~press);
+            psx_mod_write_byte(at, (uint8_t)~(press >> 8));
+            func_override_call_original(cpu);
+            psx_mod_write_byte(at - 1, was[0]);
+            psx_mod_write_byte(at, was[1]);
+            return 1;
+        }
+    if (!wish()) return 0;
     const uint8_t sent = psx_mod_read_byte(at);
     uint8_t taken = sent | 0x70;
     for (int i = 0; i < 3; i++) if (!(sent & kBit[i])) taken &= (uint8_t)~kBit[kPlays[wish()][i]];

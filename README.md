@@ -11,13 +11,15 @@
 - **Widescreen** up to 32:9 that shows more of every map and battle, sharper 3D that doesn't wobble, and smooth motion at 60 pictures a second
 - **Free camera** on the right stick, and walls that turn see-through where they hide you
 - **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, clearer descriptions of weapons and armor, and the yes and back buttons the way you like them, with matching pictures
+- **Guide** in the settings menu that reads your own game: game points, dragons and masters, where they are and what they ask for
+- **Small games:** a hint on how each one is done, or let four of them play themselves
 - **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, enemies that fall in one hit
 - **Uncut English**, each part with its own switch: two cut scenes, Scias's cut skill Identify, and the closed Dengeki Store with its lottery, in English
 
 ## Planned
 
 - Crisp sprites
-- Minigame help, and a count of dragons and game points
+- The rest of the small games playing themselves, and what to do next in the guide
 - Music packs, hacks and translations from your own files
 - Randomizer, then Archipelago
 
@@ -48,6 +50,7 @@ The launcher is a separate program in [launcher](launcher), for .NET 8: `dotnet 
 - [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) by mstan and contributors: the toolkit
 - [bof4-recomp](https://github.com/plaught-armor/bof4-recomp) by plaught-armor: function names and documentation, used for facts only
 - [bof4-notes](https://github.com/glitch-in-the-herring/bof4-notes) by glitch-in-the-herring: game formulas and file notes
+- [Almar's Guides](https://almarsguides.com/) and [DEH Designs](http://www.dehdesigns.com/bof_iv/): where dragons and masters are found
 - navarchos, Ratty and FlamePurge, whose hacks showed how the cut content can come back
 
 Breath of Fire belongs to Capcom. This is an unofficial fan project.

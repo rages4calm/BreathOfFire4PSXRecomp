@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "bof4_guide.h"
 #include "bof4_options.h"
 #include "host_keymap.h"
 #include "mod_plugins.h"
@@ -39,9 +40,9 @@ constexpr uint32_t kPanel = rgba(27, 17, 16, 246), kBar = rgba(43, 28, 25, 252),
 enum Act { NONE, UP, DOWN, LEFT, RIGHT, OK, BACK, PREV, NEXT, SAVE, TOGGLE };
 
 struct Row {
-    enum Kind { OPTION, ACTION, SLOT } kind = ACTION;
+    enum Kind { OPTION, ACTION, SLOT, GUIDE } kind = ACTION;
     const Bof4Option *option = nullptr;
-    int number = 0;                     /* what an action does, or which slot */
+    int number = 0;                     /* what an action does, which slot, or which list of the guide */
     std::string label, value;
     std::string help;
     bool live = true;
@@ -54,6 +55,7 @@ struct Menu {
     SDL_Window *window = nullptr;
     bool open = false;
     bool dirty = true, restart = false, pad = false;   /* pad: the last input came from a controller */
+    int list = 0;                       /* the list of the guide that is open */
     int page = 0, row = 0, top = 0, shown = 1;   /* page 0 is the game page, the last one is the save states */
     std::vector<Row> rows;
     std::string note;
@@ -75,9 +77,10 @@ struct Menu {
 };
 Menu m;
 
-int page_count() { return bof4_page_count() + 2; }
+int page_count() { return bof4_page_count() + 2 + bof4_guide_on(); }
 int slots_page() { return page_count() - 1; }
-const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : bof4_page_label(p - 1); }
+int guide_page() { return bof4_guide_on() ? slots_page() - 1 : -1; }
+const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == guide_page() ? "Guide" : bof4_page_label(p - 1); }
 
 /* ---- values ---- */
 std::string value_of(const Bof4Option &o) {
@@ -143,6 +146,12 @@ void build() {
                 if (const std::tm *local = when ? std::localtime(&t) : nullptr) std::strftime(text, sizeof text, "%d %b %Y  %H:%M", local);
                 r.value = text;
             } else { r.value = "Empty"; r.live = false; }
+            m.rows.push_back(r);
+        }
+    } else if (m.page == guide_page()) {
+        if (m.list) { Row r; r.kind = Row::GUIDE; r.label = "Back to the guide"; m.rows.push_back(r); }
+        for (const Bof4GuideRow &g : bof4_guide_rows(m.list)) {
+            Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live;
             m.rows.push_back(r);
         }
     } else {
@@ -348,11 +357,16 @@ void ask(const std::string &text, int kind, int slot = 0) { m.question = text; m
 void show(bool open) {
     if (open == m.open) return;
     m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0;
-    if (open) { m.page = m.row = m.top = 0; m.thumb_slot = -1; build(); }
+    if (open) { m.page = m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
     m.open = open;
     m.host->set_paused(open ? 1 : 0);
 }
-void go_page(int page) { m.page = (page + page_count()) % page_count(); m.row = m.top = 0; m.note.clear(); m.thumb_slot = -1; build(); }
+void go_page(int page) { m.page = (page + page_count()) % page_count(); m.row = m.top = m.list = 0; m.note.clear(); m.thumb_slot = -1; build(); }
+void open_list(int list) {
+    const int from = m.list;
+    m.list = list; m.row = m.top = 0; m.note.clear(); build();
+    if (!list) for (int i = 0; i < (int)m.rows.size(); ++i) if (m.rows[i].number == from) m.row = i;      /* back where it was opened */
+}
 
 void change(const Row &r, int by) {
     if (!r.live) return;
@@ -392,7 +406,7 @@ void act(Act a) {
     case DOWN: if (count) { m.row = (m.row + 1) % count; m.note.clear(); } break;
     case PREV: go_page(m.page - 1); break;
     case NEXT: go_page(m.page + 1); break;
-    case BACK: if (m.page == 0) show(false); else go_page(0); break;
+    case BACK: if (m.list) open_list(0); else if (m.page == 0) show(false); else go_page(0); break;
     case TOGGLE: show(false); break;
     case LEFT: case RIGHT:
         if (count && m.rows[m.row].kind == Row::OPTION) change(m.rows[m.row], a == LEFT ? -1 : 1);
@@ -402,6 +416,7 @@ void act(Act a) {
         if (!count) break;
         const Row r = m.rows[m.row];
         if (r.kind == Row::OPTION) change(r, 1);
+        else if (r.kind == Row::GUIDE) { if (m.list && !m.row) open_list(0); else if (r.number) open_list(r.number); }
         else if (r.kind == Row::SLOT) {
             if (!m.host->state_available()) break;
             if (std::string no; r.live && !(no = refused(r.number)).empty()) m.note = no;
@@ -764,8 +779,11 @@ int command(const char *args, char *reply, int cap) {
     std::string found;
     int drawn = 0;
     const int was = m.page;
-    for (int p = 0; p < page_count(); ++p) {
+    const int lists = bof4_guide_on() ? 5 : 0;
+    for (int n = 0; n < page_count() + lists; ++n) {
+        const int p = n < page_count() ? n : guide_page();
         go_page(p);
+        if (n >= page_count()) open_list(n - page_count() + 1);
         for (int r = 0; r < (int)m.rows.size(); ++r) {
             all.clear(); m.row = r;
             s_said = &all; paint(w, h); s_said = nullptr;

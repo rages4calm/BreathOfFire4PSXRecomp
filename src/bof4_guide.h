@@ -1,0 +1,13 @@
+/* The Guide page of the settings menu: dragons, masters, game points and what can be lost, read from the player's own game. */
+#pragma once
+#include <string>
+#include <vector>
+
+struct Bof4GuideRow {
+    std::string label, value, help;
+    bool live = true;
+    int open = 0;                       /* the list behind this row, 0: none */
+};
+
+bool bof4_guide_on();
+std::vector<Bof4GuideRow> bof4_guide_rows(int list);    /* 0: the first page */
