@@ -137,7 +137,7 @@ the three in front **(ours)**.
 | `80194AE8` | put an item in the bag: kind, number, how many | dig, battle |
 
 A map's data (`[80116BE8]`) starts with a list of pointers. Known so far: +0x00 exits, +0x08 and +0x0C people and
-things, +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts, +0x24 the map's own functions,
+things, +0x10 who and what is there (below), +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts, +0x24 the map's own functions,
 +0x28 its function for every arrival, +0x2C where which enemies live, +0x38 ledges **(+0x14, +0x2C and +0x38 ours)**.
 
 ### The commands of a script **(ours)**
@@ -186,6 +186,20 @@ six to a row. `8016BBBC` puts a picture in video memory: where (x, y, width, hei
 A way out is 12 bytes in the map's list: the map and the section it leads to, flags, the first cell, where one arrives, how
 many cells, and which way one faces then. Bit 0 of the flags: the cells run along z, not x. Bit 7: only for one floor, which
 is bits 4 to 6. So two ways out can share a cell, one above the other.
+
+### Who is on a map, and the chests **(ours)**
+
+`801DFDE8` walks the list at +0x10 when a map is entered and puts people (`801E0854`), helpers and chests (`801E09B4`) in
+place. The first byte says what a record is: below 0x16 someone or something, its length in the table at `801E3408`. From
+0xF0 on it is a question or a bracket: `F0` if, `F1` a or b, `F2` a or not b, `F3` not a, `F4` not a or not b, `F5` not a or
+b, `FC` else, `FD` end; `F8` which of these, `F9` this one, `FA` any other, `FB` leave, `FE` end; `FF` the end of the list.
+`801E1288` answers a question: 7 the section, 14 a story bit (two bytes), 4 the island the party went ashore on, 15 to 19 an
+item in the bag. The other lengths are in `tools/robot/chests.py`.
+
+A chest is record 9, ten bytes: number, 0, x, z, direction, kind (0 item, 1 weapon, 2 armor, 3 accessory, 255 money), which
+one, how many, 0. Money is the last two together. On the map it is a person of type 9 with the number at +8 and the contents
+from +9. `801D3944` opens it: it sets bit number of `8011B63C` and adds one to `8011B688`. There are 167 with a number of their
+own, between 0 and 171; 255 is one that has none.
 
 ### Snakes, beams and logs **(ours)**
 
@@ -686,6 +700,7 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 | `801172AA` | what the field may not do now: bit 0x40 no walking, 0x800 dizzy, 0x2000 no random battles **(ours)** |
 | `8011AD88` | the order they walk in, the leader first **(ours)** |
 | `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed; at the wharf `801F2604`, a word for each jar and barrel **(ours)** |
+| `8011B63C` | which chests are open, one bit each **(ours)** |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |
 | `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand; bit 1: it begins anew |

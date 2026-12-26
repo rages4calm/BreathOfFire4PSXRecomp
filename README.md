@@ -12,7 +12,7 @@
 - **Free camera** on the right stick, and walls that turn see-through where they hide you
 - **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, running without holding the button, skipping the opening, clearer descriptions of weapons and armor, a bag that sorts itself, and the yes and back buttons the way you like them, with matching pictures
 - **Mouse:** point and click in every menu, in battle and on the map
-- **Guide** in the settings menu that reads your own game: game points, dragons and masters, where they are and what they ask for
+- **Guide** in the settings menu that reads your own game: game points, dragons and masters, where they are and what they ask for, and how many of the 167 chests you have opened in each place
 - **Small games:** a hint on how each one is done, or let five of them play themselves
 - **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit
 - **Read aloud** by a voice of your computer, and captions: [docs/READ_ALOUD.md](docs/READ_ALOUD.md)

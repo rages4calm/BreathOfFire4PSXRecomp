@@ -8,7 +8,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
+#include <vector>
 
+#include "bof4_chests.h"
 #include "bof4_options.h"
 #include "host_osd.h"
 #include "mod_plugins.h"
@@ -23,7 +25,7 @@ constexpr uint32_t kStory = 0x8011B7D0, kRyu = 0x8011B8D8, kFou = 0x8011B8FC, kF
 constexpr uint32_t kNames = 0x80021800;                        /* names by kind and number: see 80193704 */
 constexpr int kField = 2, kSkill = 4, kAccessory = 3;
 
-enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING };
+enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING, CHESTS };
 
 int byte(uint32_t at) { return psx_mod_read_byte(at); }
 int half(uint32_t at) { return psx_mod_read_half(at); }
@@ -219,6 +221,68 @@ std::vector<Bof4GuideRow> closing() {
     return rows;
 }
 
+/* ---- chests ---- */
+struct Place { const char *name; std::vector<int> chests; };   /* by the way in from the world map; tools/robot/chests.py lists them */
+const std::vector<Place> kPlaces = {
+    {"Chamba", {0, 2, 3, 4}},
+    {"Cliff", {1}},
+    {"North Chamba", {5}},
+    {"Valley", {6, 7, 8}},
+    {"Kyria and its cave", {9, 18, 20}},
+    {"Woods", {10, 11, 12, 16, 17}},
+    {"Dam", {13, 14, 15}},
+    {"Synesta", {19, 25}},
+    {"Kurok", {21}},
+    {"Wychwood", {22, 23}},
+    {"Worent", {24}},
+    {"Wharf", {26}},
+    {"West Gate", {27}},
+    {"Aqueduct", {28, 29}},
+    {"Mt. Glom", {30, 31, 32, 33, 66}},
+    {"Kyoin", {34, 35}},
+    {"Kasq Woods", {37, 38, 39, 40, 137}},
+    {"Ahm Fen", {41, 42, 43}},
+    {"Shrine", {44, 45, 46, 47}},
+    {"Wyndia", {48, 49, 50, 51, 52, 53}},
+    {"Pung'tap and the tower", {54, 55, 56, 57}},
+    {"Islands of the open sea", {58, 59, 60, 61, 62, 63}},
+    {"En Jhou", {64, 65, 103, 104, 105}},
+    {"Mt. Yogy", {67, 68, 69, 70}},
+    {"Sanctum", {71}},
+    {"Ice Peak", {72, 73, 74, 75}},
+    {"A spot near Chek", {76, 77}},
+    {"Shan River", {78, 106, 107, 108}},
+    {"Sinchon", {79, 80, 81, 82}},
+    {"Mt. Ryft", {83, 84}},
+    {"Mt. Giga", {85, 86}},
+    {"Fane", {88, 89, 90}},
+    {"Checkpoint", {91}},
+    {"The wreck at sea", {92, 93, 94, 95}},
+    {"Jungle", {96, 97, 98}},
+    {"Sand Flats", {99, 100, 101}},
+    {"Saldine", {102, 167}},
+    {"River", {109, 110, 111}},
+    {"Tomb and the woods there", {112, 113, 114, 159, 160, 161, 162, 163}},
+    {"Hut", {115}},
+    {"Kwanso", {116, 117, 118}},
+    {"Soma", {119, 120, 121}},
+    {"Astana", {122, 123, 124, 125, 126, 127, 128}},
+    {"Chedo", {129, 130, 131, 132, 133}},
+    {"Chek and its dreams", {135, 139, 157, 158, 170}},
+    {"Ludia", {140, 168}},
+    {"Castle", {141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156}},
+    {"Mukto", {164, 165, 166, 171}},
+    {"A spot near the Valley", {169}},
+};
+int opened(const Place &p) { int n = 0; for (const int c : p.chests) n += bof4_chest_opened(c); return n; }
+std::vector<Bof4GuideRow> chests() {
+    std::vector<Bof4GuideRow> rows;
+    for (int done = 0; done < 2; ++done)                       /* where something is left comes first */
+        for (const Place &p : kPlaces)
+            if (const int n = opened(p), all = (int)p.chests.size(); (n == all) == (done == 1)) rows.push_back({p.name, of(n, all), done ? "Nothing left here." : "Some places close later in the story, and a few chests are only there for a while."});
+    return rows;
+}
+
 /* ---- a word when something is ready ---- */
 unsigned s_seen = 0;
 int s_on = 0, s_clock = 0, s_marks = -1;
@@ -264,6 +328,7 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     case MASTERS: return masters();
     case GAMES: return games();
     case CLOSING: return closing();
+    case CHESTS: return chests();
     default: break;
     }
     int forms = 0, help = 0, met = 0;
@@ -280,5 +345,8 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     rows.push_back({"Dragon forms", of(forms, (int)std::size(kDragons)), "What Ryu and Fou-Lu can turn into, and where the crystals lie.", true, DRAGONS});
     rows.push_back({"Dragons that help", of(help, (int)std::size(kHelpers7)), "The old dragons of the land. Each one helps once in battle, and again after a night at an inn.", true, HELPERS});
     rows.push_back({"Masters", of(met, kMasterCount), "Where they live, what they ask for, and how far you are.", true, MASTERS});
+    int open = 0, chests = 0;
+    for (const Place &p : kPlaces) open += opened(p), chests += (int)p.chests.size();
+    rows.push_back({"Chests", of(open, chests), "How many you have opened in each place. The setting Chests left, on the page Comfort, tells you as you walk in.", true, CHESTS});
     return rows;
 }

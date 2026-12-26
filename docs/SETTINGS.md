@@ -55,6 +55,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Loading | **Original** · Fast | Fast leaves out the wait for the disc drive, so the start, doors, menus and battles come sooner. Speech and movies keep their time. The game counts on while it waits, so random battles can come at other steps. |
 | Transitions | **Original** · Quick | Quick makes the dark at doors and around the menu shorter. Scenes of the story keep their time. |
 | Descriptions | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
+| Chests left | **Say nothing** · Tell me | Says how many chests are still shut when you walk into a place. The Guide has the count for every place. |
 | Opening | **Play** · Skip | Skip goes straight to the title. Any button also ends the opening movie while it plays. |
 | Running | **Hold the button** · Always | Always runs without holding the button; holding it walks instead. |
 | Save anywhere | **Off** · On | Save in the game's own menu works wherever that menu opens, not only on the world map. Save states work everywhere without this. |
