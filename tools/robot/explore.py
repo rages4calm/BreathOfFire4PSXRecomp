@@ -119,10 +119,10 @@ class Explorer:
                 far = abs(side[0] - x) + abs(side[1] - z)
                 out.append((self.tried.get(key, 0) * 1000 + 150 + 900 * (key in self.ever) + far, key, ("look", side, d)))
         heights, blocks = g.heights(), {}    # ground nobody has walked yet: stepping on some of it starts scenes
-        been = {(cx, cz) for *m, cx, cz in g.trod if m == [*here[:2]]} if other is None else set()
+        been = {(cx, cz, n) for *m, cx, cz, n in g.trod if m == [*here[:2]]} if other is None else set()
         for size, cost in (8, 250), (3, 1200):
             for c, high in heights.items():  # a deck and the sand below it are not the same ground
-                b, d = (size, c[0] // size, c[1] // size, round(high / 3)), abs(c[0] - x) + abs(c[1] - z)
+                b, d = (size, c[0] // size, c[1] // size, round(high / 3), c[2]), abs(c[0] - x) + abs(c[1] - z)
                 if c in been:
                     blocks[b] = -1, c
                 elif (here, "cell", *b) not in self.tried:

@@ -3,6 +3,8 @@ when the party can walk.
 
 Where each one keeps its state comes from the documentation of bof4-recomp.
 """
+import crane
+import storeroom
 import thief
 
 CONTEST_CALL, CONTEST = 0x801FA718, 0x801FA810      # drinking in Sarai's tavern: +0 the phase (2: pick a drink), +4 the last one
@@ -11,6 +13,7 @@ SAND = 0x41D                                        # looking for things in the 
 BUSY = 0x801172AA                                   # bit 0x40: the direction buttons don't walk now; 0x800: the party is dizzy
 WHEEL = 0x8011B898                                  # +2 wants a push, +3 got one, +4 strength left, +6 how fast
 MIST, ALONE = 0x433, 8                              # the hexed middle of Chamba; what the one who goes alone says when talked to
+BARE = SAND, crane.MAP                              # the compass is away there without a menu being open
 PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
 
 
@@ -109,7 +112,7 @@ def trap(g):
     return not g.u16(BUSY) & 0x840
 
 
-GAMES = [contest, broker, wheel]
+GAMES = [contest, broker, wheel, crane.load]
 
 
 def play(g):
@@ -121,6 +124,6 @@ def walk(g):
         return False
     g.playing = True
     try:
-        return trap(g) or dig(g) or mist(g) or thief.catch(g)
+        return trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g)
     finally:
         g.playing = False

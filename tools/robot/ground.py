@@ -9,7 +9,8 @@ from mips import Cpu
 
 WAYS = (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)      # x, z; the game counts them like this
 SECTION, BLOCK = 0x8011C946, 0x8011C954
-HEIGHT, NEXT = 0x8014A8A0, 0x80153A3C      # (position, floor): how high; (from, to, way, 1): the place next to it
+HEIGHT, NEXT, OTHER_FLOOR = 0x8014A8A0, 0x80153A3C, 0x80153958      # (position, floor): how high; (from, to, way, 1): the place next to it;
+                                                             # (position, floor, code): where stairs or a jump come out
 
 
 class Ground:
@@ -61,21 +62,23 @@ class Ground:
         return p[0] + dx, p[1] + dz, p[2]
 
     def jump(self, p, d):
-        """0xE0 to 0xE3 is a ledge to jump from; the low bits say which way. One lands on the next such ledge, or bounces
-        on from 0xE4, a stepping stone."""
+        """0xE0 to 0xE3 is a ledge to jump from; the low bits say which way, bit 3 that the far side is another floor. A
+        jump is three cells long, and from 0xE4, a stepping stone, it goes on for three more."""
         dx, dz = WAYS[d]
-        for here in p, (p[0] + dx, p[1] + dz, p[2]):     # two ledges in a row: where one lands, the next jump begins
-            if self.code(here) >> 4 != 14 or (self.code(here) & 3) * 2 != d:
+        for here in p, (p[0] + dx, p[1] + dz, p[2]):     # onto a ledge one has to jump; where one lands may be the next
+            code = self.code(here)
+            if code >> 4 != 14 or code == 0xE4 or (code & 3) * 2 != d:
                 continue
-            last = 0
-            for far in range(2, 20):
-                to = here[0] + far * dx, here[1] + far * dz, p[2]
-                if self.code(to) == 0xE4:
-                    last = far
-                elif self.code(to) >> 4 == 14 and (self.code(to) & 3) * 2 == (d + 4) % 8:
-                    return to
-                elif far - last > 7:
-                    break
+            x, z, n = here
+            for _ in range(8):
+                x, z = x + 3 * dx, z + 3 * dz
+                if code & 8:
+                    at = self.cpu.words(x << 16, 0, z << 16, n)
+                    self.cpu.call(OTHER_FLOOR, at, n, code)
+                    n = self.cpu.load(at + 12, 1)
+                code = self.code((x, z, n))
+                if code != 0xE4:
+                    return (x, z, n) if code >> 4 not in (1, 15) else None
 
     def steps(self, p, goals, shut, walls):
         """The places next to this one that can be walked to, each with its direction (8 more for a jump, 16 for a ladder).

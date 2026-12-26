@@ -55,7 +55,7 @@ class Game:
 
     def __init__(self, exe, disc, work, load=None):
         self.walls, self.said, self.peace = {}, [], False       # peace: no random battles
-        self.trod = set()                                       # every cell walked over: (map, section, x, z)
+        self.trod = set()                                       # every cell walked over: (map, section, x, z, floor)
         self._ground = None, None
         self.answer, self.asked = 0, []                         # which option play_on() picks when it has tried them all; what was asked
         self.talks, self.quiz = {}, 0                           # which answers led where; 1 if the last talk has more to try, 2 for a chain
@@ -171,6 +171,10 @@ class Game:
     def read(self, address, size):
         return bytes.fromhex(self.cmd("read_ram", addr=f"0x{address:08X}", len=size)["hex"])
 
+    def memory(self):
+        """All two megabytes of it."""
+        return b"".join(self.read(0x80000000 + i, 0x8000) for i in range(0, 0x200000, 0x8000))
+
     def write(self, address, data):
         for i in range(0, len(data), 1024):
             self.cmd("write_bulk", addr=f"0x{address + i:08X}", hex=data[i:i + 1024].hex())
@@ -236,11 +240,12 @@ class Game:
         lead = self.u8(LEADER)
         o = self.read(OBJECTS + lead * 0xFC, 32)
         x, h, z = (v / 65536 for v in struct.unpack_from("<iii", o, 12))
-        field, menu = self.u8(FIELD_STATE), self.u8(MENU_UP) & 0x11 == 1 and self.u16(MAP) != minigames.SAND
+        field, menu = self.u8(FIELD_STATE), self.u8(MENU_UP) & 0x11 == 1 and self.u16(MAP) not in minigames.BARE
         # o[4] 8: standing around, stretching. A scene without the party leaves it at 0, 0, not shown (o[0] bit 1)
         return dict(mode=MODES.get(mode, mode), field=field, map=self.u16(MAP), section=self.u8(SECTION), leader=lead,
                     x=x, z=z, h=h, layer=o[24], menu=menu, at=(int(x), int(z)),
-                    free=mode == 2 and field == 0 and o[4] in (1, 8) and not menu and ((x, z) != (0, 0) or bool(o[0] & 2)))
+                    free=mode == 2 and field == 0 and o[4] in (1, 8) and not menu and ((x, z) != (0, 0) or bool(o[0] & 2))
+                    and self.u16(MAP) != minigames.crane.MAP)
 
     def story(self):
         """The parts of the story begun so far: {part: bits done}."""
@@ -258,12 +263,18 @@ class Game:
 
     def choice(self):
         """The options of the question on the screen and the one the cursor is on, or None."""
-        box = self.u32(BOX)
-        if box >> 16 != 0x8011:
-            return None
-        b = self.read(box, 0x30)
-        at = struct.unpack_from("<I", b, 12)[0]
-        if b[0] != 2 or not b[1] or at >> 21 != 0x400 or self.u8(at - 4) != 0x14:     # 0x14 begins a choice
+        for _ in range(30):
+            box = self.u32(BOX)
+            if box >> 16 != 0x8011:
+                return None
+            b = self.read(box, 0x30)
+            at = struct.unpack_from("<I", b, 12)[0]
+            if at >> 21 != 0x400 or self.u8(at - 4) != 0x14:     # 0x14 begins a choice
+                return None
+            if b[0] == 2 and b[1]:
+                break
+            self.step(1)                     # it is still opening, and a button pressed now would be the answer
+        else:
             return None
         options = self.read(at, 120).split(b"\0")[0].split(b"\1")
         return (["".join(chr(c) for c in o if 32 <= c < 127) for o in options], b[0x2B]) if len(options) > 1 else None
@@ -328,7 +339,7 @@ class Game:
         key, start = (s["map"], s["section"], *(round(p["h"], 1) for p in people if p["type"] == 0)), (*s["at"], s["layer"])
         # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone, a crate let down
         if self._ground[0] != key or self._ground[1].floor(s["layer"]) != self.ground():
-            self._ground = key, Ground(b"".join(self.read(0x80000000 + i, 0x8000) for i in range(0, 0x200000, 0x8000)))
+            self._ground = key, Ground(self.memory())
         shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in people if p["flags"] & 8 or p["type"] == CHEST}
         shut |= {(round(p["x"]), round(p["z"]), n) for p in everyone if p["kind"] == "thing" and p["type"] == TRAP for n in (0, 1)}
         walls = self.walls.setdefault(key, set())
@@ -373,9 +384,9 @@ class Game:
         return out
 
     def heights(self):
-        """How high the ground is at every cell the party can walk to: {(x, z): height in cells}."""
+        """How high the ground is at every cell the party can walk to: {(x, z, floor): height in cells}."""
         came = self._search()[0]
-        return {p[:2]: self._ground[1].height(p) / 65536 for p in came}
+        return {p: self._ground[1].height(p) / 65536 for p in came}
 
     # --- walking ------------------------------------------------------------------------------
     def button(self, action):
@@ -480,11 +491,11 @@ class Game:
             to = self.over[n - 1]
             if self.run(way[0], n) is None:
                 return None
-            now, (dx, dz) = self.state(), WAYS[way[0]]
+            now = self.state()
             if now["map"] == s["map"]:
-                far = max(abs(now["at"][i] - s["at"][i]) for i in (0, 1))
-                self.trod |= {(s["map"], s["section"], s["at"][0] + i * dx, s["at"][1] + i * dz) for i in range(far + 1)}
-            if now["map"] == s["map"] and (*now["at"], now["layer"]) != to:
+                here = *now["at"], now["layer"]
+                self.trod |= {(s["map"], s["section"], *c) for c in [here, (*s["at"], s["layer"])] + self.over[:n] * (here == to)}
+            if now["map"] == s["map"] and here != to:
                 # a ledge or something else the codes don't show; the game slides along it, or up a bridge instead of
                 # under it. Find the very step and remember it
                 if n == 1:
