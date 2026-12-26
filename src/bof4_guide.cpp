@@ -193,6 +193,7 @@ constexpr Small kGames[] = {
     {"Pabpab: the herbs", "2,000", "Once, when the village needs help."},
     {"Mt. Ryft: the raft", "4,800", "Collect the floating bags, and above all do not lose pieces of the raft. You can come back, for a tenth."},
     {"Pauk: the chickens", "6,900", "West of Pauk. Chase the white ones in first: the game ends with the brown one, Tak. All twenty bring the most. Later it is pigs, for a tenth."},
+    {"Shikk: the contest on the mast", "5,000", "Jump on Iggy's head, land behind him and push him off from there: 1,000, and 3,000 more within ten seconds. Every push pays 100, every jump on his head 50."},
     {"The sandflier's races", "10,000", "On each of the six ways: 6,000 for speed and 4,000 for jumps. A better run pays what it is better by, so you can try as often as you like."},
 };
 std::vector<Bof4GuideRow> games() {

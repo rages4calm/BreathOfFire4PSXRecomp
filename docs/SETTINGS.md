@@ -76,7 +76,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 |---|---|---|
 | Yes and back buttons | **As on the disc** · Cross yes, circle back · Circle yes, cross back | Which buttons choose and go back. The American game uses cross and triangle, the Japanese one circle and cross. The third button takes over what is left, and every button sign in the game changes with them. |
 | Guide | **Off** · In this menu · Also tell me | A page in this menu that reads your game: your game points, which dragons and masters you have, where the others are and what they ask for. It can also tell you when a master has something new to teach. |
-| Small games | **Say nothing** · Tell me how · Play themselves | The games within the game, such as the crane, the raft or the tavern in Sarai. Says in a few words how each one is done when it begins. The tavern, the broker, the wheel at the Dam and the crane can also play themselves. |
+| Small games | **Say nothing** · Tell me how · Play themselves | The games within the game, such as the crane, the raft or the tavern in Sarai. Says in a few words how each one is done when it begins. The tavern, the broker, the wheel at the Dam, the crane and the contest on the mast can also play themselves. |
 | Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
 | Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1 unless you change it below). There is no sound meanwhile. |

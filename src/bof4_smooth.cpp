@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <unordered_map>
 
+#include "bof4_options.h"
 #include "bof4_smooth.h"
 #include "bof4_walls.h"
 #include "cpu_state.h"
@@ -162,6 +163,7 @@ void tail(bool empty) {
 
 int send(CPUState *cpu) {
     bof4_walls_send(cpu, cpu->gpr[4]);
+    bof4_picture_send();
     psx_mod_draw_owner_range(0, 0, 0, 0);              /* names nothing: it only says that this game gives names */
     tail(psx_mod_draw_interpolation_active());
     if (!psx_mod_draw_interpolation_active()) return 0;

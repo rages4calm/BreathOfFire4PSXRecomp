@@ -96,6 +96,12 @@ Action 14 is a walk along a line instead of over cells: RIGHT and LEFT go along 
 A gondola is a person in the map's list who never talks. The party boards it by walking at it from the one side that
 is open, not from the edge of the platform in front of it **(ours)**.
 
+The wagons at the checkpoint before Shikk are people of kind 128 as well, run by the map's own functions: `801F0D78` and
+`801F0A78` see whether one may roll (one goes north and south only, one east and west only, two have wedges under the wheels),
+`801F08C8` moves the ground under it. A jump off the edge of the house's roof goes from wagon to wagon, four cells at a time
+at x 22: rows 30, 26, 22 and then the top of the gate. `801F1198` looks after each hop whether a wagon stands there, and
+picks the next script or the one that falls down **(ours)**.
+
 Every cell the leader enters, `801D728C` takes one off the steps left to the next random battle **(ours)**.
 
 A jump, `801D7F8C` to `801D8324`, always goes three cells the way the ledge points, and goes on for three more from a
@@ -207,6 +213,15 @@ speed is at `801F7BE4` (x) and +8 (z). `801F2080` moves it, `801F24D0` looks whe
 one in use is `801F7C1C`, and each is a map of 22 x 22 bytes behind the table `801F745C`: 0 is open sand, 0x38 rock, the
 rest are pieces with walls, 16 steps wide. The little map on the screen shows the same with a dot for every 4 steps.
 `801F5E8C` gives the points.
+
+### The contest on the mast **(ours)**
+
+Map `081F`, on the ship. `801F93A8` runs it; the clock is `801FD012` (30 for a second), the points `801FD014`, and `801FD020`
+and `801FD024` point to Nina and Iggy: +0xC where they are along the mast (0x8000 to 0xB8000), +0x10 how high, +4 what they do,
++0x4D which way they face. `801F97C8` looks for a hit. Face to face she always flies off; in the back it carries him 3.4 cells
+(`801FC03C`), and from above it stuns him (`801FC510`). He turns round 24 steps after she has got behind him.
+The points go straight to the total, with 3,000, 2,000 or 1,000 more within 10, 20 or 30 seconds (`801F94C8`). The clock stays as
+it was afterwards, and the voyage is on the same map: story bits 16 and 17 of area 14 tell them apart.
 
 ## World map
 
@@ -455,8 +470,8 @@ it, `54 n n` changes what the place wants and `55` starts the place's own again.
 | `80143304`, `80143930`, `80145654` | one layer of the map: set up, its tiles, the layer itself |
 | `80145674`, `80145C08`, `80149EE0` | models on the map: draw them, are they in sight, are they hidden from this side |
 | `80141F1C`, `8014193C`, `80145958`, `801423F0` | people: put them on the list, draw them as pictures or as models, their shadow |
-| `801401B8` | background layers |
-| `8013AE34` | hand a finished piece to its drawing layer |
+| `801401B8` | tints a palette: 16 at a time (`0x80116C00`), so much red, green and blue added to each of its colours **(ours)** |
+| `8013AE34` | hand the finished packet at `0x80116CC0` to a drawing layer: which layer, how many bytes |
 | `80169E04`, `80169E34`, `8016C034` | the PlayStation library: set rotation, set position, draw everything |
 
 `80145C08` and `80149EE0` decide what is left out at the edges and behind walls.
@@ -477,6 +492,11 @@ with the cursor `0x80116CC0`, and their shadow right after them.
 
 Each picture ends with a copy of two dots onto themselves (`0x8017C388`), from the library. The port leaves it out while
 smooth motion is on: those dots are part of the picture on the screen.
+
+What is painted behind a map goes to layer 5, by a function of the map itself. 73 maps have one. Some draw one shade or a bit
+of water, always 320 wide; some put a sky together from sprites, once or side by side. The packets lie in two buffers that take
+turns, `0x80024000` and `0x8002D000`, and `0x80116CF4` + 4 for each layer points to the last one so far. In wide pictures the
+port makes the first kind wider and repeats or enlarges the sky, before the list is drawn **(ours)**.
 
 Colours: `80036000` has 32 rows of 256, which go to rows 240 to 255 and 496 to 511 of video memory. The map's pieces use
 whole rows. Rows 501 to 503 are always empty **(ours)**.

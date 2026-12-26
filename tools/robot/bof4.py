@@ -507,6 +507,10 @@ class Game:
     def go(self, *goals, tries=120):
         """Walk to any of these cells, (x, z) or (x, z, floor). True there, False without a way, None when something else began."""
         slowly = 0
+        for _ in range(8):                   # still gliding into a cell: a direction pressed now would go unheard
+            if all(float(self.state()[k]).is_integer() for k in "xz"):
+                break
+            self.step(4)
         for _ in range(tries):
             way = self.path(*goals)
             if way is None:
@@ -658,8 +662,8 @@ class Game:
             if not p:
                 return False
             at, high = (round(p["x"]), round(p["z"])), self.heights()
-            for far in 1, 2:                 # 2: over a counter
-                beside = [(at[0] - far * dx, at[1] - far * dz) for dx, dz in WAYS[::2]]
+            for far, ways in (1, WAYS[::2]), (2, WAYS[::2]), (1, WAYS[1::2]):      # 2: over a counter; the last: on a slanting bridge
+                beside = [(at[0] - far * dx, at[1] - far * dz) for dx, dz in ways]
                 floors = {p["layer"]} if any((*c, p["layer"]) in high for c in beside) else {c[2] for c in high}
                 beside = [(*c, n) for c in beside for n in floors if n == p["layer"] or abs(high.get((*c, n), 999) - p["h"]) < 1.5]
                 got = self.go(*(c for c in beside if vain.count((at, c[:2])) < 2))
@@ -895,6 +899,8 @@ class Game:
         end, calm, again, came = self.frame + frames, 0, {}, (None, self.frame)
         while self.frame < end:
             s = self.state()
+            if minigames.mast.on(self):
+                s["free"] = s["menu"] = False                          # up there nobody walks about, and there is no compass
             if (s["map"], s["section"]) != came[0]:
                 came = (s["map"], s["section"]), self.frame
             calm = calm + 1 if s["free"] else 0

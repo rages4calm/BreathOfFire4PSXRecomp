@@ -16,6 +16,7 @@ import atlas
 import barrels
 import bof4
 import tower
+import wagons
 from bof4 import CHEST, WAYS, WORLD, Stuck
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -163,7 +164,8 @@ class Explorer:
             key = here, "group"
             out.append((self.tried.get(key, 0) * 700 + 600, key, ("group",)))
         reach = g.reach()
-        near = lambda c, far=1: any((c[0] + dx * n, c[1] + dz * n) in reach for dx, dz in WAYS[::2] for n in (range(1, far + 1) or [0]))
+        near = lambda c, far=1: any((c[0] + dx * n, c[1] + dz * n) in reach for dx, dz in WAYS[::2] for n in (range(1, far + 1) or [0])) or \
+            any((c[0] + dx, c[1] + dz) in reach for dx, dz in WAYS[1::2])
         alike = {}
         for p in g.people():
             c = round(p["x"]), round(p["z"])
@@ -241,6 +243,9 @@ class Explorer:
         if here[0] == barrels.ISLAND and max(heights.values()) < 6 and barrels.ORB in heights:
             key = here, "island"
             out.append((self.tried.get(key, 0) * 700 + 100, key, ("island",)))
+        if here[0] == wagons.GATE and z > 20 and 9 in g.story().get(14, ()):
+            key = here, "wagons"
+            out.append((self.tried.get(key, 0) * 700 - 90, key, ("wagons",)))
         for n, c, d in tower.ledges(g):      # to be jumped from, with the wind and without
             for wind in 1, 0:
                 key = here, "leap", n, wind
@@ -335,6 +340,8 @@ class Explorer:
             was = g.state()["map"]
             done = barrels.clear(g, what[1]["cells"]) and (g.state()["map"] != was or g.leave(door=what[1]) is not False)
             return f"pushing barrels out of the way to {what[1]['to']:04x}" + " in vain" * (not done)
+        if what[0] == "wagons":
+            return "over the wagons" + " in vain" * (not wagons.over(g))
         if what[0] == "island":
             return "stopping the island" + " in vain" * (not barrels.island(g))
         if what[0] == "look":

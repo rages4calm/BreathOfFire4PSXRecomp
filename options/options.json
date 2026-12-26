@@ -141,7 +141,7 @@
       "help": "A page in this menu that reads your game: your game points, which dragons and masters you have, where the others are and what they ask for. It can also tell you when a master has something new to teach.",
       "choices": [["off", "Off"], ["menu", "In this menu"], ["tell", "Also tell me"]] },
     {"id": "game.minigames", "page": "game", "label": "Small games", "kind": "choice", "store": "game", "default": "off",
-      "help": "The games within the game, such as the crane, the raft or the tavern in Sarai. Says in a few words how each one is done when it begins. The tavern, the broker, the wheel at the Dam and the crane can also play themselves.",
+      "help": "The games within the game, such as the crane, the raft or the tavern in Sarai. Says in a few words how each one is done when it begins. The tavern, the broker, the wheel at the Dam, the crane and the contest on the mast can also play themselves.",
       "choices": [["off", "Say nothing"], ["tell", "Tell me how"], ["auto", "Play themselves"]] },
     {"id": "controller.p1_deadzone", "controllers": true, "page": "game", "label": "Stick dead zone", "kind": "choice", "number": true, "store": "settings", "default": "7849",
       "help": "How far the stick must be moved before it counts. Raise it if you walk without touching anything.",

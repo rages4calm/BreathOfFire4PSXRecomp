@@ -2,8 +2,8 @@
  * comes after them, the most points each time. The games themselves stay as they are: playing is pressing the buttons a
  * player would press.
  *
- * Every game adds its points through 80196034, so that is where the most is put in the place of what was earned. What the most
- * is comes from the code around each call. */
+ * Every game but the contest on the mast adds its points through 80196034, so that is where the most is put in the place of what
+ * was earned. What the most is comes from the code around each call. */
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -25,12 +25,20 @@ constexpr uint32_t kWheel = 0x8011B898;                /* the wheel at the Dam: 
 constexpr uint32_t kCraneScore = 0x801F27D6, kRaceScore = 0x801F7C0C, kRaceWay = 0x801F7C1C, kRaceBest = 0x8011B9AC;
 constexpr uint32_t kPaid = 0x801F26CE, kOffer = 0x801F26D0, kDigit = 0x801F26D6;     /* the broker: given so far, this offer, which digit */
 constexpr uint32_t kThings = 0x801192CC, kObject = 0x80149818, kFrame = 0x80116B20;
+constexpr uint32_t kClock = 0x801FD012, kMastScore = 0x801FD014, kNina = 0x801FD020, kIggy = 0x801FD024;      /* the contest on the mast: time left; where the two are */
 constexpr int kField = 2;
 
 int half(uint32_t at) { return psx_mod_read_half(at); }
 bool story(int area, int n) { return psx_mod_read_word(kStory + 4 * (uint32_t)area) >> n & 1; }
 
 int byte(uint32_t at) { return psx_mod_read_byte(at); }
+
+/* Is the contest on the mast on? It is explained while the clock stands at two minutes. The clock stays as it was at the end, and
+ * the voyage is on the same map. */
+bool on_mast() {
+    const int clock = half(kMap) == 0x81F && story(14, 16) && !story(14, 17) ? half(kClock) : 0;
+    return clock > 0 && clock < 3600 && psx_mod_read_word(kNina) - 0x80119000u < 0x1000 && psx_mod_read_word(kIggy) - 0x80119000u < 0x1000;
+}
 
 /* ---- the most points ---- */
 unsigned s_seen = 0;
@@ -83,10 +91,13 @@ constexpr How kHow[] = {
     {0x823, -1, 0, -1, -1, "Plains: up rides, left and right turn. The camp is in the middle, the ruins are east, Mt. Glom is south."},
     {0x46D, -1, 0, -1, -1, "Raft: keep off the rocks, every lost piece costs points. Floating bags bring some."},
     {0x843, -1, 0, -1, -1, "Pauk: the white ones first. The game ends when the brown one, Tak, is in."},
+    {0x81F, -1, 14, 16, 17, "Iggy: he only gives way to a push in the back. Jump on his head, land behind him, turn round and run."},
+    {0x101F, -1, 14, 9, 10, "Gate: line up the wagons with the edge of the house's roof. Cray pushes. Then jump off the roof."},
     {0x824, -1, 0, -1, -1, "Sandflier: speed counts most, then jumps over the mounds. You can always come back and do better."},
 };
-enum Other { CRANE = 1, TAVERN = 100, BROKER, WHEEL };
-bool plays(int which) { return which == CRANE || which >= TAVERN; }      /* it can play this one itself */
+enum Other { CRANE = 1, MAST = 7, TAVERN = 100, BROKER, WHEEL };
+static_assert(kHow[CRANE].map == 0x820 && kHow[MAST].map == 0x81F);
+bool plays(int which) { return which == CRANE || which == MAST || which >= TAVERN; }      /* it can play this one itself */
 
 const char *now(int &which) {
     const int map = half(kMap), section = psx_mod_read_byte(kSection), mode = half(kMode);
@@ -106,7 +117,7 @@ const char *now(int &which) {
 }
 
 /* ---- playing itself ---- */
-enum : uint16_t { UP = 0x10, RIGHT = 0x20, DOWN = 0x40, LEFT = 0x80, TRIANGLE = 0x1000, CIRCLE = 0x2000, CROSS = 0x4000 };      /* as the controller sends them */
+enum : uint16_t { UP = 0x10, RIGHT = 0x20, DOWN = 0x40, LEFT = 0x80, TRIANGLE = 0x1000, CIRCLE = 0x2000, CROSS = 0x4000, SQUARE = 0x8000 };      /* as the controller sends them */
 
 struct Hands {
     uint16_t press = 0;
@@ -115,6 +126,7 @@ struct Hands {
     bool turning = false;                              /* the wheel */
     int calm = 0;                                      /* the crane */
     bool waits = false;
+    int before = 0;                                    /* the mast: where Iggy was */
 } h;
 
 uint16_t tap(uint16_t button, int hold, int rest) { h.hold = hold - 1; h.rest = rest; return h.press = button; }
@@ -150,6 +162,29 @@ uint16_t crane(CPUState *cpu) {
     return (uint16_t)((a > 0 ? RIGHT : a < 0 ? LEFT : 0) | (b > 0 ? DOWN : b < 0 ? UP : 0));
 }
 
+/* Iggy only gives way to a push in the back, and he turns round when somebody is behind him; but from a jump on his head he is
+ * dizzy. So: jump, land behind him, run at his back. A push carries him 3.4 cells. Near an end of the mast only the push towards
+ * that end is any good, and in the middle either is. The mast runs from RIGHT at its low end to LEFT; 0x10000 is a cell. */
+uint16_t mast() {
+    constexpr int kLow = 0x8000, kHigh = 0xB8000, kPush = 0x36666, kAir = 19;      /* so many steps from the jump to his head */
+    const uint32_t me = psx_mod_read_word(kNina), he = psx_mod_read_word(kIggy);
+    const int x = (int32_t)psx_mod_read_word(me + 0xC), his = (int32_t)psx_mod_read_word(he + 0xC);
+    const int moves = h.before ? his - h.before : 0, way = his > x ? 1 : -1, far = std::abs(his - x), land = his + way * 0x20000;
+    const uint16_t to = way > 0 ? LEFT : RIGHT;
+    h.before = his;
+    if (byte(he + 4) == 6) return 0;                                               /* he falls */
+    if (byte(me + 4)) return to;                                                   /* in the air */
+    if (byte(he + 0x4D) == (way > 0 ? 7 : 3))
+        return his < kLow + kPush && way > 0 || his > kHigh - kPush && way < 0 ? 0 : to | SQUARE;
+    if (land <= kLow || land >= kHigh) return to | SQUARE;                         /* no room behind him: let him win some ground */
+    constexpr struct { int speed; bool walk, run; } kSpeeds[] = {{0, false, false}, {0x1800, true, false}, {0x2800, true, true}};
+    for (const auto &s : kSpeeds) {
+        const int is_short = far - kAir * (s.speed - way * moves);                 /* he mostly comes a step nearer meanwhile */
+        if (is_short > 0x1999 && is_short < 0xB333) return tap((uint16_t)(CROSS | (s.walk ? to : 0) | (s.run ? SQUARE : 0)), 2, 0);
+    }
+    return far > 0x26666 ? to : to ^ (LEFT | RIGHT);
+}
+
 uint16_t hands(CPUState *cpu) {
     static uint32_t last;
     const uint32_t frame = psx_mod_read_word(kFrame);
@@ -178,6 +213,8 @@ uint16_t hands(CPUState *cpu) {
         return h.press = kRound[h.n++ & 3];
     }
     h.turning = false;
+    if (on_mast()) return h.press = mast();
+    h.before = 0;
     return h.press = map == 0x820 ? crane(cpu) : 0;
 }
 
@@ -211,6 +248,10 @@ uint16_t bof4_minigames_press(CPUState *cpu) {
 
 void bof4_minigames_step() {
     look();
+    if (s_most && on_mast() && half(psx_mod_read_word(kIggy) + 4) == 6) {      /* he begins to fall: 1,000 for that, 3,000 more within ten seconds */
+        psx_mod_write_half(kClock, (uint16_t)std::max(half(kClock), 3301));
+        psx_mod_write_word(kMastScore, std::max(psx_mod_read_word(kMastScore), 1000u));
+    }
     if (!s_tell) { s_last = -1; return; }
     int which = -1;
     const char *text = now(which);

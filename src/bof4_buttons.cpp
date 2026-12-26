@@ -63,6 +63,7 @@ int pad_read(CPUState *cpu) {
             psx_mod_write_byte(at - 1, (uint8_t)~press);
             psx_mod_write_byte(at, (uint8_t)~(press >> 8));
             func_override_call_original(cpu);
+            if (psx_mod_read_half(0x8011C944) == 0x81F) return 1;    /* on the mast the game reads these two again, for the direction */
             psx_mod_write_byte(at - 1, was[0]);
             psx_mod_write_byte(at, was[1]);
             return 1;
