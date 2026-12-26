@@ -77,6 +77,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Mouse | **Off** · On | Point at a line in any of the game's menus, or at an enemy, and click. A right click goes back. On a map, click to talk or act, hold the left button to walk and right click for the menu. The wheel turns the camera, scrolls lists and changes numbers. |
 | Yes and back buttons | **As on the disc** · Cross yes, circle back · Circle yes, cross back | Which buttons choose and go back. The American game uses cross and triangle, the Japanese one circle and cross. The third button takes over what is left, and every button sign in the game changes with them. |
 | Guide | **Off** · In this menu · Also tell me | A page in this menu that reads your game: your game points, which dragons and masters you have, where the others are and what they ask for. It can also tell you when a master has something new to teach. |
 | Lifetime numbers | **Off** · On | Counts battles, enemies, steps, fish and more, for each save and for all you ever play. A page in the settings menu shows them. |

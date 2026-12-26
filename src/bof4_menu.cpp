@@ -15,6 +15,7 @@
 #include "bof4_achievements.h"
 #include "bof4_guide.h"
 #include "bof4_lifetime.h"
+#include "bof4_mouse.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_playtest.h"
@@ -441,6 +442,7 @@ void act_typing(Act a) {
 void show(bool open) {
     if (open == m.open) return;
     if (!open && m.typing) type_in(0);
+    if (!open) bof4_mouse_spent();
     m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0;
     if (open) { m.page = m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
     m.open = open;
@@ -628,6 +630,8 @@ int take_event(const SDL_Event *e) {
         if (PAD_BUTTON(e) == B_R3) r3 = e->type == PAD_DOWN;
     }
     if (!m.open) {
+        if (e->type == SDL_MOUSEWHEEL) bof4_mouse_wheel(e->wheel.y > 0 ? 1 : e->wheel.y < 0 ? -1 : 0);
+        if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) bof4_mouse_clicked();
         const bool key = e->type == SDL_KEYDOWN && !KEY_REPEAT(e) && KEY_OF(e) == SDLK_ESCAPE;
         const bool pad = e->type == PAD_DOWN && (PAD_BUTTON(e) == B_GUIDE || (l3 && r3)), saves = saves_key(e);
         if ((!key && !pad && !saves) || psx_savestate_menu_is_open()) return 0;

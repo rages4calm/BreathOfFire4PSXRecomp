@@ -475,7 +475,8 @@ cross, triangle and square in a row, three words wide and 11 high. The world map
 | `801B88F8` | pages Order and Settings **(ours)** | order, settings |
 | `801AB538` | draws a window through a table of window kinds at `0x801B9600` **(ours)** | menu |
 | `80150CCC`, `801510E8`, `801521C4` | a window; the small side window; its title tab | menus |
-| `80151F54`, `8015241C` | the cursor; a line | menus |
+| `80151F54`, `8015241C` | the frame round the chosen line of every list (x, y, width, height; a fifth value that is not 0 draws it darker, for a line further back); a line | menus |
+| `801E6D7C`, `801E6C3C` | the yellow frame round one of the party, or round a file on a memory card, from the record at `[8011DE24]`: +6 width, +7 height, +8 x, +0xA y; moving between the six of the party **(ours)** | menu, save |
 | `801AC448`, `801AC668`, `801E7610` | play time, money, the money sign | menu |
 | `80150018` | end of a menu's tick | menus |
 | `801ACB44` | put a save together | save only |
@@ -539,6 +540,12 @@ as soon as it is chosen in battle and keeps its place at +0x188, to put it back 
 Skill 239 is Identify, which nobody learns in the English version. Its window comes with the spell's own file:
 `801E9868` draws it. `801953E4` and `80195550` draw the small signs before a skill and before an item; the port puts
 them there in place of the words **(ours)**.
+
+What is being chosen is at `8011DEDA` (the record + 6): 1 a command, 2 a target, 3 what is known of an enemy, 4 a special, 5 an item.
+`8011DEE3` (+15) is the command: 0 to 3 Attack, Special, Use Item and Guard; 4 and 5 Charge and Escape, on a page that is there only as long as
+a camera button is held; 7 the enemies, after the square button. `8011DEE2` (+14) is whose turn it is to be told. Whom it is for is byte 4 of the
+record at `[8011E02C]`: 0 to 5 the party, 6 on the enemies, 0x40 all of them. In a fighter's block, as in that of a person on a map, +0x58 and
++0x5A are where the feet are on the screen **(ours)**.
 
 A fight with rules of its own brings them along: byte +0x17 of `0x8011DED4` is set, and each enemy has a list of functions
 at +0x140, of which `801D6238` calls the third as that enemy's turn begins. Yuna's four guards are such a fight:
@@ -684,7 +691,10 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 | `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand; bit 1: it begins anew |
 | `8011DECC` | the open message box |
 | `8011DF48`, `8011DF4C` | experience and money of this battle, all together **(ours)** |
-| `8011DED4` | battle state: +0 phase, +15 command cursor |
+| `8011DED4` | battle state: +0 phase, +6 what is being chosen, +14 for whom, +15 command cursor |
+| `801148D0`, `801148D2`, `801148E6` | the opening: 2 the movie, 1 the title; 1 "press start", 2 the menu, 3 further in; its cursor: 0 new game, 1 load game, 0x80 option **(ours)** |
+| `8011BF9C`, `8011BFB1`, `8011BFB2` | memory cards: 1 and 1 choosing a card, 3 and 0 choosing a file, 3 and 1 the question about it, 0 not there; which card; which file, 0 to 14 **(ours)** |
+| `80116D84` | what each button is for, two bytes each: yes, back, act, menu, dash, turn left, turn right |
 | `801C6EC0`, `801C79B8` | enemies (0x1C8 bytes each) and party in battle (0x1A4 bytes each) |
 | `800FAE9C`, `8011B728` | world map: the places (20 bytes each), the one the party is at |
 | `8011A94C` to `8011C04B` | **everything a save holds**, 0x1700 bytes. In a save file it follows the 0x180-byte card header unchanged |

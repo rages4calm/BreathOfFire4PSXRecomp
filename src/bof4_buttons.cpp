@@ -12,6 +12,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "bof4_mouse.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_voice.h"
@@ -68,7 +69,7 @@ uint16_t logo(uint32_t at) {
     static int turn = 0;
     if (psx_mod_read_half(kFile) != kLogo) { was = true; return 0; }
     if (skip()) return ++turn & 4 ? START : 0;
-    const bool now = (uint16_t)~(psx_mod_read_byte(at - 1) | psx_mod_read_byte(at) << 8 | STICKS), begins = now && !was;
+    const bool now = (uint16_t)~(psx_mod_read_byte(at - 1) | psx_mod_read_byte(at) << 8 | STICKS) || bof4_mouse_click(), begins = now && !was;
     was = now;
     return begins ? START : 0;
 }
@@ -98,13 +99,16 @@ int pad_read(CPUState *cpu) {
             psx_mod_write_byte(at, was[1]);
             return 1;
         }
-    if (!wish()) return 0;
-    const uint8_t sent = psx_mod_read_byte(at);
+    const uint16_t mouse = cpu->gpr[4] ? 0 : bof4_mouse_press();
+    if (!wish() && !mouse) return 0;
+    const uint8_t sent = psx_mod_read_byte(at), first = psx_mod_read_byte(at - 1);
     uint8_t taken = sent | 0x70;
     for (int i = 0; i < 3; i++) if (!(sent & kBit[i])) taken &= (uint8_t)~kBit[kPlays[wish()][i]];
-    psx_mod_write_byte(at, taken);
+    psx_mod_write_byte(at, taken & ~mouse);            /* the mouse presses what the game means, whichever button that is */
+    psx_mod_write_byte(at - 1, first & ~(mouse >> 8));
     func_override_call_original(cpu);
-    psx_mod_write_byte(at, sent);
+    psx_mod_write_byte(at, sent & ~mouse);             /* walking reads these two again; the console fills them anew with the next picture */
+    psx_mod_write_byte(at - 1, first & ~(mouse >> 8));
     return 1;
 }
 
