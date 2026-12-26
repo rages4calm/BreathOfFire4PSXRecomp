@@ -3,6 +3,7 @@
  * and handed over whenever one of them changes. With all of them off there is no list and nothing runs. The settings menu
  * and messages are drawn afterwards, so they stay plain. */
 #include "bof4_options.h"
+#include "gpu_render.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +14,9 @@
 
 extern "C" {                                                      /* the toolkit's gpu_gl_renderer.h */
 void gl_renderer_set_post_shader(const char *path);
+void gl_renderer_set_pgxp_depth(int on);
+void gl_renderer_set_pgxp_seam(int mode);
+int gl_renderer_get_pgxp_seam(void);
 }
 
 namespace {
@@ -156,6 +160,36 @@ void main() {
 }
 )";
 
+/* Glow: light from the bright parts of the world, spread out softly. Only what the game drew as part of its 3D world
+ * takes part (u_mask), so menus and letters stay sharp. */
+const char kBright[] = R"(
+void main() {
+    vec2 r = 0.25 / u_size;
+    float m = 0.25 * (texture(u_mask, v_uv - r).r + texture(u_mask, v_uv + r).r + texture(u_mask, v_uv + vec2(r.x, -r.y)).r + texture(u_mask, v_uv + vec2(-r.x, r.y)).r);
+    vec3 c = texture(u_tex, v_uv).rgb;
+    float light = max(c.r, max(c.g, c.b));
+    o = vec4(c * m * smoothstep(0.35, 0.95, light), 1.0);
+}
+)";
+const char kSoft[] = R"(uniform vec2 u_way;
+void main() {
+    vec2 d = u_way * u_rcp;
+    vec3 c = texture(u_tex, v_uv).rgb * 0.2270270;
+    c += (texture(u_tex, v_uv + d * 1.3846154).rgb + texture(u_tex, v_uv - d * 1.3846154).rgb) * 0.3162162;
+    c += (texture(u_tex, v_uv + d * 3.2307692).rgb + texture(u_tex, v_uv - d * 3.2307692).rgb) * 0.0702703;
+    o = vec4(c, 1.0);
+}
+)";
+const char kGlow[] = R"(
+uniform float u_much;
+void main() {
+    vec3 c = texture(u_tex, v_uv).rgb;
+    float light = max(c.r, max(c.g, c.b));             /* what is bright already must not turn white */
+    vec3 g = (1.0 - 0.8 * light * light) * clamp(texture(u_light, v_uv).rgb * u_much * texture(u_mask, v_uv).r, 0.0, 1.0);
+    o = vec4(1.0 - (1.0 - c) * (1.0 - g), 1.0);
+}
+)";
+
 struct Chain {
     std::string folder, text = "pfx 1\n", last = "source";
     void pass(const char *name, const char *shader, const std::string &more, bool file = true) {
@@ -173,6 +207,13 @@ void bof4_screen_step() {
     static unsigned seen = ~0u;
     static std::string shown;
 
+    /* The toolkit widens each surface by a hair. Its depth buffer keeps the wider edge behind what lies in front. */
+    const bool gaps = !std::strcmp(bof4_option_get("screen.gaps"), "true") && gr_scale() >= 2;      /* at the console's own size there is nothing to close */
+    if (gaps != (gl_renderer_get_pgxp_seam() != 0)) {
+        gl_renderer_set_pgxp_depth(gaps);
+        gl_renderer_set_pgxp_seam(gaps);
+    }
+
     if (seen == bof4_options_generation) return;
     seen = bof4_options_generation;
 
@@ -180,9 +221,9 @@ void bof4_screen_step() {
     chain.folder = std::string(bof4_folder()) + "screen/";
     const std::string colours = bof4_option_get("screen.colours"), look = bof4_option_get("screen.look");
     const bool calm = !std::strcmp(bof4_option_get("comfort.flashing"), "less");
-    const double bright = percent("screen.brightness"), colour = percent("screen.colourfulness"), much = percent("screen.colours_strength");
-    const std::string wish = std::to_string(calm) + colours + look + std::to_string(bright) + ' ' + std::to_string(colour) + ' ' + std::to_string(much);
-    if (wish == shown || (shown.empty() && !calm && colours == "none" && look == "none" && bright == 1 && colour == 1)) return;
+    const double bright = percent("screen.brightness"), colour = percent("screen.colourfulness"), much = percent("screen.colours_strength"), glow = percent("screen.glow");
+    const std::string wish = std::to_string(calm) + colours + look + std::to_string(bright) + ' ' + std::to_string(colour) + ' ' + std::to_string(much) + ' ' + std::to_string(glow);
+    if (wish == shown || (shown.empty() && !calm && colours == "none" && look == "none" && bright == 1 && colour == 1 && glow == 0)) return;
     shown = wish;
 
     std::error_code ignored;
@@ -199,6 +240,18 @@ void bof4_screen_step() {
         char more[200];
         std::snprintf(more, sizeof more, "  uniform u_kind %.1f\n  uniform u_much %.3f\n  uniform u_colour %.3f\n  uniform u_bright %.3f\n", kind, much, colour, bright);
         chain.pass("colours", kColours, input(chain.last) + more);
+    }
+    if (glow > 0) {
+        char more[64];
+        const std::string from = chain.last, small = "  scale 0.125\n  format rgba16f\n  generated reuse\n";
+        chain.pass("bright", kBright, input("source_down") + "  input u_mask mask\n" + small);
+        const char *ways[] = {"1 0", "0 1", "2.8 0", "0 2.8"};
+        for (int i = 0; i < 4; ++i) {
+            const std::string name = "soft" + std::to_string(i + 1);
+            chain.pass(name.c_str(), kSoft, input(chain.last) + small + "  uniform u_way " + ways[i] + "\n");
+        }
+        std::snprintf(more, sizeof more, "  uniform u_much %.2f\n", glow);
+        chain.pass("glow", kGlow, input(from) + "  input u_light soft4\n  input u_mask mask\n" + more);
     }
     if (look == "tube") chain.pass("tube", kTube, input(chain.last) + "  uniform u_curve 0.12\n  uniform u_slot 1.0\n");
     if (look == "monitor") chain.pass("tube", kTube, input(chain.last) + "  uniform u_curve 0.0\n  uniform u_slot 0.0\n");

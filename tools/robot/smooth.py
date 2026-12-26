@@ -68,7 +68,7 @@ def main():
             seen = [moved(first, dx // 2, dy // 2), moved(last, dx // 2 - dx, dy // 2 - dy), first, last]
             odd = (np.min([apart(half, i) for i in seen], axis=0) > 48)[16:-16, 16:-16].mean() * 100
             shown, of = after["shown"] - before["shown"], after["frames"] - before["frames"]
-            ok = shown >= of - 1 and odd < 0.01
+            ok = shown >= of - 1 and odd < 0.05       # at the far sides uneven ground also tilts a little
             bad += not ok
             print(f"{'ok  ' if ok else 'BAD '} {scene}: {shown} of {of} pictures got one in between; the view slid by "
                   f"{dx / 4}, {dy / 4}; odd: {odd:.3f} %", after["last"], flush=True)

@@ -5,7 +5,7 @@ from collections import deque
 from ground import WAYS
 
 FRONT = 0x8011AD88                           # who of the party walks in front, then the others
-CRAY, BARREL = 2, 128
+CRAY, BARREL, SLOPE = 2, 128, 0x442
 
 
 def around(ground, start, shut, walls, goals=()):
@@ -47,8 +47,42 @@ def plan(g, cells, never=(), most=4000):
     return None
 
 
+def roll(g, ball, d):
+    """One push at a snowball: it rolls three cells, or falls into a crack. Where it is then, None in a crack or when it stays."""
+    here = lambda: {p["slot"]: (p["x"], p["z"]) for p in g.people() if p["type"] == BARREL}
+    slot = next((n for n, at in here().items() if at == ball), None)
+    dx, dz = WAYS[d]
+    stand = ball[0] - dx, ball[1] - dz
+    if slot is None or not (g.go(stand) and g.lead(CRAY) and g.go(stand)):
+        return None
+    for _ in range(40):
+        g.step(5, *g.arrows(d))
+        if here().get(slot) != ball or g.state()["at"] != stand:
+            break
+    for _ in range(30):                      # it rolls slowly
+        was = here().get(slot)
+        g.step(12)
+        if here().get(slot) == was:
+            break
+    g.play_on(600)
+    now = here().get(slot)
+    return now and (round(now[0]), round(now[1])) if now != ball else None
+
+
+def slope(g):
+    """Ice Peak: one ball fills the crack in the passage, another the wide crack before the way out."""
+    for ball, d, times in ((42, 6), 6, 1), ((38, 23), 6, 2), ((30, 23), 6, 2), ((24, 19), 4, 1), ((24, 22), 6, 5):
+        for _ in range(times):
+            ball = roll(g, ball, d)
+            if not ball:
+                break
+    return True
+
+
 def clear(g, cells):
     """Push things aside until one of these cells can be reached. True when it can."""
+    if g.state()["map"] == SLOPE:
+        return slope(g)
     never = set()
     for _ in range(40):
         todo = plan(g, cells, never)

@@ -15,11 +15,12 @@ from pathlib import Path
 import atlas
 import barrels
 import bof4
+import tower
 from bof4 import CHEST, WAYS, WORLD, Stuck
 
 ROOT = Path(__file__).resolve().parents[2]
 
-NAMES = "Ryu Nina Cray Ershin Ursula Scias Fou-Lu".split()
+NAMES = "Ryu Nina Cray Scias Ursula Ershin Fou-Lu".split()
 LAVA, ROCK = 0x424, 0x59                     # inside Mt. Glom
 
 
@@ -110,6 +111,10 @@ class Explorer:
             return way and (self.hops.get(here, {}).get(way[0]) or ("exit", way[0]))
         return None
 
+    def where(self, s):
+        """The map and its section, and in the Tower of Wind the ledge too: the ground between them is air."""
+        return (s["map"], s["section"], *([min(self.g.heights())] if s["map"] == tower.TOWER else ()))
+
     def options(self):
         """What can be done here, cheapest first: (cost, key, action)."""
         out, step = self.all_options(), self.planned(self.g.state())
@@ -138,7 +143,7 @@ class Explorer:
 
     def all_options(self):
         g, s = self.g, self.g.state()
-        here, (x, z), out = (s["map"], s["section"]), s["at"], []
+        here, (x, z), out = self.where(s), s["at"], []
         if s["map"] == WORLD:
             for arrow, n in g.places().get(g.place(), {}).get("to", {}).items():
                 key = "road", g.place(), arrow
@@ -168,11 +173,11 @@ class Explorer:
                 key = here, "talk", p["message"], alike[p["message"]]
                 again = 1000 * self.tried.get(key, 0) + 400 * (key in self.ever) if key not in self.quizzes else self.quizzes[key]
                 out.append((again + abs(c[0] - x) + abs(c[1] - z), key, ("talk", p["slot"])))
-        exits = [(min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"]), n) for n, e in enumerate(g.exits())]
+        exits = [(min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"]), n) for n, e in enumerate(g.exits()) if e["cells"]]
         if here[:2] != self.here:            # just come in: the way back is the last to take
             self.here, self.entry, self.back = here[:2], (x, z), min(exits)[1] if exits and min(exits)[0] < 4 else None
         for n, e in enumerate(g.exits()):
-            if g.doors(e["cells"]):
+            if g.doors(e["cells"], e["floor"]):
                 key = here, "exit", n
                 far = min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"])
                 cost = 300 + 2000 * (e["to"] in self.skip) + 400 * (e["to"] in (WORLD, 0, 1)) + 150 * (self.visits.get(key, 0) + (n == self.back)) + far
@@ -226,6 +231,10 @@ class Explorer:
                 if near_it and (key not in self.tried or key in self.lifts):
                     cost = 285 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
                     out.append((self.tried.get(key, 0) * 1000 + cost + abs(near_it[0][0] - x) + abs(near_it[0][1] - z), key, ("push", near_it[0], d)))
+        for n, c, d in tower.ledges(g):      # to be jumped from, with the wind and without
+            for wind in 1, 0:
+                key = here, "leap", n, wind
+                out.append((self.tried.get(key, 0) * 1000 + 305 - 5 * wind + 150 * self.visits.get(key, 0) + abs(c[0] - x) + abs(c[1] - z), key, ("leap", c, d, wind)))
         for p in g.people():                 # who has nothing to say may still answer to what someone in the party can do
             quiet = not p["talks"] or any(k[:3] == (here, "talk", p["message"]) for k in self.lost)
             if p["kind"] != "person" or p["type"] in (CHEST, barrels.BARREL) or not quiet:
@@ -294,7 +303,7 @@ class Explorer:
             return "changing over to the other group"
         if what[0] == "exit":
             e = what[1]
-            g.leave(cells=e["cells"])
+            g.leave(door=e)
             s = g.state()
             if s["map"] == WORLD:            # no need to go straight back in
                 self.inside.add(g.place())
@@ -302,11 +311,14 @@ class Explorer:
             self.visits[what[2]] = self.visits.get(what[2], 0) + 1
             return f"the way to {e['to']:04x}.{e['section']}"
         if what[0] == "clear":
-            done = barrels.clear(g, what[1]["cells"]) and g.leave(cells=what[1]["cells"]) is not False
+            done = barrels.clear(g, what[1]["cells"]) and g.leave(door=what[1]) is not False
             return f"pushing barrels out of the way to {what[1]['to']:04x}" + " in vain" * (not done)
         if what[0] == "look":
             g.use(what[1], what[2])
             return f"looking {'north east south west'.split()[what[2] // 2]} from {what[1]}"
+        if what[0] == "leap":
+            self.fine = tower.leap(g, *what[1:])
+            return f"jumping {'north east south west'.split()[what[2] // 2]} from {what[1]} {'with' if what[3] else 'without'} the wind"
         if what[0] == "skill":
             g.skill(*what[1:])
             return f"{NAMES[what[3]]} uses a skill from {what[1]}"
@@ -345,17 +357,18 @@ class Explorer:
             if not options:
                 raise Stuck("nothing to do here")
             start = self.g.state()
-            here = start["map"], start["section"]
-            if left and left[0] != here and (left[2] in ("exit", "push") or left[1][1] == "on") and WORLD not in (here[0], left[0][0]):
+            here = self.where(start)
+            if left and left[0] != here and (left[2] in ("exit", "push", "leap") or left[1][1] == "on") and WORLD not in (here[0], left[0][0]):
                 self.links.setdefault(left[0], {})[left[1], left[3]] = here
                 if left[2] != "exit":
-                    self.hop(left[1], left[0], here)
+                    if left[2] != "leap":
+                        self.hop(left[1], left[0], here)
                     self.visits[left[1]] = self.visits.get(left[1], 0) + 1
                     self.tried.pop(left[1], None)
             if here[0] != WORLD:
                 self.fresh[here] = {key: int(what[0] == "exit" and what[1]["to"] == WORLD) for cost, key, what in options
                                     if key not in self.ever and key not in self.asking
-                                    and (what[0] == "exit" and what[1]["to"] not in self.skip or key[1] in ("look", "niche", "chest", "talk"))}
+                                    and (what[0] == "exit" and what[1]["to"] not in self.skip or key[1] in ("look", "niche", "chest", "talk", "leap"))}
                 for rank in 0, 1:            # what is new comes before what was done already, here or elsewhere; the world map last
                     if not options or options[0][0] <= 420:
                         break
@@ -389,7 +402,7 @@ class Explorer:
             self.ready(why)
             self.g.wish = None
             now = self.g.state()
-            if what[0] == "push" and (now["map"], now["section"]) == here and abs(now["h"] - start["h"]) > 2 and what[1][:2] not in self.g.reach():
+            if what[0] == "push" and self.where(now) == here and abs(now["h"] - start["h"]) > 2 and what[1][:2] not in self.g.reach():
                 self.lifts.add(key)          # it took them to another part of the same place
                 self.visits[key] = self.visits.get(key, 0) + 1
                 self.tried.pop(key, None)

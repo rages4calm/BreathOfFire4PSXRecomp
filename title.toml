@@ -7,12 +7,15 @@ preloaded_mods = "NONE"
 
 [build]
 netplay = false
+# The exact place of every corner is followed from where the game computes it to where it is drawn: "Straight textures" and
+# "Close gaps" need that. The game's own results stay the same.
+pgxp = true
 # Link the disc-loaded code listed in aot/overlays.json into the program.
 static_overlays = true
 # No mod here prepares anything before the game starts, so the whole disc need not be read for its checksum at every start.
 worker_safe = true
 # The two places where the game waits for the next picture (v_wait); the engine sleeps there in place of running the loop.
 native_idle_wait_sites = ["0x80161954", "0x8016199C"]
-hook_sources = ["src/bof4_options.cpp", "src/bof4_menu.cpp", "src/bof4_screen.cpp", "src/bof4_sound.cpp", "src/bof4_step.cpp", "src/bof4_store.cpp", "src/bof4_uncut.cpp"]
+hook_sources = ["src/bof4_buttons.cpp", "src/bof4_camera.cpp", "src/bof4_cheats.cpp", "src/bof4_comfort.cpp", "src/bof4_descriptions.cpp", "src/bof4_options.cpp", "src/bof4_menu.cpp", "src/bof4_picture.cpp", "src/bof4_screen.cpp", "src/bof4_smooth.cpp", "src/bof4_sound.cpp", "src/bof4_step.cpp", "src/bof4_store.cpp", "src/bof4_uncut.cpp", "src/bof4_walls.cpp"]
 # The toolkit's MIT OpenBIOS only. No Sony BIOS is needed to build or play.
 bios_stems = ["OpenBIOS"]

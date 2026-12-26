@@ -22,9 +22,16 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Picture shape | **Original (4:3)** · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
+| Smooth motion | **Original (30)** · Smooth (60) | The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always. |
+| Free camera | **Off** · On | The right stick turns and tilts the view while you walk about. L1 and R1 turn it as before and put it straight again. Some rooms can only be seen from one side. |
+| See-through walls | **Off** · On | A wall or roof that hides the one who walks in front fades around them. |
 | 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. The original is what the PlayStation did. Higher needs a faster graphics card. |
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
 | Steady 3D | **Off** · On | Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
+| Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
+| Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
+| Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
 | Texture filter | **Original pixels** · Smooth · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
 | Dithering | **Original** · Fine · Off | The fine dot pattern the PlayStation used to hide colour steps. |
 | Movie filter | **Original pixels** · Smooth · Sharp · Bicubic | Smooths the movies, which are smaller than the screen. |
@@ -41,6 +48,11 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Battle speed | **Original** · 2x · 3x · 4x | How fast attacks and magic play out. Choosing commands and the music keep their speed. |
+| Text speed | **Original** · Fast · Instant | How fast people talk. Original is what you choose in the game's own menu. Pauses in a scene stay as they were written. |
+| Enemy HP | **Original** · Always a bar · Bar and number | What you see of an enemy while you choose whom to attack. The game shows a bar, and a ? for some. |
+| Descriptions | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
+| Save anywhere | **Off** · On | Save in the game's own menu works wherever that menu opens, not only on the world map. Save states work everywhere without this. |
 | Reduce flashing | **Off** · On | Darkens the picture when a large part of it flashes. Lowers the risk for people sensitive to light, but cannot promise the game is safe. |
 | Colour filter | **None** · Red-blind (protanopia) · Green-blind (deuteranopia) · Blue-blind (tritanopia) · See as red-blind · See as green-blind · See as blue-blind | Moves colours that are hard to tell apart. The last three show others what it is like. |
 | Filter strength | 25% · 50% · 75% · **100%** | How far the colours are moved. |
@@ -49,6 +61,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Yes and back buttons | **As on the disc** · Cross yes, circle back · Circle yes, cross back | Which buttons choose and go back. The American game uses cross and triangle, the Japanese one circle and cross. The third button takes over what is left, and every button sign in the game changes with them. |
 | Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
 | Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1 unless you change it below). There is no sound meanwhile. |
@@ -58,6 +71,17 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Rewind | **Off** · On | Keeps the last seconds of play so you can step back. Uses more memory, and on an older computer some speed. |
 | Rewind length | Short · **Normal** · Long · Longest | How many steps back are kept. |
 | Controller: rewind | Off · Select + L1 · Select + R1 · Select + L2 · Select + R2 · Select + left stick · **Select + right stick** · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to rewind. |
+
+## Cheats
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Random battles | None · A quarter · Half · **Original** · Twice · 4 times | How often enemies attack while you walk. Bosses and battles of the story always happen. |
+| Experience | None · **Original** · 2x · 4x · 8x · 16x | How much experience a battle gives. |
+| Zenny | None · **Original** · 2x · 4x · 8x · 16x | How much money a battle gives. |
+| Party health | **Original** · Full after every battle · Nobody falls | Full HP after every battle, or nobody can be knocked out at all. The few battles that the story decides keep their own rules. |
+| AP | **Original** · Never runs out | AP is always full, so magic, skills and dragon forms can be used without end, in battle and in the menu. |
+| Enemies | **Original** · Fall at one hit | Any hit of yours that hurts an enemy finishes it, bosses too. The few that the story keeps standing stay as they are. |
 
 ## Uncut
 

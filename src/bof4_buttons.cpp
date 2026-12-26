@@ -1,0 +1,175 @@
+/* Which buttons choose and go back.
+ *
+ * Three buttons trade places before the game looks at the controller, and their signs trade places in video memory. The game
+ * never writes a button's name: it always shows the sign out of its font, and the world map has a few of its own. So
+ * whatever a page of help says stays true. The signs are told apart by their colours, which also puts them right after a
+ * saved state that was made with other buttons. */
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <iterator>
+
+#include "bof4_options.h"
+#include "cpu_state.h"
+#include "func_override.h"
+#include "gpu.h"
+#include "mod_plugins.h"
+
+namespace {
+
+constexpr uint32_t kPadRead = 0x8013AFA4, kButtons = 3;               /* (, controller): what it sent, a 0 for every pressed button */
+constexpr uint32_t kMap = 0x8011C944, kWorld = 0x805;
+constexpr uint32_t kLoadImage = 0x8016BBBC, kFree = 0x8001D640, kSlot = 0x60;      /* (rectangle, picture); behind what bof4_walls.cpp needs */
+constexpr int kSlots = 4;
+enum Sign { CIRCLE, CROSS, TRIANGLE, NONE };
+constexpr uint8_t kBit[] = {0x20, 0x40, 0x10};
+
+/* What the game takes a button for: kPlays[wish][the button that is pressed]. */
+constexpr Sign kPlays[3][3] = {
+    {CIRCLE, CROSS, TRIANGLE},
+    {TRIANGLE, CROSS, CIRCLE},                         /* cross yes, circle back */
+    {CROSS, TRIANGLE, CIRCLE},                         /* circle yes, cross back */
+};
+
+int wish(void) {
+    static unsigned seen = ~0u;
+    static int choice;
+    if (seen != bof4_options_generation) {
+        seen = bof4_options_generation;
+        choice = std::clamp(bof4_option_index("game.buttons"), 0, 2);
+    }
+    return choice;
+}
+
+Sign shown_for(Sign sign) {
+    for (int i = 0; i < 3; i++) if (kPlays[wish()][i] == sign) return (Sign)i;
+    return sign;
+}
+
+int pad_read(CPUState *cpu) {
+    if (!wish()) return 0;
+    const uint32_t at = cpu->gpr[5] + kButtons;
+    const uint8_t sent = psx_mod_read_byte(at);
+    uint8_t taken = sent | 0x70;
+    for (int i = 0; i < 3; i++) if (!(sent & kBit[i])) taken &= (uint8_t)~kBit[kPlays[wish()][i]];
+    psx_mod_write_byte(at, taken);
+    func_override_call_original(cpu);
+    psx_mod_write_byte(at, sent);
+    return 1;
+}
+
+/* A sign is a small picture; W words of video memory wide. */
+template <int W, int H> using Picture = std::array<uint16_t, W * H>;
+
+template <int W, int H> Picture<W, H> look(int x, int y) {
+    Picture<W, H> p;
+    for (int i = 0; i < H; i++) std::memcpy(&p[W * i], gpu_get_vram() + (y + i) * 1024 + x, W * 2);
+    return p;
+}
+
+template <int W, int H> void put(CPUState *cpu, int slot, int x, int y, const Picture<W, H> &p) {
+    static_assert(8 + 2 * W * H <= kSlot);
+    const uint32_t at = kFree + kSlot * (uint32_t)slot;
+    const uint16_t where[] = {(uint16_t)x, (uint16_t)y, W, H};
+    for (uint32_t i = 0; i < 4; i++) psx_mod_write_half(at + 2 * i, where[i]);
+    for (uint32_t i = 0; i < W * H; i++) psx_mod_write_half(at + 8 + 2 * i, p[i]);
+    psx_mod_call_guest(cpu, kLoadImage, cpu->gpr[31], at, at + 8, 0, 0);
+}
+
+/* The font: circle, cross, triangle and square in a row, 16 colours. */
+using Letter = Picture<3, 11>;
+constexpr int kFontX = 1002, kFontY = 182;
+
+Sign letter(const Letter &p) {
+    unsigned used = 0;
+    for (const uint16_t w : p) for (int i = 0; i < 16; i += 4) used |= 1u << (w >> i & 15);
+    switch (used & ~0x1Fu) {                           /* the first five are the plate below them */
+        case 0x060: return CIRCLE;
+        case 0x800: return CROSS;
+        case 0x180: return TRIANGLE;
+    }
+    return NONE;
+}
+
+bool font(CPUState *cpu) {                             /* did it have to be put right? */
+    Letter now[3];
+    int at[3] = {-1, -1, -1};
+    for (int i = 0; i < 3; i++) {
+        now[i] = look<3, 11>(kFontX + 3 * i, kFontY);
+        const Sign sign = letter(now[i]);
+        if (sign == NONE || at[sign] >= 0) return false;
+        at[sign] = i;
+    }
+    bool any = false;
+    for (int i = 0; i < 3; i++) if (const int from = at[shown_for((Sign)i)]; from != i) put<3, 11>(cpu, i, kFontX + 3 * i, kFontY, now[from]), any = true;
+    return any;
+}
+
+/* The world map's help, 256 colours. Half of it is there twice, bright and dark. */
+using Mark = Picture<5, 8>;
+struct Place { int x, y; Sign sign; bool dark; };
+constexpr Place kPlaces[] = {
+    {643, 119, TRIANGLE, false}, {643, 149, CROSS, false}, {703, 215, TRIANGLE, false}, {739, 215, CIRCLE, false},
+    {647, 172, TRIANGLE, false}, {643, 103, TRIANGLE, true}, {643, 133, CROSS, true},
+};
+
+struct Seen { Sign sign; bool dark; };
+
+Seen mark(const Mark &p) {
+    unsigned used = 0;
+    for (const uint16_t w : p) for (const int c : {w & 255, w >> 8}) {
+        if (c < 16 || c > 28) return {NONE, false};
+        used |= 1u << (c - 16);
+    }
+    switch (used & ~0x102u) {                          /* 17 is their shadow, 24 what they lie on */
+        case 0x0011: return {CIRCLE, false};
+        case 0x0004: return {CROSS, false};
+        case 0x0028: return {TRIANGLE, false};
+        case 0x0800: return {CIRCLE, true};
+        case 0x1000: return {CROSS, true};
+        case 0x0600: return {TRIANGLE, true};
+    }
+    return {NONE, false};
+}
+
+Mark darker(Mark p) {
+    static constexpr uint8_t dark[] = {27, 17, 28, 25, 27, 26};                 /* for 16 to 21 */
+    for (uint16_t &w : p) {
+        int low = w & 255, high = w >> 8;
+        if (low < 22) low = dark[low - 16];
+        if (high < 22) high = dark[high - 16];
+        w = (uint16_t)(low | high << 8);
+    }
+    return p;
+}
+
+void world(CPUState *cpu) {
+    static Mark bright[3];
+    static bool have[3];
+    Seen seen[std::size(kPlaces)];
+    int i = 0, slot = 0;
+    for (const Place &p : kPlaces) {
+        const Mark now = look<5, 8>(p.x, p.y);
+        seen[i] = mark(now);
+        if (seen[i].sign == NONE) return;              /* another picture is there */
+        if (!seen[i].dark) bright[seen[i].sign] = now, have[seen[i].sign] = true;
+        i++;
+    }
+    i = 0;
+    for (const Place &p : kPlaces) {
+        const Sign sign = shown_for(p.sign);
+        const Seen is = seen[i++];
+        if (is.sign == sign && is.dark == p.dark || !have[sign] || slot == kSlots) continue;       /* the rest in the next step */
+        put<5, 8>(cpu, slot++, p.x, p.y, p.dark ? darker(bright[sign]) : bright[sign]);
+    }
+}
+
+struct Register {
+    Register() { func_override_add("bof4.buttons", kPadRead, pad_read, FO_CREDIT_SELF); }
+} s_register;
+
+}  // namespace
+
+void bof4_buttons_step(CPUState *cpu) {
+    if (!font(cpu) && psx_mod_read_half(kMap) == kWorld) world(cpu);
+}

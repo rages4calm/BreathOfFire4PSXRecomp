@@ -1,0 +1,207 @@
+/* The picture beyond the PlayStation's: a wide view of the maps and battles.
+ *
+ * The toolkit draws the strips left and right of the old picture, and [widescreen.cull] in game.toml lets the game send it the
+ * tiles, models and people out there. What is left is here: how much of the map the game looks at in the first place. Without
+ * a wide picture nothing here does anything. Where the window of tiles is kept is from the documentation of bof4-recomp. */
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <tuple>
+#include <vector>
+
+#include "bof4_camera.h"
+#include "bof4_options.h"
+#include "bof4_smooth.h"
+#include "cpu_state.h"
+#include "func_override.h"
+#include "mod_plugins.h"
+
+namespace {
+
+constexpr uint32_t kCamera = 0x80138168;               /* +0x7C how far the view reaches to the front and back, +0x7E to the sides */
+constexpr double kRound = 6.283185307179586 / 0x1000;  /* one of the game's angles */
+constexpr uint32_t kScratch = 0x1F800000;
+constexpr uint32_t kCentreX = kScratch + 0x84, kCentreZ = kScratch + 0x86, kReach = kScratch + 0x88, kSide = kScratch + 0x8A,
+                   kView = kScratch + 0x8D;            /* bit 0: seen from a corner; bit 1: turned by a quarter */
+constexpr uint32_t kRuns = kScratch + 0x90, kNextRun = kScratch + 0xE0, kList = 0x8017C618, kMostRuns = 64;
+constexpr uint32_t kSlanted = 0x80143654, kStraight = 0x801437E4;      /* list the tiles to draw, seen from a corner or from a side */
+constexpr uint32_t kAddRun = 0x801434D4;               /* one row of tiles: x from, x to, z, x again, z again */
+constexpr uint32_t kDrawTiles = 0x80143930, kModelReach = 0x80145B30, kLayer = 0x80143304;
+
+unsigned s_step = 1, s_drawn;                            /* game steps so far; the one in which a map was last drawn, 0: never */
+
+/* Only maps get the wide view (battles are fought on them): the title, the menus and the movies are made for 4:3. */
+int map_on_screen(void) { return s_drawn && s_step - s_drawn <= 8; }
+
+int layer(CPUState *) {
+    s_drawn = s_step;
+    return 0;
+}
+
+int half(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
+
+/* How far to the sides, for a picture this wide. */
+int widened(int side) {
+    const int32_t margin = psx_mod_widescreen_view_x_margin();
+    return margin > 0 ? (side * (160 + margin) + 159) / 160 : side;
+}
+
+std::vector<Bof4Run> s_more;                               /* those its list has no room for; made and used within one picture */
+
+void row(CPUState *cpu, int from, int to, int z) {
+    if (from > to) return;
+    if (psx_mod_read_half(kRuns) >= kMostRuns) {       /* the list is full: keep it here, and start again */
+        for (uint32_t i = 0; i < kMostRuns; i++) s_more.push_back({psx_mod_read_word(kList + 8 * i), psx_mod_read_word(kList + 8 * i + 4)});
+        psx_mod_write_half(kRuns, 0);
+        psx_mod_write_word(kNextRun, kList);
+    }
+    const uint32_t sp = cpu->gpr[29];
+    cpu->gpr[29] = sp - 0x18;
+    psx_mod_write_word(sp - 0x18 + 0x10, (uint32_t)z);
+    psx_mod_call_guest(cpu, kAddRun, cpu->gpr[31], (uint32_t)from, (uint32_t)to, (uint32_t)z, (uint32_t)from);
+    cpu->gpr[29] = sp;
+}
+
+int nth(int n) { return n & 1 ? (n + 1) / 2 : -n / 2; }          /* 0, 1, -1, 2, -2 ... */
+
+/* A lower view sees farther. */
+double farther(void) {
+    const double own = psx_mod_read_half(kCamera + 0x24) - bof4_camera_tilt() - 0x800, now = own + bof4_camera_tilt();
+    return std::max(1.0, std::sin(own * kRound) / std::sin(now * kRound));
+}
+
+/* The rows in sight from any side, for the free camera: a rectangle on the ground, turned with the view. */
+int turned(CPUState *cpu) {
+    const double yaw = psx_mod_read_half(kCamera + 0x26) * kRound, sine = std::sin(yaw), cosine = std::cos(yaw), root = std::sqrt(0.5);
+    const double reach = half(kReach) * root * farther() + 0.5, side = widened(half(kSide)) * root + 0.5;
+    const int x = half(kCentreX), z = half(kCentreZ), most = (int)(reach * std::abs(cosine) + side * std::abs(sine)) + 1;
+    for (int n = 0; n <= 2 * most; n++) {
+        const int i = nth(n);
+        double from = -1000, to = 1000;
+        for (const auto &[along, past, far] : {std::tuple{sine, -i * cosine, reach}, {cosine, i * sine, side}}) {
+            if (std::abs(along) < 1e-6) {
+                if (std::abs(past) > far) from = 1, to = 0;
+                continue;
+            }
+            const double a = (-far - past) / along, b = (far - past) / along;
+            from = std::max(from, std::min(a, b));
+            to = std::min(to, std::max(a, b));
+        }
+        if (from <= to) row(cpu, x + (int)std::ceil(from), x + (int)std::floor(to), z + i);
+    }
+    return 1;
+}
+
+/* The rows of tiles in sight, nearest to the middle first, as the game does it. */
+int slanted(CPUState *cpu) {
+    s_more.clear();
+    if (bof4_camera_turn() || bof4_camera_tilt()) return turned(cpu);
+    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
+    const int reach = half(kReach), side = widened(half(kSide)), x = half(kCentreX), z = half(kCentreZ);
+    const bool turned = psx_mod_read_byte(kView) & 2;
+    for (int n = 0; n <= reach + side; n++) {
+        const int i = nth(n);
+        const int s = turned ? i : -i;                 /* the sides are where x and z grow together, or apart */
+        row(cpu, x + std::max(-reach - s, s - side), x + std::min(reach - s, s + side), z + i);
+    }
+    return 1;
+}
+
+int straight(CPUState *cpu) {
+    s_more.clear();
+    if (bof4_camera_turn() || bof4_camera_tilt()) return turned(cpu);
+    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
+    int reach = (half(kReach) * 181 + 0x80) >> 8, side = (widened(half(kSide)) * 181 + 0x80) >> 8;
+    if (psx_mod_read_byte(kView) & 2) std::swap(reach, side);
+    const int x = half(kCentreX), z = half(kCentreZ);
+    for (int n = 0; n <= 2 * reach; n++) row(cpu, x - side, x + side, z + nth(n));
+    return 1;
+}
+
+int draw_tiles(CPUState *cpu) {
+    static bool within;
+    const bool one_by_one = psx_mod_draw_interpolation_active();
+    if (within || s_more.empty() && !one_by_one) return 0;
+    within = true;
+    const uint32_t last = psx_mod_read_half(kRuns);
+    std::vector<Bof4Run> runs(std::move(s_more));
+    s_more.clear();
+    for (uint32_t i = 0; i < last; i++) runs.push_back({psx_mod_read_word(kList + 8 * i), psx_mod_read_word(kList + 8 * i + 4)});
+    if (one_by_one) bof4_smooth_tiles(cpu, runs);
+    else for (size_t at = 0; at < runs.size(); at += kMostRuns) {
+        const size_t n = std::min<size_t>(kMostRuns, runs.size() - at);
+        for (size_t i = 0; i < n; i++) {
+            psx_mod_write_word(kList + 8 * (uint32_t)i, runs[at + i].tiles);
+            psx_mod_write_word(kList + 8 * (uint32_t)i + 4, runs[at + i].where);
+        }
+        psx_mod_write_half(kRuns, (uint16_t)n);
+        psx_mod_call_guest(cpu, kDrawTiles, cpu->gpr[31], 0, 0, 0, 0);
+    }
+    within = false;
+    return 1;
+}
+
+/* The same for the models that stand on the map; their test wants the reach at least as large as the sides. */
+int model_reach(CPUState *) {
+    const bool moved = bof4_camera_turn() || bof4_camera_tilt();
+    if (psx_mod_widescreen_view_x_margin() <= 0 && !moved) return 0;
+    const bool slant = psx_mod_read_byte(kView) & 1, turned = psx_mod_read_byte(kView) & 2;
+    int reach = half(kCamera + 0x7C), side = widened(half(kCamera + 0x7E));
+    if (moved) reach = side = (int)(std::max(reach * farther(), (double)side) * 1.42);         /* any way round */
+    psx_mod_write_half(kCentreX, (uint16_t)(((half(kCamera + 0x3C) + half(kCamera + 0x98)) >> 1) - 0x40));
+    psx_mod_write_half(kCentreZ, (uint16_t)(((half(kCamera + 0x40) + half(kCamera + 0x9A)) >> 1) - 0x40));
+    reach = std::min(slant ? std::max(reach, side) * 256 : reach * 181, 0x7FFF);
+    side = std::min(side * (slant ? 256 : 181), 0x7FFF);
+    if (!slant && turned) std::swap(reach, side);
+    psx_mod_write_half(kReach, (uint16_t)reach);
+    psx_mod_write_half(kSide, (uint16_t)side);
+    return 1;
+}
+
+/* The world map lies in a ring of darkness, which ends a little beyond the old picture. Its outer part, black all over,
+ * reaches twice as far for a wide one. */
+constexpr uint32_t kRim = 0x801F3CB8, kPacket = 0x80116CC0, kFade = 36;    /* in the world map's own code; the next free packet */
+constexpr uint32_t kRimIs[] = {0x3C028011, 0x90426FAC, 0x27BDFFB8, 0xAFBF0044};
+
+int rim(CPUState *cpu) {
+    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
+    uint32_t at = psx_mod_read_word(kPacket) + 12;     /* first the drawing mode, then 32 times the shade and the black part */
+    func_override_call_original(cpu);
+    for (const uint32_t end = psx_mod_read_word(kPacket); at + kFade <= end; at += kFade) {
+        if (psx_mod_read_byte(at + 7) != 0x3A || (psx_mod_read_word(at + 20) & 0xFFFFFF) != 0xFFFFFF) continue;
+        for (const uint32_t corner : {at + 24, at + 32}) {
+            psx_mod_write_half(corner, (uint16_t)(2 * half(corner) - 160));
+            psx_mod_write_half(corner + 2, (uint16_t)(2 * half(corner + 2) - 120));
+        }
+    }
+    return 1;
+}
+
+struct Register {
+    Register() {
+        func_override_add_guarded("bof4.picture.rim", kRim, rim, kRimIs, 4, FO_CREDIT_SELF);
+        func_override_add("bof4.picture.layer", kLayer, layer, FO_CREDIT_SELF);
+        func_override_add("bof4.picture.slanted", kSlanted, slanted, FO_CREDIT_SELF);
+        func_override_add("bof4.picture.straight", kStraight, straight, FO_CREDIT_SELF);
+        func_override_add("bof4.picture.tiles", kDrawTiles, draw_tiles, FO_CREDIT_SELF);
+        func_override_add("bof4.picture.models", kModelReach, model_reach, FO_CREDIT_SELF);
+    }
+} s_register;
+
+}  // namespace
+
+void bof4_picture_step(void) {
+    static unsigned seen = ~0u;
+    static char now[8] = "4:3";
+    if (!++s_step) s_step = 1;
+    psx_mod_set_world_scene_predicate(map_on_screen);
+    if (seen == bof4_options_generation) return;
+    seen = bof4_options_generation;
+    const char *shape = bof4_option_get("picture.shape");
+    if (!std::strcmp(shape, now)) return;
+    std::strncpy(now, shape, sizeof now - 1);
+    if (!std::strcmp(shape, "window")) psx_mod_set_adaptive_display_aspect(32, 9);
+    else if (!std::strcmp(shape, "4:3")) psx_mod_set_fixed_display_aspect(4, 3);
+    else psx_mod_set_fixed_display_aspect((uint32_t)std::atoi(shape), 9);
+}

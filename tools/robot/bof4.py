@@ -19,6 +19,7 @@ import time
 
 from ground import WAYS, Ground
 import minigames
+import tower
 
 BUTTONS = {n: 1 << i for i, n in enumerate(
     "SELECT L3 R3 START UP RIGHT DOWN LEFT L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE".split())}
@@ -30,7 +31,7 @@ MAP, SECTION, BLOCK = 0x8011C944, 0x8011C946, 0x8011C954
 GOING_TO = 0x80116BC4                                  # where a map change leads: map, x, z, section, facing
 HEADER = 0x80116BE8                                    # the map's code: exits, people, scripts
 OBJECTS, LEADER = 0x80116FB0, 0x801172AF               # the party on the map, 0xFC bytes each; which one walks in front
-PARTY = 0x8011B6B4
+PARTY, ORDER = 0x8011B6B4, 0x8011AD88                  # who is in the party; who walks in front, then the back row
 PEOPLE, THINGS = 0x801172B0, 0x801192CC                # 32 of 200 bytes, 32 of 156 bytes
 FIELD_FLAGS, STEPS_LEFT = 0x801172AA, 0x801172A7       # flag 0x2000: no random battles
 ACTIONS, CAMERA_YAW = 0x80116D84, 0x8013818E           # which button does what; which way "up" is
@@ -310,13 +311,13 @@ class Game:
         return rows
 
     def exits(self):
-        """The ways out of this section: where to, and the cells that lead there."""
+        """The ways out of this section: where to, the cells that lead there, and the floor when it is only for one."""
         rows, at = [], self.u32(self.u32(self.u32(HEADER)) + 4 * self.u8(SECTION))
         for i in range(64):
             to, section, flags, x, z, ax, az, count, facing = struct.unpack("<HBBBBhhBB", self.read(at + 12 * i, 12))
             if to == 0xFFFF:
                 break
-            rows.append(dict(to=to, section=section, cells=[(x, z + n) if flags & 1 else (x + n, z) for n in range(count)],
+            rows.append(dict(to=to, section=section, floor=flags >> 4 & 7 if flags & 0x80 else None, cells=[(x, z + n) if flags & 1 else (x + n, z) for n in range(count)],
                              arrive=(ax / 256, az / 256)))
         return rows
 
@@ -352,7 +353,7 @@ class Game:
         shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in people if p["flags"] & 8 or p["type"] == CHEST}
         shut |= {(round(p["x"]), round(p["z"]), n) for p in everyone if p["kind"] == "thing" and p["type"] == TRAP for n in (0, 1)}
         walls = self.walls.setdefault(key, set())
-        came, queue = {start: None}, deque([start])
+        came, queue, rides = {start: None}, deque([start]), minigames.rides(s)
         while queue:
             at = queue.popleft()
             if goals and (at in goals or at[:2] in goals):
@@ -361,10 +362,14 @@ class Game:
                 if n not in came:
                     came[n] = at, d
                     queue.append(n)
+            for n in rides.get(at, ()):
+                if n not in came:
+                    came[n] = at, 24
+                    queue.append(n)
         return came, None
 
     def path(self, *goals):
-        """The way to the nearest of these cells: a list of directions (8 more for a jump, 16 for a ladder), or None."""
+        """The way to the nearest of these cells: a list of directions (8 more for a jump, 16 for a ladder, 24 a ride), or None."""
         came, at = self._search(set(goals))
         way, self.over = [], []              # and the places it leads over
         while at and came[at]:
@@ -377,10 +382,10 @@ class Game:
         """Every cell the party can walk to from here."""
         return {p[:2] for p in self._search()[0]}
 
-    def doors(self, cells):
+    def doors(self, cells, floor=None):
         """These cells of a way out, on the floors where they are one and can be walked to: [(x, z, floor)]."""
         came, there = self._search()[0], self._ground[1].code
-        return [(x, z, n) for x, z in cells for n in {p[2] for p in came} if there((x, z, n)) >> 4 == 10
+        return [(x, z, n) for x, z in cells for n in {p[2] for p in came} if floor in (None, n) and there((x, z, n)) >> 4 == 10
                 and any((x + a, z + b, n) in came for a, b in ((0, 0), *WAYS))]
 
     def gates(self):
@@ -506,17 +511,21 @@ class Game:
                 return False
             if not way:
                 return True
+            if minigames.niches(self, self.state(), goals) is not False:
+                continue
             self.quiet()
             s, n = self.state(), next((i for i, d in enumerate(way) if d != way[0]), len(way))
             if slowly:
                 slowly, n = slowly - 1, 1
             if way[0] > 7:
-                got = (self.climb if way[0] > 15 else self.jump)(way[0] % 8)
+                got = minigames.ride(self, (*s["at"], s["layer"]), self.over[0]) if way[0] == 24 else \
+                    (self.climb if way[0] > 15 else self.jump)(way[0] % 8)
                 if got is None:
                     return None
                 if not got:
                     self._blocked(s, way[0] % 8)
                 continue
+            n = minigames.gust(self, s, self.over[:n])
             to = self.over[n - 1]
             if self.run(way[0], n) is None:
                 return None
@@ -552,11 +561,11 @@ class Game:
             self._blocked(s, self.ran)
         return False
 
-    def leave(self, *to, cells=None):
-        """Walk out through an exit: the map number it leads to, and the section if that matters. `cells`: this very exit."""
+    def leave(self, *to, door=None):
+        """Walk out through an exit: the map number it leads to, and the section if that matters. `door`: this very exit."""
         s = self.state()
-        cells = cells or [c for e in self.exits() if (e["to"], e["section"])[:len(to)] == to for c in e["cells"]]
-        got = self.go(*(self.doors(cells) or cells))
+        ways = [door] if door else [e for e in self.exits() if (e["to"], e["section"])[:len(to)] == to]
+        got = self.go(*([c for e in ways for c in self.doors(e["cells"], e["floor"])] or [c for e in ways for c in e["cells"]]))
         for _ in range(12 if got is False else 120):
             now = self.state()
             if (now["map"], now["section"]) != (s["map"], s["section"]) and now["mode"] != "loading":
@@ -586,8 +595,25 @@ class Game:
         return not self.state()["free"]
 
     def party(self):
-        """Who is in the party: 0 Ryu, 1 Nina, 2 Cray, 3 Ershin, 4 Ursula, 5 Scias, 6 Fou-Lu."""
+        """Who is in the party: 0 Ryu, 1 Nina, 2 Cray, 3 Scias, 4 Ursula, 5 Ershin, 6 Fou-Lu."""
         return [who for who in self.read(PARTY, 6) if who != 0xFF]
+
+    def bring(self, who, *stay):
+        """In the menu: move this one up from the back row, for the last one in front who is not Ryu and need not stay."""
+        order = list(self.read(ORDER, 6))
+        out = next((i for i in (2, 1, 0) if order[i] not in (0, 0xFF, *stay)), None)
+        if who not in order[3:] or out is None:
+            return who in order[:3]
+        row = order.index(who) - 3
+        self.tap("SQUARE", 4, 360)
+        for button, wait in (*[("DOWN", 20)] * 4, ("CROSS", 90), ("CROSS", 60), ("RIGHT", 40), *[("DOWN", 40)] * row, ("CROSS", 60), ("LEFT", 40),
+                             *[("DOWN" if out > row else "UP", 40)] * abs(out - row), ("CROSS", 90), *[("TRIANGLE", 90)] * 3):
+            self.tap(button, 4, wait)
+        for _ in range(20):
+            if self.state()["free"]:
+                break
+            self.step(20)
+        return who in self.read(ORDER, 3)
 
     def lead(self, who):
         """Let this one go first. False when nobody can change places here."""
@@ -880,10 +906,13 @@ class Game:
                 now = self.state()
                 if now["map"] == WORLD and (s["x"], s["z"]) == (now["x"], now["z"]):
                     return True
-            elif s["menu"] or s["mode"] == "menu":
-                self.tap("TRIANGLE", 4, 20)
+            elif tower.stair(self):
+                continue
             elif s["mode"] == "battle":
                 self.fight()
+                end = max(end, self.frame + 3000)
+            elif s["menu"] or s["mode"] == "menu":
+                self.tap("TRIANGLE", 4, 20)
             elif s["mode"] in ("shop", "inn", "manillo"):    # an inn ends at the save screen
                 self.tap("TRIANGLE", 4, 20)
             elif s["mode"] == "message" and (asked := self.choice()):

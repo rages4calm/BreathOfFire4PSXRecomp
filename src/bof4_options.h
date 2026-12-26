@@ -33,9 +33,15 @@ extern volatile unsigned bof4_options_generation;
 
 /* Called every step of the game (bof4_step.cpp). */
 void bof4_screen_step(void);
+void bof4_picture_step(void);
+void bof4_buttons_step(struct CPUState *cpu);
+void bof4_camera_step(void);
 void bof4_uncut_step(void);
 void bof4_store_step(void);
 void bof4_store_arrive(struct CPUState *cpu);         /* a map was loaded, before its people do anything */
+
+void bof4_cheats_step(void);                           /* health and AP that stay full */
+int bof4_comfort_wait(struct CPUState *cpu);           /* the game waits for the next blank of the screen: 1 = it need not */
 
 /* The folder of the player's files, with a slash at the end. */
 const char *bof4_folder(void);

@@ -39,6 +39,7 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 | `8016F384` | next random number. The main loop asks for one every tick, so one tick more or less changes everything random after it |
 | `8013B6F4` | load a file from the disc, by number |
 | `8013EA54`, `8013F2D4` | play a sound, stop a sound |
+| `8013B2C4`, `8013AFA4` | reads the controllers; what one of them sent, a 0 for every pressed button. The result is at `80116D36`, held, and `80116D3A`, just pressed **(ours)** |
 | `8018F150` | one step of the play time (`8011AD90`), and of the time left where there is a limit **(ours)** |
 | `8013A4AC` | a task gives way until the next tick **(ours)** |
 | `8018F474`, `8018F524`, `8018F880` | fade: draw it, one step of it, the menu's own |
@@ -87,6 +88,9 @@ the table at `0x801E327C`. The byte at +5, and for some the one at +6, picks the
 | 9 | `801D388C` | climbs a ladder | table `0x801E3264`: `801D3330` on to it, `801D33F0` waits for UP or DOWN, `801D36DC` one rung |
 | 10 | `801D38C8` | stands still under a menu | |
 
+Action 14 is a walk along a line instead of over cells: RIGHT and LEFT go along the stair outside the Tower of Wind
+(map `0452`), UP goes in at a door. The flag for an open menu is set all the while **(ours)**.
+
 A gondola is a person in the map's list who never talks. The party boards it by walking at it from the one side that
 is open, not from the edge of the platform in front of it **(ours)**.
 
@@ -100,7 +104,13 @@ Ryu's skill is a swing of his sword: `801EE954`, and `801EE804` finds what it hi
 
 Cray's skill, `801EFC84`, has two parts: the press takes hold (`801EF610`), and he pushes for as long as the button stays
 down, or the direction (`801EF738`). It is also what pushes a barrel: `801DB9D8` is the barrel rolling, `801DBED8` its stop.
+A snowball on Ice Peak is the same thing, only it rolls on by itself, three cells on level ground and further downhill, and
+fills the crack it falls into **(ours)**.
 With two groups on one map, SELECT hands over to the other; the one that waits is kept at `0x8011B898`.
+
+Who walks in front is kept at `0x8011AD88`: three in front, then the back row, as numbers of characters: 0 Ryu, 1 Nina, 2 Cray,
+3 Scias, 4 Ursula, 5 Ershin, 6 Fou-Lu; `FF` is an empty place. Change in the menu swaps two of them. L2 and R2 only turn round
+the three in front **(ours)**.
 
 ## People and their scripts
 
@@ -160,12 +170,27 @@ A map's colours stay at `0x80036400`, sixteen to a set, those of the faces at `0
 0x4000 further on, which is also the one that fades. The faces are at 962, 256 in video memory, ten steps wide and 48 high,
 six to a row. `8016BBBC` puts a picture in video memory: where (x, y, width, height, two bytes each), and the picture.
 
+### Ways out **(ours)**
+
+A way out is 12 bytes in the map's list: the map and the section it leads to, flags, the first cell, where one arrives, how
+many cells, and which way one faces then. Bit 0 of the flags: the cells run along z, not x. Bit 7: only for one floor, which
+is bits 4 to 6. So two ways out can share a cell, one above the other.
+
 ### Snakes, beams and logs **(ours)**
 
 In Ahm Fen (maps `042D`, `042E`) the snakes are things of kind 27 that lie across the mud. One can walk over them until
 they move on; while one moves, bit 0x40 of `801172AA` stops the party. The walls of light on map `0430` throw the party
 back to where the room begins. The logs before the Oracle of Wind's house (map `040A`) are things of kind 6, two for each
 log. A log goes two cells at a time, only across its grain, until it meets the bank or another log.
+
+### The Tower of Wind **(ours)**
+
+Map `0453` is one shaft with ledges on two sides. Byte `801F34E8` is 1 while the wind blows, about three seconds on and three
+off. Whoever steps off a ledge with the wind lands one floor higher on the other side; without it, lower. While they fly,
+`8011B7B2` is 15. The ledges are in lists of 12 bytes for each section, a rectangle, a height and a floor: where one stands
+(`801F33F8`, `801F344C`, `801F34AC`) and the first cell in the air (`801F332C`, `801F3380`, `801F33E0`). Section 7 is the way
+from one part of the tower to the next. The story goes on at the end of the windmill's south sail (map `1018`), where three
+Grunts wait.
 
 ### The lava in Mt. Glom **(ours)**
 
@@ -221,6 +246,9 @@ the page began, +0x10 the letter it is at, +0x4E its pace. The game's setting is
 page at once). For each, `801745FC` has how many steps pass between letters, and at +3 whether the next one follows at
 once **(ours)**.
 
+A button's name is never written out: a text always shows the sign out of the font, at 1002, 182 in video memory, circle,
+cross, triangle and square in a row, three words wide and 11 high. The world map's help has signs of its own **(ours)**.
+
 ## Menus
 
 | Function | What | Seen in |
@@ -238,6 +266,9 @@ once **(ours)**.
 | `801ACB44` | put a save together | save only |
 | `801AB140` | the master screen **(ours)** | masters only |
 | `801961B4`, `80196324` | work out everyone's strength again from level and equipment | equip, rest |
+| `801D91F0` | asked by the main menu, twice: may Save be chosen, and is it grey? 1 on the world map, 2 where one can rest **(ours)** | menu |
+| `80194AE8` | the bag: what kind, which one, how many. A negative number takes away **(ours)** | battle, shop |
+| `80194A5C` | where an item is in the bag. `0x8019BB4C` lists the five bags (plain, weapons, armor, accessories, key items), two bytes for each item: which, how many **(ours)** | battle, menu |
 
 ## Battle
 
@@ -278,6 +309,12 @@ Phases 0, 4 and 6 (`801AA9D0`, `801AB520`, `801CC804`) have not been seen runnin
 An enemy's own block (`0x801C6EC0`, 0x1C8 bytes each) has its agility at +0xE2: with much of it, it parries again and
 again. +0xE6 is how well it takes a blade, a shot, magic and a dragon's attack, +0xEA the eight elements: 0 and 1 weak,
 2 and 3 as usual, 4 and more strong; for holy (+0xEE) these begin at 4 and 6 instead **(ours)**.
+
+One of the party (`0x801C79B8`, 0x1A4 bytes each, six places): byte 0, bit 0 the place is taken; +0xA4 who it is; +0xAE bit
+0x8000 down; +0xB0 health, +0xB4 AP, +0xB8 the AP that come back by resting; +0xD4 and +0xD8 the most of both. The saved
+record of each character (`0x8011A94C`, 0x98 bytes each) has health at +0x14, AP at +0x18, and the most at +0x38 and +0x3C.
+`801D8ECC` reads who is hit at +0xC of `0x8011E130` and the blow at +0x10, whose +0xC is the damage. An enemy with exactly
+1,000,000 health belongs to a fight that the story ends **(ours)**.
 
 Skill 239 is Identify, which nobody learns in the English version. Its window comes with the spell's own file:
 `801E9868` draws it. `801953E4` and `80195550` draw the small signs before a skill and before an item; the port puts
@@ -335,6 +372,10 @@ smooth motion is on: those dots are part of the picture on the screen.
 
 Colours: `80036000` has 32 rows of 256, which go to rows 240 to 255 and 496 to 511 of video memory. The map's pieces use
 whole rows. Rows 501 to 503 are always empty **(ours)**.
+
+A step of the game begins at `8013A15C`, right after the wait for the picture. In a battle it needs most of a screen blank of
+the PlayStation's time, so for more than twice the speed the port lets the console run faster during a step, and only then
+**(ours)**.
 
 ## Memory
 

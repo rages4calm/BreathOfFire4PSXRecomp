@@ -9,6 +9,7 @@ import struct
 import crane
 import storeroom
 import thief
+import tower
 
 CONTEST_CALL, CONTEST = 0x801FA718, 0x801FA810      # drinking in Sarai's tavern: +0 the phase (2: pick a drink), +4 the last one
 BROKER_PHASES, BROKER = 0x801F26B4, 0x801F26D4      # guessing the price of what a man in Sarai knows
@@ -247,11 +248,128 @@ def logs(g):
     return g.state()["free"] and g.state()["x"] > 30
 
 
+WIND = 0x80117378         # what makes it: which tunnel is calm (+3: 0 the north one, 1 the other), how long still (+7, two frames each)
+TUNNELS = {(0x47B, 1): ((21, 3, 24, 15), (26, 6, 41, 18))}
+
+
+def gust(g, s, cells):
+    """In the caves under Wyndia the wind blows down one tunnel, then down the other, and carries everyone back out. How many
+    of these cells the party can walk now: up to a tunnel, and into it at the start of a long lull."""
+    def tunnel(c):
+        return next((i for i, (x0, z0, x1, z1) in enumerate(TUNNELS[s["map"], s["section"]]) if x0 <= c[0] <= x1 and z0 <= c[1] <= z1), None)
+    if (s["map"], s["section"]) not in TUNNELS or tunnel(s["at"]) is not None:
+        return len(cells)
+    n = next((i for i, c in enumerate(cells) if tunnel(c) is not None), None)
+    if n == 0:
+        for _ in range(600):
+            if g.u8(WIND + 3) == tunnel(cells[0]) and g.u8(WIND + 7) > 85:
+                break
+            g.step(4)
+    return n or len(cells)
+
+
+HALL = 0x47C, 0          # three planks turn there like the hands of a clock, a quarter or two at a time, with rests
+RESTING, OBJECT = 0x801F2EC0, 0x801172B0
+SHORES = {(14, 9, 0): (1, 3, 2), (18, 5, 0): (1, 0, 4), (26, 8, 0): (2, 0, 4), (26, 16, 0): (2, 2, 0),
+          (37, 12, 0): (3, 1, 6)}            # where one gets on and off: which plank, how it has to point, which way to step
+
+
+def rides(s):
+    """More steps for the path finder: from every place where one can get onto a plank to the others the planks lead to."""
+    if (s["map"], s["section"]) != HALL:
+        return {}
+    return {a: [b for b in SHORES if b != a and (SHORES[a][0] == 1) == (SHORES[b][0] == 1)] for a in SHORES}
+
+
+def ride(g, here, to):
+    """Get on when the plank rests and points here, step over to the next one if need be, get off."""
+    def aboard():
+        return g.u8(0x80116FB0 + g.u8(0x801172AF) * 0xFC) & 0x10
+
+    def step(plank, end, way):               # when the plank rests at this end
+        for _ in range(900):
+            if g.u8(RESTING) and (0x8000 - (g.u16(OBJECT + 0xC8 * plank + 0x62) ^ 0x8000) >> 10) + 3 & 3 == end:
+                break
+            g.step(2)
+        for _ in range(12):
+            g.step(4, *g.arrows(way))
+            if g.u8(RESTING + 1):
+                break
+        for _ in range(200):
+            g.step(4)
+            if not g.u8(RESTING + 1):
+                return
+
+    (on, end, way), (off, other, back) = SHORES[here], SHORES[to]
+    step(on, end, way)
+    if not aboard():
+        return False
+    if on != off:                            # planks 2 and 3 meet when 2 points east and 3 west
+        step(on, 1 if on == 2 else 3, 2 if on == 2 else 6)
+    step(off, other, (back + 4) % 8)
+    for _ in range(60):
+        if not aboard() and g.state()["free"]:
+            return g.state()["at"] == to[:2]
+        g.step(4)
+    return None
+
+
+PASSAGE = 0x47C, 1       # one wind the length of it, and calm for 160 frames at a time
+BLOWS, CLOCK = 0x801F2EC5, 0x80117698 + 9
+NICHES = (16, 4, 20, 5), (20, 12, 21, 16), (15, 26, 16, 28), (14, 34, 15, 36), (21, 40, 22, 42), (19, 49, 20, 51), \
+    (3, 45, 14, 54), (15, 64, 18, 66)        # where it doesn't reach: x, z up to x, z; from north to south
+
+
+def niches(g, s, goals):
+    """The passage with the wind, one niche at a time. True there, None when it didn't work out, False where nothing blows."""
+    if (s["map"], s["section"]) != PASSAGE or not goals:
+        return False
+    def niche(x, z):
+        return next((i for i, (x0, z0, x1, z1) in enumerate(NICHES) if x0 <= x < x1 and z0 <= z < z1), None)
+    here, there = niche(*s["at"]), goals[0][1]
+    if here is None or niche(*goals[0][:2]) == here:
+        return False
+    # the next niche on the way, unless the goal comes first; the way south begins and ends in the big one, 6
+    order = [i for i in range(here - 1, -1, -1) if NICHES[i][3] > there] if there < s["at"][1] else \
+        [i for i in range(here + 1, 7) if NICHES[i][1] < there]
+    to = [(x, z) for x0, z0, x1, z1 in [NICHES[order[0]]] for x in range(x0, x1) for z in range(z0, z1)] if order and here != 7 else goals
+    if here == 6 and to is not goals or order[:1] == [6]:
+        to = to if here == 6 else [(13, 52), (13, 51), (12, 51)]
+    way = g.path(*to)
+    if not way:
+        return None
+    for _ in range(400):
+        if not g.u8(BLOWS) and g.u8(CLOCK) > 74:
+            break
+        g.step(2)
+    hurry(g, way, list(g.over))
+    for _ in range(100):
+        if g.state()["free"]:
+            break
+        g.step(10)
+    return True
+
+
+def hurry(g, way, cells):
+    """Dash along a way without stopping at the corners."""
+    g.quiet()
+    at = still = 0
+    while at < len(way) and still < 20:
+        g.step(2, g.button(4), *g.arrows(way[at]))
+        s, still = g.state(), still + 1
+        if not s["free"]:
+            break
+        for i in range(at, min(at + 3, len(way))):       # the corner may already be behind us
+            if max(abs(s["x"] - cells[i][0]), abs(s["z"] - cells[i][1])) < 0.5:
+                at, still = i + 1, 0
+    g.step(24)
+
+
 def walk(g):
     if getattr(g, "playing", False):         # these walk about themselves
         return False
     g.playing = True
     try:
-        return beams(g) or fen(g) or logs(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g)
+        return beams(g) or fen(g) or logs(g) or trap(g) or dig(g) or mist(g) or thief.catch(g) or storeroom.tidy(g) or tower.sail(g)
     finally:
         g.playing = False

@@ -39,8 +39,21 @@ aspect_ratio = "4:3"
 # Steady 3D: every corner in its exact place. The toolkit otherwise leaves those that moved more than half a dot.
 pgxp_tolerance = -1.0
 
+# Battle speed 3x and 4x: the console does four times as much between two blanks of the screen, only then. The switch is in
+# src/bof4_comfort.cpp and stays off otherwise.
+[timing]
+guest_cycle_scale = 4
+guest_cycle_scale_gated = true
+
 [controller]
 default_mode = "digital"
 # How far a stick must be moved before it counts, of 32767: 24%, what Microsoft recommends for a left stick. The toolkit's own
 # 10% lets a worn stick walk by itself. The same number is the default of controller.p1_deadzone in options/options.json.
 deadzone = 7849
+
+# The tests that leave out map tiles and parts of models beside the screen, widened with the picture (nothing changes at 4:3):
+# `addiu x, 16` and `sltiu x, 352` for each corner, in the six routines that draw a tile or a part of a model; the first pair
+# is for people. The rest is in src/bof4_picture.cpp.
+[widescreen.cull]
+bias_sites = ["0x80142008", "0x80143B8C", "0x80143BC4", "0x80143BFC", "0x80143C34", "0x80144B64", "0x80144B9C", "0x80144BD4", "0x80144C0C", "0x801464D0", "0x80146508", "0x80146540", "0x80146578", "0x80147D8C", "0x80147DC4", "0x80147DFC", "0x80147E34", "0x80148B3C", "0x80148B74", "0x80148BAC", "0x80148BE4", "0x801491F4", "0x8014922C", "0x80149264", "0x8014929C"]
+range_sites = ["0x80142010", "0x80143B94", "0x80143BCC", "0x80143C04", "0x80143C3C", "0x80144B6C", "0x80144BA4", "0x80144BDC", "0x80144C14", "0x801464D8", "0x80146510", "0x80146548", "0x80146580", "0x80147D94", "0x80147DCC", "0x80147E04", "0x80147E3C", "0x80148B44", "0x80148B7C", "0x80148BB4", "0x80148BEC", "0x801491FC", "0x80149234", "0x8014926C", "0x801492A4"]
