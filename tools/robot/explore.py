@@ -8,6 +8,7 @@ state (story_1, story_2, ...) in the work folder, and a later run can start from
 import argparse
 import json
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -20,6 +21,8 @@ import bof4
 import tower
 import wagons
 from bof4 import CHEST, WAYS, WORLD, Stuck
+
+CAMP = 0x101A                                           # where the party sits round the fire
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,6 +46,7 @@ class Explorer:
         self.lifts, self.heard = set(), ""   # niches that led to another map; the last thing said in a long scene
         self.links, self.fresh = {}, {}      # which way led where, map by map; what there is to do and was never done
         self.led = set()                     # who went first since the story last moved
+        self.heard = set()                   # where and how far in the story the leader was chosen by what the map asks
         self.lost = {}                       # walks that ended half-way, as when a crate went down on the way
         self.last, self.start = game.story(), time.time()
 
@@ -370,17 +374,33 @@ class Explorer:
         for who in g.party():
             if who not in self.led:
                 self.led.add(who)
-                if g.lead(who):
+                if g.bring(who) and g.lead(who):
                     self.tried = {key: n for key, n in self.tried.items() if key[1] != "talk"}
                     self.ever = {key for key in self.ever if key[1] != "talk"}
                     self.say(f"{NAMES[who]} goes first now")
                     return True
         return False
 
+    def right_leader(self):
+        """Some answers depend on who walks in front: soldiers report to Ursula. The scripts of the map say so (F0 0A and who),
+        so let that one go first, once for every step of the story."""
+        g = self.g
+        s, story = g.state(), str(g.story())
+        if not s["free"] or s["map"] in (WORLD, bof4.TENT, CAMP) or (s["map"], story) in self.heard:
+            return
+        self.heard.add((s["map"], story))
+        now = g.u8(bof4.OBJECTS + g.u8(bof4.LEADER) * 0xFC + 0xC0)
+        wanted = {m[1][0] for m in re.finditer(rb"\xf0\x0a([\x00-\x05])", b"".join(g.read(0x801F0800 + i, 4096) for i in range(0, 0x4000, 4096)))}
+        for who in sorted(wanted - {now} & set(g.party())) if now not in wanted else ():
+            if g.bring(who) and g.lead(who):
+                self.say(f"{NAMES[who]} goes first here")
+                break
+
     def play(self, minutes):
         self.ready("the start")
         left = None                          # what was done last, and where: it may have led somewhere else
         while time.time() - self.start < 60 * minutes:
+            self.right_leader()
             options = self.options()
             for _ in range(40):              # a scene with the party off the map, as when a lift is shown moving
                 if options:
