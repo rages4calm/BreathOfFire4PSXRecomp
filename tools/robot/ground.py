@@ -51,9 +51,9 @@ class Ground:
         return self.code(b) in (0x11, 0xA4) or abs(self.height(a) - self.height(b)) <= 0x10000
 
     def beside(self, p, d):
-        """The place one step from here, on another floor when this is a stair that leads there."""
+        """The place one step from here, on another floor when this is a stair or a ladder that leads there."""
         code, (dx, dz) = self.code(p), WAYS[d]
-        if code >> 4 == 12 and d == (code & 3) * 2:
+        if (code >> 4 == 12 or code >> 4 == 7 and code & 8) and d == (code & 3) * 2:
             cpu = self.cpu
             at = cpu.words(p[0] << 16, 0, p[1] << 16, p[2], 0, 0, 0, 0)
             cpu.call(NEXT, at, at + 16, d, 1)
@@ -77,13 +77,13 @@ class Ground:
                     return None
 
     def steps(self, p, goals, shut, walls):
-        """The places next to this one that can be walked to, each with its direction (8 more for a jump). `goals` may be
-        exits and the like, which are not walked over otherwise."""
+        """The places next to this one that can be walked to, each with its direction (8 more for a jump, 16 for a ladder).
+        `goals` may be exits and the like, which are not walked over otherwise."""
         a = self.code(p)
 
         def side(by, b):
             c = self.code(by)
-            return by[:2] not in goals and self.edge(a, c) and c >> 4 != 10 and self.level(p, by) and \
+            return by[:2] not in goals and by not in goals and self.edge(a, c) and c >> 4 != 10 and self.level(p, by) and \
                 not (c >> 4 == self.code(b) >> 4 == 7 or c >> 4 == self.code(b) >> 4 == 2 and (c ^ self.code(b)) & 1)
 
         for d in range(8):
@@ -93,7 +93,12 @@ class Ground:
                 yield to, d + 8
                 continue
             n = self.beside(p, d)
-            if n[:2] not in goals:
+            if a >> 4 == self.code(n) >> 4 == 7 and (a & 3) * 2 == d and abs(self.height(p) - self.height(n)) > 0x10000:
+                yield n, d + 16              # 0x70 to 0x73: the foot or the head of a ladder, the low bits say where to
+                continue
+            if self.code(n) >> 4 == 13 and self.height(n) >= self.height(p):
+                continue                     # a slope to slide down, too steep to walk up
+            if n[:2] not in goals and n not in goals:
                 c = self.code(n)             # 0x11 and 0xF0 to 0xF2 can't be stood on, but a diagonal step may cut past them
                 if n in shut or c in (0x11, 0xF0, 0xF1, 0xF2) or c >> 4 in (10, 14) or not self.edge(a, c) or not self.level(p, n):
                     continue

@@ -6,6 +6,8 @@ Where each one keeps its state comes from the documentation of bof4-recomp.
 CONTEST_CALL, CONTEST = 0x801FA718, 0x801FA810      # drinking in Sarai's tavern: +0 the phase (2: pick a drink), +4 the last one
 BROKER_PHASES, BROKER = 0x801F26B4, 0x801F26D4      # guessing the price of what a man in Sarai knows
 SAND = 0x41D                                        # looking for things in the sand with a shovel and a dog
+WHEEL = 0x8011B898                                  # +2 wants a push, +3 got one, +4 strength left, +6 how fast
+MIST, ALONE = 0x433, 8                              # the hexed middle of Chamba; what the one who goes alone says when talked to
 PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
 
 
@@ -35,6 +37,28 @@ def broker(g):
     return True
 
 
+def wheel(g):
+    """The flywheel at the dam. Every half turn it wants a push, and a push is a circle on the direction buttons, five
+    presses evenly spaced. There is strength for 32; speed 7 is enough for the switch (CIRCLE), at 10 there is a gift."""
+    s = g.state()
+    if (s["map"], s["section"], s["x"], s["z"]) != (0x405, 2, 7, 1.5) or s["free"]:
+        return False
+    if g.u8(WHEEL + 4) != 32:                # not started: it is set when the turning begins
+        g.step(10)
+        return True
+    n = 0
+    for _ in range(2000):
+        if g.u8(WHEEL + 6) >= 16 or not g.u8(WHEEL + 4):
+            break
+        if g.u8(WHEEL + 2):                  # it wants a push
+            g.step(2, ("UP", "RIGHT", "DOWN", "LEFT")[n % 4])
+            n += 1
+        else:
+            g.step(1)
+    g.tap("CIRCLE", 4, 60)
+    return True
+
+
 def dig(g):
     """The part for the sandflier lies where the dog stops: (42, 15), from the map's own code (0x801F0F7C)."""
     bits = g.story().get(4, ())
@@ -44,7 +68,43 @@ def dig(g):
     return True
 
 
-GAMES = [contest, broker]
+def mist(g):
+    """Two valves have to be turned at once, one in the mist and one on the roofs. Of two crates one is always down: the
+    one at (18, 14) when someone stands on it, else the one at (10, 14), and that one shuts the way through the mist."""
+    bits = g.story().get(3, ())
+    if g.state()["map"] != MIST or 8 not in bits or 9 in bits:
+        return False
+
+    def send(alone, *cells):
+        for _ in range(12):
+            there = any(p["kind"] == "person" and p["message"] == ALONE and (p["x"], p["z"]) != (0, 0) for p in g.people())
+            if there == alone:               # the other group has the say
+                g.tap("SELECT", 4, 90)
+            elif g.go(*cells):
+                return True
+            g.play_on(2000)
+            g.step(30)
+        return False
+
+    near, far = ([(x + i, 14 + j, 0) for i in (0, 1) for j in (0, 1)] for x in (18, 10))
+    ways = (False, *near), (True, (9, 14, 0)), (False, (14, 12, 0)), (True, *far), (False, (18, 20, 0))
+    if not all(send(*w) for w in ways) or not send(True, (13, 28, 1)) or g.use((13, 28, 1), 2) is False:
+        return False
+    g.play_on(6000)
+    return send(False, (19, 30, 0)) and g.use((19, 30, 0), 2)
+
+
+def trap(g):
+    """A foot caught in a trap: shake it loose with the direction buttons."""
+    if not g.text().endswith('shake it loose!"') or getattr(g, "shaken", None) == len(g.said):
+        return False
+    for i in range(80):
+        g.step(3, ("LEFT", "RIGHT", "UP", "DOWN")[i % 4])
+    g.shaken = len(g.said)
+    return True
+
+
+GAMES = [contest, broker, wheel]
 
 
 def play(g):
@@ -52,4 +112,10 @@ def play(g):
 
 
 def walk(g):
-    return dig(g)
+    if getattr(g, "playing", False):         # these walk about themselves
+        return False
+    g.playing = True
+    try:
+        return trap(g) or dig(g) or mist(g)
+    finally:
+        g.playing = False

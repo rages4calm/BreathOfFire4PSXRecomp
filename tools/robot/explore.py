@@ -22,6 +22,9 @@ class Explorer:
         self.g, self.name, self.log = game, name, log
         self.asking = set()                  # what asked a question: worth another answer
         self.tried, self.ever, self.visits, self.steps, self.random = {}, set(), {}, 0, random.Random(1)
+        self.here = self.back = None         # the map it is on, and the exit it came in by
+        self.inside = set()                  # places on the world map that were entered or left
+        self.lost = {}                       # walks that ended half-way, as when a crate went down on the way
         self.last, self.start = game.story(), time.time()
 
     def say(self, text):
@@ -67,12 +70,19 @@ class Explorer:
         if s["map"] == WORLD:
             for arrow, n in g.places().get(g.place(), {}).get("to", {}).items():
                 key = "road", g.place(), arrow
-                out.append((self.tried.get(key, 0) * 1000 + 100 * self.visits.get(("place", n), 0) + self.dull(n), key, ("road", arrow, n, False)))
+                old = 100 * self.visits.get(("place", n), 0) + 200 * (n in self.inside)
+                out.append((self.tried.get(key, 0) * 1000 + old + self.dull(n), key, ("road", arrow, n, False)))
                 key = "meet", g.place(), arrow
                 out.append((self.tried.get(key, 0) * 500 + 700, key, ("road", arrow, n, True)))
             key = "enter", g.place()
-            out.append((self.tried.get(key, 0) * 1000 - 10 + self.dull(g.place()), key, ("enter",)))
+            old = 500 * (g.place() in self.inside)       # first where nobody has been yet
+            out.append((self.tried.get(key, 0) * 1000 - 10 + old + self.dull(g.place()), key, ("enter",)))
             return sorted(out, key=lambda o: o[0])
+        other = g.waiting()
+        if other is not None:                # two groups: what one has tried, the other has not
+            here = *here, other
+            key = here, "group"
+            out.append((self.tried.get(key, 0) * 700 + 600, key, ("group",)))
         reach = g.reach()
         near = lambda c, far=1: any((c[0] + dx * n, c[1] + dz * n) in reach for dx, dz in WAYS[::2] for n in range(1, far + 1))
         alike = {}
@@ -84,22 +94,22 @@ class Explorer:
                 alike[p["message"]] = alike.get(p["message"], 0) + 1       # their slots change each time one comes back
                 key = here, "talk", p["message"], alike[p["message"]]
                 out.append((self.tried.get(key, 0) * 1000 + 400 * (key in self.ever) + abs(c[0] - x) + abs(c[1] - z), key, ("talk", p["slot"])))
+        exits = [(min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"]), n) for n, e in enumerate(g.exits())]
+        if here[:2] != self.here:            # just come in: the way back is the last to take
+            self.here, self.back = here[:2], min(exits)[1] if exits and min(exits)[0] < 4 else None
         for n, e in enumerate(g.exits()):
-            if any(c in reach or near(c) for c in e["cells"]):
+            if g.doors(e["cells"]):
                 key = here, "exit", n
                 far = min(abs(c[0] - x) + abs(c[1] - z) for c in e["cells"])
-                out.append((self.tried.get(key, 0) * 1000 + 300 + 400 * (e["to"] in (WORLD, 0, 1)) + 150 * self.visits.get(key, 0) + far, key, ("exit", e, key)))
-        w, h, codes = g.ground()             # things to look at or open
-        for i, code in enumerate(codes):
-            c = i % w, i // w
-            for d in range(0, 8, 2) if code == 0x50 else ():        # many work from one side only
-                side = c[0] - WAYS[d][0], c[1] - WAYS[d][1]
-                key = here, "look", c, d
-                if side in reach and (key not in self.tried or key in self.asking):
-                    far = abs(side[0] - x) + abs(side[1] - z)
-                    out.append((self.tried.get(key, 0) * 1000 + 150 + 900 * (key in self.ever) + far, key, ("look", side, d)))
+                cost = 300 + 400 * (e["to"] in (WORLD, 0, 1)) + 150 * (self.visits.get(key, 0) + (n == self.back)) + far
+                out.append((self.tried.get(key, 0) * 1000 + cost, key, ("exit", e, key)))
+        for c, side, d in g.sights():        # things to look at or open; many work from one side only
+            key = here, "look", c, side[2], d
+            if key not in self.tried or key in self.asking:
+                far = abs(side[0] - x) + abs(side[1] - z)
+                out.append((self.tried.get(key, 0) * 1000 + 150 + 900 * (key in self.ever) + far, key, ("look", side, d)))
         heights, blocks = g.heights(), {}    # ground nobody has walked yet: stepping on some of it starts scenes
-        been = {c for *m, cx, cz in g.trod if m == [*here] for c in [(cx, cz)]}
+        been = {(cx, cz) for *m, cx, cz in g.trod if m == [*here[:2]]} if other is None else set()
         for size, cost in (8, 250), (3, 1200):
             for c, high in heights.items():  # a deck and the sand below it are not the same ground
                 b, d = (size, c[0] // size, c[1] // size, round(high / 3)), abs(c[0] - x) + abs(c[1] - z)
@@ -116,7 +126,7 @@ class Explorer:
             dx, dz = p["x"] - c[0], p["z"] - c[1]
             way = (2 if dx > 0 else 6) if abs(dx) > abs(dz) else (4 if dz > 0 else 0)
             on = abs(dx) + abs(dz) < 1.5
-            key = here, "on" if on else "at", p["slot"], c
+            key = here, "on" if on else "at", p["slot"]      # once each: some follow the party about
             if p["kind"] == "thing" and abs(dx) + abs(dz) < 4 and key not in self.tried:
                 out.append(((200 if on else 1100) + 900 * (key in self.ever) + abs(c[0] - x) + abs(c[1] - z), key,
                             ("walk", c) if on else ("push", c, way)))
@@ -131,16 +141,21 @@ class Explorer:
             self.visits["place", g.place()] = self.visits.get(("place", g.place()), 0) + 1
             return f"the road to {place}" + ", meeting someone" * what[3]
         if what[0] == "enter":
+            self.inside.add(g.place())
             g.enter()
             return "going in"
         if what[0] == "talk":
             g.talk(what[1])
             return f"talking to {what[1]}"
+        if what[0] == "group":
+            g.tap("SELECT", 4, 60)
+            return "changing over to the other group"
         if what[0] == "exit":
             e = what[1]
             g.leave(cells=e["cells"])
             s = g.state()
             if s["map"] == WORLD:            # no need to go straight back in
+                self.inside.add(g.place())
                 self.tried.setdefault(("enter", g.place()), 1)
             self.visits[what[2]] = self.visits.get(what[2], 0) + 1
             return f"the way to {e['to']:04x}.{e['section']}"
@@ -156,6 +171,12 @@ class Explorer:
         self.ready("the start")
         while time.time() - self.start < 60 * minutes:
             options = self.options()
+            for _ in range(40):              # a scene with the party off the map, as when a lift is shown moving
+                if options:
+                    break
+                self.g.step(60)
+                self.ready("a wait")
+                options = self.options()
             if not options:
                 raise Stuck("nothing to do here")
             cost, key, what = options[0]
@@ -168,6 +189,11 @@ class Explorer:
                 self.g.heal()
                 self.g.peace = self.random.random() > 0.1       # now and then a random fight, not at every step
             why = self.act(what)
+            if what[0] in ("walk", "look") and self.g.state()["at"] != what[1][:2] and self.lost.get(key, 0) < 3:
+                self.lost[key] = self.lost.get(key, 0) + 1
+                self.tried[key] -= 1
+                if not self.tried[key]:
+                    del self.tried[key]
             self.say(f"{why} (cost {cost})")
             asked = len(self.g.asked)
             self.ready(why)
@@ -182,6 +208,7 @@ def main():
     p.add_argument("--exe", type=Path, default=ROOT / "build" / "debug" / "BreathOfFire4PSXRecomp.exe")
     p.add_argument("--start", required=True, help="the saved state to start from")
     p.add_argument("--name", default="story", help="how to name the states it saves")
+    p.add_argument("--inside", type=int, nargs="*", default=[], help="places on the world map it knows already")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--peace", action="store_true", help="no random battles")
     p.add_argument("--cheat", action="store_true", help="weak enemies, a full party and few random battles")
@@ -189,6 +216,7 @@ def main():
     with bof4.Game(a.exe, a.disc, a.work, load=a.start) as g:
         g.peace, g.cheat = a.peace, a.cheat
         e = Explorer(g, a.name)
+        e.inside |= {*a.inside}
         try:
             e.play(a.minutes)
         except Stuck as why:

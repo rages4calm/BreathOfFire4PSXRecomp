@@ -40,6 +40,7 @@ BATTLE, ENEMIES, FIGHTERS = 0x8011DED4, 0x801C6EC0, 0x801C79B8
 WORLD, NODES, NODE = 0x805, 0x800FAE9C, 0x8011B728      # the world map, its 108 places of 20 bytes, the one the party is at
 MODES = {1: "loading", 2: "field", 3: "menu", 4: "message", 5: "battle", 6: "turning", 7: "shop", 8: "inn"}
 
+WAITING = 0x8011B898                                    # who stays behind while the party is split: their map, +3 the first of them
 PAD = "L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE SELECT L3 R3 START UP RIGHT DOWN LEFT".split()     # the game's own bit order
 ARROWS = ("UP",), ("UP", "RIGHT"), ("RIGHT",), ("DOWN", "RIGHT"), ("DOWN",), ("DOWN", "LEFT"), ("LEFT",), ("UP", "LEFT")
 
@@ -307,18 +308,19 @@ class Game:
                                              else "##" if codes[z * w + x] == 0x10 else f"{codes[z * w + x]:02x}" for x in range(w)) for z in range(h))
 
     def _search(self, goals=None):
-        """Everywhere the party can walk to: {place: (place before it, direction)}. With goals: until one is reached."""
-        s = self.state()
-        key, start = (s["map"], s["section"]), (*s["at"], s["layer"])
-        # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone
+        """Everywhere the party can walk to: {place: (place before it, direction)}. With goals, (x, z) or (x, z, floor):
+        until one is reached."""
+        s, people = self.state(), [p for p in self.people() if p["kind"] == "person"]
+        key, start = (s["map"], s["section"], *(round(p["h"], 1) for p in people if p["type"] == 0)), (*s["at"], s["layer"])
+        # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone, a crate let down
         if self._ground[0] != key or self._ground[1].floor(s["layer"]) != self.ground():
             self._ground = key, Ground(b"".join(self.read(0x80000000 + i, 0x8000) for i in range(0, 0x200000, 0x8000)))
-        shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in self.people() if p["kind"] == "person" and (p["flags"] & 8 or p["type"] == CHEST)}
+        shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in people if p["flags"] & 8 or p["type"] == CHEST}
         walls = self.walls.setdefault(key, set())
         came, queue = {start: None}, deque([start])
         while queue:
             at = queue.popleft()
-            if goals and at[:2] in goals:
+            if goals and (at in goals or at[:2] in goals):
                 return came, at
             for n, d in self._ground[1].steps(at, goals or (), shut, walls):
                 if n not in came:
@@ -327,7 +329,7 @@ class Game:
         return came, None
 
     def path(self, *goals):
-        """The way to the nearest of these cells: a list of directions (8 more for a jump), or None."""
+        """The way to the nearest of these cells: a list of directions (8 more for a jump, 16 for a ladder), or None."""
         came, at = self._search(set(goals))
         way = []
         while at and came[at]:
@@ -338,6 +340,21 @@ class Game:
     def reach(self):
         """Every cell the party can walk to from here."""
         return {p[:2] for p in self._search()[0]}
+
+    def doors(self, cells):
+        """These cells of a way out, on the floors where they are one and can be walked to: [(x, z, floor)]."""
+        came, there = self._search()[0], self._ground[1].code
+        return [(x, z, n) for x, z in cells for n in {p[2] for p in came} if there((x, z, n)) >> 4 == 10
+                and any((x + a, z + b, n) in came for a, b in ((0, 0), *WAYS))]
+
+    def sights(self):
+        """What can be looked at or opened: [(its cell, where to stand (x, z, floor), which way to look)]."""
+        came, out = self._search()[0], []
+        for n in {p[2] for p in came}:
+            w, h, codes = self._ground[1].floor(n)
+            for c in ((i % w, i // w) for i, code in enumerate(codes) if code == 0x50):
+                out += [(c, side, d) for d in range(0, 8, 2) if (side := (c[0] - WAYS[d][0], c[1] - WAYS[d][1], n)) in came]
+        return out
 
     def heights(self):
         """How high the ground is at every cell the party can walk to: {(x, z): height in cells}."""
@@ -391,13 +408,36 @@ class Game:
                 return max(abs(now["at"][i] - start[i]) for i in (0, 1)) > 1
         return None
 
+    def waiting(self):
+        """Who stays behind while the party walks in two groups (SELECT changes over), or None."""
+        here, bits = self.state()["map"], self.story().get(3, ())
+        first = here == minigames.MIST and 8 in bits and 9 not in bits      # nobody is on record before the first change
+        return self.u8(WAITING + 3) if first or here != minigames.MIST and self.u16(WAITING) == here else None
+
+    def climb(self, way):
+        """Up or down a ladder. True there, False when nothing happens, None when something else began."""
+        start = now = self.state()
+        ground, here = self._ground[1], (*start["at"], start["layer"])
+        keys = ["UP"] if ground.height(ground.beside(here, way)) > ground.height(here) else ["DOWN"]
+        for i in range(200):
+            if i > 40 and now["at"] == start["at"] and now["free"]:
+                break                        # it never got on
+            on = self.u8(OBJECTS + self.u8(LEADER) * 0xFC + 4) == 9      # there UP is up, wherever the camera looks from
+            self.step(5, *(keys if on else self.arrows(way)))
+            now = self.state()
+            if now["mode"] != "field" or now["field"]:
+                return None
+            if now["free"] and now["at"] != start["at"] and now["x"] % 1 == 0 == now["z"] % 1:
+                return True
+        return False
+
     def _blocked(self, s, way):
         """Remember a step that did not work, and look at the ground afresh: a bridge may be gone."""
-        self.walls[s["map"], s["section"]].add(((*s["at"], s["layer"]), way))
+        self.walls[self._ground[0]].add(((*s["at"], s["layer"]), way))
         self._ground = None, None
 
     def go(self, *goals, tries=120):
-        """Walk to any of these cells. True there, False without a way, None when something else began."""
+        """Walk to any of these cells, (x, z) or (x, z, floor). True there, False without a way, None when something else began."""
         slowly = 0
         for _ in range(tries):
             way = self.path(*goals)
@@ -411,11 +451,11 @@ class Game:
             if slowly:
                 slowly, n = slowly - 1, 1
             if way[0] > 7:
-                got = self.jump(way[0] - 8)
+                got = (self.climb if way[0] > 15 else self.jump)(way[0] % 8)
                 if got is None:
                     return None
                 if not got:
-                    self._blocked(s, way[0] - 8)
+                    self._blocked(s, way[0] % 8)
                 continue
             if self.run(way[0], n) is None:
                 return None
@@ -435,7 +475,7 @@ class Game:
         """Walk out through an exit: the map number it leads to, and the section if that matters. `cells`: this very exit."""
         s = self.state()
         cells = cells or [c for e in self.exits() if (e["to"], e["section"])[:len(to)] == to for c in e["cells"]]
-        got = self.go(*cells)
+        got = self.go(*(self.doors(cells) or cells))
         for _ in range(12 if got is False else 120):
             now = self.state()
             if (now["map"], now["section"]) != (s["map"], s["section"]) and now["mode"] != "loading":
@@ -466,7 +506,7 @@ class Game:
                 return False
             at = round(p["x"]), round(p["z"])
             for far in 1, 2:                 # 2: over a counter
-                got = self.go(*((at[0] - far * dx, at[1] - far * dz) for dx, dz in WAYS[::2]))
+                got = self.go(*((at[0] - far * dx, at[1] - far * dz, p["layer"]) for dx, dz in WAYS[::2]))
                 if got is not False:
                     break
             if got is None:
