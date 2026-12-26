@@ -4,8 +4,10 @@
     python tools/build.py --disc <your .cue> --mode release
     python tools/package.py
 
+The same two with --linux make the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
+
 Only the files named here go in: the game, the launcher, the free OpenBIOS, licences. Nothing from a disc, no saves
-and nobody's settings; `check` refuses the folder if something does not belong. Needs the .NET 8 SDK and Pillow.
+and nobody's settings; `check` refuses the folder if something does not belong. Needs the .NET 8 SDK (Linux: 10) and Pillow.
 """
 import hashlib
 import os
@@ -21,14 +23,16 @@ from PIL import Image
 from clean_kit_paths import clean
 import make_recomplauncher
 import make_settings_doc
+import pack_linux
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build/release"
+LINUX = "--linux" in sys.argv[1:]
+BUILD = ROOT / "build" / ("release-linux" if LINUX else "release")
 ENGINE = ROOT / "psxrecomp"
-EXE = "BreathOfFire4PSXRecomp.exe"
-LAUNCHER = "Breath of Fire IV Companion.exe"
+EXE = "BreathOfFire4PSXRecomp" + ("" if LINUX else ".exe")
+LAUNCHER = "Breath of Fire IV Companion" + ("" if LINUX else ".exe")
 
-GAME = [EXE, "BreathOfFire4PSXRecomp.execution.json", "SDL3.dll", "game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
+GAME = [EXE, "BreathOfFire4PSXRecomp.execution.json", "libSDL3.so.0" if LINUX else "SDL3.dll", "game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
 PLAYERS = {"settings.toml", "bof4.ini", "input.ini", "keybinds.ini"}      # an update must not replace these
 DISC = {".cue", ".bin", ".chd", ".iso", ".img", ".mcd", ".mcr", ".srm", ".sav", ".pst", ".ppf", ".xdelta", ".ips",
         ".bps", ".emi", ".str", ".xa", ".c", ".pdb", ".log", ".psxrpl"}
@@ -48,10 +52,31 @@ def licences(to):
                 shutil.copy2(f, to / (name if name.endswith((".txt", ".md")) else name + ".txt"))
     shutil.copy2(ROOT / "third_party/audio/LICENSE-dr_libs", to / "dr_libs-LICENSE.txt")
     shutil.copy2(ROOT / "third_party/rcheevos/LICENSE", to / "rcheevos-LICENSE.txt")
-    tools = Path(cache("CMAKE_C_COMPILER")).parents[1]
-    shutil.copy2(tools / "deps/share/licenses/SDL3/LICENSE.txt", to / "SDL3-LICENSE.txt")
-    shutil.copy2(tools / "LICENSE.TXT", to / "llvm-mingw-LICENSE.txt")
+    if LINUX:
+        shutil.copy2(Path(cache("SDL3_SOURCE_DIR")) / "LICENSE.txt", to / "SDL3-LICENSE.txt")
+        for f in (BUILD / "licenses").iterdir():             # curl and Mbed TLS
+            shutil.copy2(f, to / f.name)
+        launcher_parts(to)
+    else:
+        tools = Path(cache("CMAKE_C_COMPILER")).parents[1]
+        shutil.copy2(tools / "deps/share/licenses/SDL3/LICENSE.txt", to / "SDL3-LICENSE.txt")
+        shutil.copy2(tools / "LICENSE.TXT", to / "llvm-mingw-LICENSE.txt")
     shutil.copy2(launcher_library() / "LICENSE", to / "CompanionLauncher-LICENSE.txt")
+
+
+def launcher_parts(to):
+    """The Linux launcher is one program with .NET, Avalonia, Skia, HarfBuzz and the Inter font inside."""
+    packs = Path(os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
+
+    def newest(name):
+        return max((packs / name).iterdir(), key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)])
+    for name in ("SkiaSharp", "HarfBuzzSharp"):
+        for f in ("LICENSE", "THIRD-PARTY-NOTICES"):
+            shutil.copy2(newest(name.lower() + ".nativeassets.linux") / (f + ".txt"), to / f"{name}-{f}.txt")
+    for f in ("LICENSE", "THIRD-PARTY-NOTICES"):
+        shutil.copy2(newest("microsoft.netcore.app.runtime.linux-x64") / (f + ".TXT"), to / f"dotnet-{f}.txt")
+    for f in (ROOT / "packaging/linux/licenses").iterdir():
+        shutil.copy2(f, to / f.name)
 
 
 def cache(key):
@@ -108,7 +133,7 @@ def main():
     built = (BUILD / "psx_game_version.txt").read_text().strip()
     if version not in built:
         sys.exit(f"the game in {BUILD} is version {built}, VERSION says {version}: build it again")
-    name = f"breathoffire4-{version}-windows-x64"
+    name = f"breathoffire4-{version}-" + ("linux-x64" if LINUX else "windows-x64")
     stage, archive = ROOT / "dist" / name, ROOT / "dist" / (name + ".zip")
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
@@ -117,7 +142,15 @@ def main():
         shutil.copy2(BUILD / f, stage / f)
     (stage / "assets").mkdir()                     # the picture of the game's window; the toolkit looks for this name
     Image.open(ROOT / "assets/bof4.ico").convert("RGBA").save(stage / "assets/psxrecomp.png")
-    subprocess.run(["dotnet", "publish", "launcher/Game.Companion.csproj", "-c", "Release", "-o", str(stage), "--nologo", "-v", "quiet", "-m:4"], cwd=ROOT, check=True)
+    if LINUX:
+        subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE)], check=True)
+        project, extra = "launcher/desktop/Game.Companion.Desktop.csproj", ["-r", "linux-x64", "--self-contained", "-p:PublishSingleFile=true"]
+        (stage / "VERSION").write_text(version + "\n", newline="\n")        # packaging/linux/AppRun compares it
+    else:
+        project, extra = "launcher/Game.Companion.csproj", []
+    # Avalonia's build package would otherwise start a program that reports the build to its makers.
+    subprocess.run(["dotnet", "publish", project, "-c", "Release", *extra, "-o", str(stage), "--nologo", "-v", "quiet", "-m:4"],
+                   cwd=ROOT, check=True, env=dict(os.environ, AVALONIA_TELEMETRY_OPTOUT="1"))
     for f in stage.glob("*.pdb"):
         f.unlink()
     clean_paths(stage)
@@ -129,14 +162,23 @@ def main():
     licences(stage / "licenses")
     make_recomplauncher.main(stage / "recomplauncher.json")
     check(stage)
+    made = [archive]
     archive.unlink(missing_ok=True)
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for f in sorted(stage.rglob("*")):
-            if f.is_file():
-                z.write(f, f"{name}/{f.relative_to(stage).as_posix()}")
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    archive.with_name(archive.name + ".sha256").write_text(f"{digest}  {archive.name}\n", newline="\n")
-    print(f"{archive} {archive.stat().st_size / 1e6:.1f} MB\n{digest}")
+    if LINUX:
+        pack_linux.make_zip(str(stage), str(archive))
+        tools = os.environ.get("GENSQUASHFS"), os.environ.get("APPIMAGE_RUNTIME")
+        if all(tools):
+            made.append(ROOT / "dist" / f"BreathOfFire4-{version}-Linux-x64.AppImage")
+            pack_linux.make_appimage(str(stage), str(ROOT / "packaging/linux"), str(ROOT / "assets/bof4.ico"), str(made[1]), *tools)
+    else:
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for f in sorted(stage.rglob("*")):
+                if f.is_file():
+                    z.write(f, f"{name}/{f.relative_to(stage).as_posix()}")
+    for file in made:
+        digest = hashlib.sha256(file.read_bytes()).hexdigest()
+        file.with_name(file.name + ".sha256").write_text(f"{digest}  {file.name}\n", newline="\n")
+        print(f"{file} {file.stat().st_size / 1e6:.1f} MB\n{digest}")
 
 
 if __name__ == "__main__":

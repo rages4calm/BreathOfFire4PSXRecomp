@@ -67,7 +67,7 @@ def main(out):
             "dumps": [{"name": "USA", "size": disc["known_sizes"][0], "crc32": disc["known_crc32"][0]}],
         }],
         "start": {
-            "program": ["BreathOfFire4PSXRecomp.exe"],
+            "program": ["BreathOfFire4PSXRecomp.exe", "BreathOfFire4-Linux-x64.AppImage", "BreathOfFire4PSXRecomp"],
             "args": ["--no-launcher", "--data-dir", "{data}", "--disc", "{input:game}"],
             # The log goes to {data}/logs. A controller used in RecompLauncher's overlay must not play the game behind it.
             "env": {"BOF4_LOG": "1", "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS": "0"},
@@ -76,7 +76,7 @@ def main(out):
             {"id": "main", "format": "toml", "file": [{"path": "{data}/settings.toml"}], "new": {"settings_format": "2", **first}},
             {"id": "own", "format": "ini", "file": [{"path": "{data}/bof4.ini"}]},
         ],
-        "saves": ["{data}/saves"],
+        "saves": ["{data}/saves", "{data}/stats.json", "{data}/speedrun"],
         "folders": {name: [{"path": "{data}/" + name}] for name in ("saves", "logs", "pictures", "music")},
         "actions": [
             {"id": "saves", "label": "Open the folder with your saves", "open": "saves"},
@@ -87,6 +87,7 @@ def main(out):
         "looks": {"graphics": "opengl", "lines": 240},
         "system": {
             "windows": {"version": "10", "graphics": {"opengl": "3.3"}},
+            "linux": {"glibc": "2.29", "graphics": {"opengl": "3.3"}},
             "notes": "More 3D sharpness needs a faster graphics card.",
         },
         "exit_codes": {"0": "ok"},

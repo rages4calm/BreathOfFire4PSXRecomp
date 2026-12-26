@@ -56,6 +56,10 @@ target_include_directories(bof4_rcheevos PUBLIC third_party/rcheevos/include PRI
 target_compile_options(bof4_rcheevos PRIVATE -w)
 if(WIN32)
     target_link_libraries(bof4_rcheevos PUBLIC winhttp)
+else()
+    include(cmake/web.cmake)
+    target_compile_definitions(bof4_rcheevos PRIVATE BOF4_RA_CURL)
+    target_link_libraries(bof4_rcheevos PUBLIC CURL::libcurl_static)
 endif()
 target_link_libraries(psx-runtime PRIVATE bof4_rcheevos)
 
