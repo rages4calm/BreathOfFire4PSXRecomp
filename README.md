@@ -2,7 +2,7 @@
 
 **Breath of Fire IV** (PlayStation, USA, SLUS-01324) as a native game, built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
-**Status: early.** It builds on Windows, and there is nothing to download yet. A robot player walks through the story by itself, with weakened enemies, and is in the second chapter; no crash or freeze so far. The settings menu in the game (Esc) and the Companion launcher work in tests. Nobody has played it with a real controller yet.
+**Status: early.** It builds on Windows, and there is nothing to download yet. A robot player walks through the story by itself, with weakened enemies, and is in the third chapter; no crash or freeze so far. The settings menu in the game (Esc) and the Companion launcher work in tests. Nobody has played it with a real controller yet.
 
 > **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
 
@@ -10,17 +10,19 @@
 
 - **Widescreen** up to 32:9 that shows more of every map and battle, sharper 3D that doesn't wobble, and smooth motion at 60 pictures a second
 - **Free camera** on the right stick, and walls that turn see-through where they hide you
-- **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, clearer descriptions of weapons and armor, and the yes and back buttons the way you like them, with matching pictures
+- **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, clearer descriptions of weapons and armor, a bag that sorts itself, and the yes and back buttons the way you like them, with matching pictures
 - **Guide** in the settings menu that reads your own game: game points, dragons and masters, where they are and what they ask for
 - **Small games:** a hint on how each one is done, or let four of them play themselves
-- **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, enemies that fall in one hit
+- **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit
 - **Uncut English**, each part with its own switch: two cut scenes, Scias's cut skill Identify, and the closed Dengeki Store with its lottery, in English
+
+- **Hacks and languages:** give the launcher a patch you downloaded and your disc stays as it is. Tried with Better Descriptions, Cancel Button is Circle, Identify and the German translation. Each one keeps its own saves, and the launcher says which options do not go with it
 
 ## Planned
 
 - Crisp sprites
 - The rest of the small games playing themselves, and what to do next in the guide
-- Music packs, hacks and translations from your own files
+- Music packs from your own files, and more translations
 - Randomizer, then Archipelago
 
 It will play like the original until you turn something on. Every option is in the Breath of Fire IV Companion launcher and in the menu in the game (Esc): [docs/SETTINGS.md](docs/SETTINGS.md) lists them.
@@ -52,6 +54,7 @@ The launcher is a separate program in [launcher](launcher), for .NET 8: `dotnet 
 - [bof4-notes](https://github.com/glitch-in-the-herring/bof4-notes) by glitch-in-the-herring: game formulas and file notes
 - [Almar's Guides](https://almarsguides.com/) and [DEH Designs](http://www.dehdesigns.com/bof_iv/): where dragons and masters are found
 - navarchos, Ratty and FlamePurge, whose hacks showed how the cut content can come back
+- Naro, Ioev, navarchos and Twisted Phoenix, whose hacks and translation the launcher knows by name. None of them is included: you bring the file
 
 Breath of Fire belongs to Capcom. This is an unofficial fan project.
 

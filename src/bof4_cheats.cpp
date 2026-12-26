@@ -1,4 +1,5 @@
-/* The page Cheats, beside what bof4_comfort.cpp has there: health, AP, enemies that fall at one hit, items that stay. All of it
+/* The page Cheats, beside what bof4_comfort.cpp has there: health, AP, enemies that fall at one hit, items that
+ * stay, what enemies leave behind, the highest numbers in battle. All of it
  * is off as shipped, and then the game's own code runs untouched. Nothing here writes more into a save than a night at an inn
  * would.
  *
@@ -16,7 +17,13 @@ constexpr uint32_t kMode = 0x80114850, kPhase = 0x8011DED4;      /* 5 is a battl
 constexpr uint32_t kSaved = 0x8011A94C, kRecord = 0x98;          /* seven characters: +0x14 HP and AP now, +0x38 the most */
 constexpr uint32_t kParty = 0x801C79B8, kMember = 0x1A4;         /* six in a battle: byte 0 bit 0 in use, +0xB0 HP, +0xB4 AP, +0xB8 AP that comes back by resting, +0xD4 and +0xD8 the most */
 constexpr uint32_t kEnemies = 0x801C6EC0, kEnemy = 0x1C8;        /* six in a battle, the same places */
-constexpr uint32_t kHp = 0xB0, kAp = 0xB4, kResting = 0xB8, kMostHp = 0xD4, kMostAp = 0xD8;
+constexpr uint32_t kWho = 0xA4, kHp = 0xB0, kAp = 0xB4, kResting = 0xB8, kMostHp = 0xD4, kMostAp = 0xD8;
+constexpr uint32_t kStats[] = {0xDE, 0xE0, 0xE2, 0xE4, 0x102, 0x104, 0x106, 0x108};       /* power, defense, agility, wisdom: as they are now, and as they were before magic */
+constexpr uint32_t kWritesBack = 0x801CDAC0, kCopy = 0x9C;       /* the end of a battle: everyone's copy goes back over the character it was made from */
+constexpr uint32_t kGive = 0x80194AE8;                 /* puts something into the bag or takes it out: kind, which, how many */
+constexpr uint32_t kUsedInMenu = 0x801B3510, kUsedAtCamp = 0x801AB110;     /* where it is asked to take out what was just used */
+constexpr uint32_t kChosen = 0x801D53CC, kItem = 0x13A, kPlace = 0x188;    /* an item was chosen in battle and leaves the bag at once; what it was, and its place in the bag, to give it back when the choice is taken back */
+constexpr uint32_t kLeaves = 0x801B7284, kCarries = 0x124;       /* (enemy, first or second thing): does it leave that behind; the things, +2 the chance, 7 is always */
 constexpr uint32_t kTakeOff = 0x801D8ECC, kHit = 0x8011E130;     /* takes damage off somebody: +0xC whom, +0x10 the blow, whose +0xC is how much */
 constexpr uint32_t kInvincible = 1000000;              /* the HP of those whom the story keeps standing; the game takes nothing off them */
 
@@ -32,7 +39,7 @@ struct Choice {
         return at;
     }
 };
-Choice s_health{"cheats.health"}, s_ap{"cheats.ap"}, s_enemies{"cheats.enemies"};
+Choice s_health{"cheats.health"}, s_ap{"cheats.ap"}, s_enemies{"cheats.enemies"}, s_items{"cheats.items"}, s_drops{"cheats.drops"}, s_stats{"cheats.stats"};
 enum { AFTER_BATTLES = 1, NOBODY_FALLS = 2 };
 
 bool in_battle() { return psx_mod_read_half(kMode) == 5; }
@@ -60,27 +67,77 @@ int take_off(CPUState *cpu) {
     return 1;
 }
 
+/* The numbers as the character has them outside, before a battle hands its own back. */
+int real_stats(CPUState *) {
+    for (uint32_t i = 0, who = kParty; i < 6; i++, who += kMember) {
+        const uint8_t id = psx_mod_read_byte(who + kWho);
+        if (!used(who) || id > 6) continue;
+        for (const uint32_t stat : kStats)
+            if (const uint16_t real = psx_mod_read_half(kSaved + id * kRecord + stat - kCopy); psx_mod_read_half(who + stat) == 999 && real < 999) psx_mod_write_half(who + stat, real);
+    }
+    return 0;
+}
+
+int give(CPUState *cpu) {
+    const uint32_t asks = cpu->gpr[31];
+    if (asks != kUsedInMenu && asks != kUsedAtCamp || !s_items.now() || (int8_t)cpu->gpr[6] != -1) return 0;
+    cpu->gpr[2] = 0;                                   /* 3 would say it was the last one */
+    return 1;
+}
+
+int chosen(CPUState *cpu) {
+    if (!s_items.now()) return 0;
+    const uint32_t menu = cpu->gpr[4];
+    func_override_call_original(cpu);
+    const uint32_t who = psx_mod_read_byte(menu + 0xE);
+    if (who > 5) return 1;
+    const uint32_t member = kParty + who * kMember, place = psx_mod_read_word(member + kPlace);
+    if (place < 0x8011AD98 || place >= 0x8011B598) return 1;     /* one of the first form's own choices, not from the bag */
+    psx_mod_write_byte(place, (uint8_t)psx_mod_read_half(member + kItem));
+    psx_mod_write_byte(place + 1, psx_mod_read_byte(place + 1) + 1);
+    psx_mod_write_word(member + kPlace, 0);
+    return 1;
+}
+
+int leaves(CPUState *cpu) {
+    const uint32_t chance = cpu->gpr[4] + kCarries + 4 * (cpu->gpr[5] & 1) + 2;
+    if (!s_drops.now()) return 0;
+    const uint8_t was = psx_mod_read_byte(chance);
+    psx_mod_write_byte(chance, 7);
+    func_override_call_original(cpu);
+    psx_mod_write_byte(chance, was);
+    return 1;
+}
+
 void fill(uint32_t now, uint32_t most, uint32_t top) {
     const uint32_t full = psx_mod_read_word(most);
     if (full && full <= top && psx_mod_read_word(now) < full) psx_mod_write_word(now, full);
 }
 
-constexpr uint32_t kTakeOffIs[] = {0x3C058012, 0x24A4E130, 0x8C82000C, 0x3C03000F};
+constexpr uint32_t kTakeOffIs[] = {0x3C058012, 0x24A4E130, 0x8C82000C, 0x3C03000F}, kGiveIs[] = {0x27BDFFD0, 0xAFB3001C, 0x00A09821, 0xAFB00010},
+                   kChosenIs[] = {0x3C028014, 0x9042816E, 0x27BDFFE0, 0xAFB10014}, kLeavesIs[] = {0x27BDFFE0, 0x30A500FF, 0x00052880, 0x24A50124},
+                   kWritesBackIs[] = {0x27BDFFF8, 0x3C028012, 0x2443DED4, 0xAFB00000};
 
 struct Register {
     Register() {
         func_override_add_guarded("bof4.cheats.blow", kTakeOff, take_off, kTakeOffIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.cheats.stats", kWritesBack, real_stats, kWritesBackIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.cheats.used", kGive, give, kGiveIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.cheats.chosen", kChosen, chosen, kChosenIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.cheats.leaves", kLeaves, leaves, kLeavesIs, 4, FO_CREDIT_SELF);
     }
 } s_register;
 
 }  // namespace
 
 void bof4_cheats_step(void) {
-    static bool fought = false;
-    const bool ap = s_ap.now(), standing = s_health.now() == NOBODY_FALLS, fighting = in_battle();
+    static bool fought = false, raised = false;
+    const bool ap = s_ap.now(), most = s_stats.now(), standing = s_health.now() == NOBODY_FALLS, fighting = in_battle();
     const bool rest = fought && !fighting && s_health.now();     /* the battle has just been left, won or not */
     fought = fighting;
-    if (!ap && !standing && !rest) return;
+    if (raised && !most && fighting) real_stats(nullptr);        /* switched off in the middle of it */
+    raised = most;
+    if (!ap && !standing && !rest && !most) return;
     if (!fighting) {
         for (uint32_t who = kSaved; who < kSaved + 7 * kRecord; who += kRecord) {
             if (rest) fill(who + 0x14, who + 0x38, 9999);
@@ -93,6 +150,9 @@ void bof4_cheats_step(void) {
     for (uint32_t i = 0, who = kParty; i < 6; i++, who += kMember) {
         if (!used(who)) continue;
         if (heal && psx_mod_read_word(who + kHp)) fill(who + kHp, who + kMostHp, 9999);      /* so that poison never gets far */
+        if (most)
+            for (const uint32_t stat : kStats)
+                if (psx_mod_read_half(who + stat) < 999) psx_mod_write_half(who + stat, 999);
         if (!ap) continue;
         fill(who + kAp, who + kMostAp, 9999);
         psx_mod_write_half(who + kResting, 0);

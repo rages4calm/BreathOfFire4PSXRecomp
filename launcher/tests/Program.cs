@@ -45,7 +45,7 @@ try
             Check(row.Label == option.GetProperty("label").GetString() && row.Section == pages[option.GetProperty("page").GetString()!] && row.Help == option.GetProperty("help").GetString()
                 && GameOptions.TextOf(row.DefaultValue) == option.GetProperty("default").GetString(), "row " + row.Id);
         }
-        Check(options.All.Count == listed.Count && adapter.Definition.Options.Count == listed.Count + 2 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder and the keys");
+        Check(options.All.Count == listed.Count && adapter.Definition.Options.Count == listed.Count + 4 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder, the hacks and the keys");
         foreach (var preset in adapter.Presets)
             foreach (var (id, value) in preset.Values)
                 Check(options.Find(id) is { } entry && OptionValidation.ValidateValue(entry.Row, value) is null, $"preset {preset.Id}: {id} is in options.json with this value");
@@ -216,6 +216,17 @@ try
         With(alone);
         await adapter.RunCheckAsync(profile, values, null, default);
         Check(With(alone).Ready && adapter.BuildLaunchPlan(profile, values, false).Arguments[2] is var made && Path.GetExtension(made) == ".cue" && File.ReadAllText(made).Contains($"\"{alone}\""), "a .bin without its cue sheet gets one");
+        // The whole disc in one file, as many copies come: with a cue sheet, and without one.
+        var whole = Path.Combine(root, "whole.bin");
+        File.WriteAllBytes(whole, track.Concat(new byte[7 * 2352]).ToArray());
+        With(whole);
+        await adapter.RunCheckAsync(profile, values, null, default);
+        var second = track.Length / 2352;
+        Check(With(whole).Ready && File.ReadAllText(adapter.BuildLaunchPlan(profile, values, false).Arguments[2]).Contains($"  TRACK 02 MODE2/2352\n    INDEX 01 00:{second / 75:D2}:{second % 75:D2}\n"), "one .bin with both tracks gets a cue sheet that says where the second begins");
+        File.WriteAllText(Path.Combine(root, "whole.cue"), $"FILE \"whole.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n  TRACK 02 MODE2/2352\n    INDEX 00 00:{second / 75:D2}:{second % 75:D2}\n    INDEX 01 00:{(second + 2) / 75:D2}:{(second + 2) % 75:D2}\n");
+        With(Path.Combine(root, "whole.cue"));
+        await adapter.RunCheckAsync(profile, values, null, default);
+        Check(With(Path.Combine(root, "whole.cue")).Ready, "and with a cue sheet of its own it is right as it is");
         Directory.CreateDirectory(Path.Combine(root, "renamed"));
         var renamed = Path.Combine(root, "renamed", "Game (Track 1).bin");
         File.WriteAllBytes(renamed, track);
@@ -245,6 +256,137 @@ try
                 Console.WriteLine($"{name}: {first} -> {time.Elapsed.TotalSeconds:0.0} s -> {own.CheckReady(profile, values)}");
                 if (name == "BOF4_DISC") Check(own.CheckReady(profile, values).Ready, "the real disc is right");
             }
+    }
+
+    // ---- hacks and translations
+    {
+        var plain = MadeUpDisc.Game();
+        var folder = NewGame("hack-game");
+        var cue = MadeUpDisc.Write(Path.Combine(root, "hack-disc"), plain);
+        var adapter = Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain));
+        var controller = new LauncherController(adapter);
+        controller.Commit(GameAdapter.DiscId, On(cue));
+        string Put(string name, byte[] bytes) { var path = Path.Combine(root, name); File.WriteAllBytes(path, bytes); return path; }
+        async Task<string> Prepare() { try { await adapter.RunCheckAsync(profile, controller.Snapshot.Values, null, default); return ""; } catch (InvalidDataException error) { return error.Message; } }
+        string Now() => controller.Snapshot.Values[GameAdapter.PlayId].GetString()!;
+        string Manifest() => File.ReadAllText(Path.Combine(Hacks.PackageFolder(folder, Now()), "manifest.toml"));
+        await Prepare();
+        Check(Now() == "original" && adapter.CheckReady(profile, controller.Snapshot.Values).Ready && !Directory.Exists(Path.Combine(folder, "mods")), "without a hack nothing is made");
+        var state = Path.Combine(folder, "mods", "state.toml");
+        Directory.CreateDirectory(Path.GetDirectoryName(state)!);
+        const string Before = "format_version = 2\n\n[[feature]]\npackage_id = \"other\"\nid = \"x\"\nenabled = true\n\n[feature.values]\nsize = \"2\"\n\n[quick_mods]\nother = true\n";
+        File.WriteAllText(state, Before);
+
+        // The same change as a PPF, an xdelta, in a zip, and as a patched disc that also moved the file: always the same package.
+        void Change(byte[] exe) { exe[2100] ^= 0xff; exe[2101] ^= 0xff; }
+        void Area(byte[] file) { file[5000] = 1; file[10000] = 2; }
+        var changed = MadeUpDisc.Game(0, Change, Area);
+        var moved = MadeUpDisc.Game(2, Change, Area);
+        controller.Commit(GameAdapter.AddId, On(Put("Trange_Tale v2.ppf", MadeUpDisc.Ppf(plain, changed))));
+        Check(controller.Snapshot.Values[GameAdapter.AddId].GetString() == "" && adapter.Definition.Options.Single(row => row.Id == GameAdapter.PlayId).Choices!.Single(choice => choice.Value == Now()).Label == "Trange Tale v2", "an added patch is chosen, by its name");
+        Check(adapter.CheckReady(profile, controller.Snapshot.Values) is { Ready: false } wait && wait.Summary.Contains("being prepared") && adapter.PendingCheck(profile, controller.Snapshot.Values) is not null, "it is prepared first");
+        await Prepare();
+        Check(adapter.PendingCheck(profile, controller.Snapshot.Values) is null && adapter.CheckReady(profile, controller.Snapshot.Values) is { Ready: true } go && go.Summary.Contains("Trange Tale v2"), "then it can be played");
+        var first = Manifest();
+        var expected = $"offset = {27 * 2352}\n";
+        Check(first.Contains(expected) && first.Contains($"offset = {29 * 2352}\n") && first.Split("[[overlay]]").Length == 3 && first.Split("[[patch]]").Length == 2 && first.Contains("address = 0x80010034") && first.Contains(Convert.ToHexString(SHA256.HashData(plain)).ToLowerInvariant()), "two sectors and one piece of the program: " + first);
+        Check(!Directory.Exists(Path.Combine(folder, "mods", "making")), "nothing is left behind");
+        string Same(string text) => string.Join('\n', text.Split('\n').Where(line => !line.StartsWith("id = \"hack.") && !line.StartsWith("name = ")));
+        var id = Now();
+        foreach (var (name, bytes) in new[] { ("two.xdelta", MadeUpDisc.Delta(plain, changed)), ("three.xdelta", MadeUpDisc.Delta(plain, moved)),
+            ("one file.xdelta", MadeUpDisc.Delta(plain.Concat(new byte[4 * 2352]).ToArray(), changed.Concat(new byte[4 * 2352]).ToArray())) })
+        {
+            controller.Commit(GameAdapter.AddId, On(Put(name, bytes)));
+            Check(await Prepare() == "" && Same(Manifest()) == Same(first), name + " makes the same package");
+        }
+        var zip = Path.Combine(root, "four.zip");
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        {
+            using (var note = new StreamWriter(archive.CreateEntry("readme.txt").Open())) note.Write("made up");
+            using var patch = archive.CreateEntry("in/Four.ppf").Open();
+            patch.Write(MadeUpDisc.Ppf(plain, MadeUpDisc.Game(0, Change)));
+        }
+        controller.Commit(GameAdapter.AddId, On(zip));
+        Check(await Prepare() == "" && Manifest().Contains("name = \"Four\"") && !Manifest().Contains("[[overlay]]"), "a patch inside a zip");
+        controller.Commit(GameAdapter.AddId, On(MadeUpDisc.Write(Path.Combine(root, "Patched disc"), moved)));
+        Check(await Prepare() == "" && Same(Manifest()) == Same(first), "a disc that is already patched");
+
+        // Going back and forth
+        controller.Commit(GameAdapter.PlayId, On(id));
+        var settings = Path.Combine(folder, "settings.toml");
+        var said = File.ReadAllText(state);
+        Check(said.StartsWith(Before.TrimEnd()) && said.Contains($"package_id = \"{id}\"\nid = \"hack\"\nenabled = true") && said.Split("hack.").Length == 3, "only this one is on, other mods stay: " + said);
+        Check(File.ReadAllText(settings).Contains("\"saves/hacks/trange-tale-v2-") && NativeConfig.CardPath(folder, 1).Contains("trange-tale-v2-"), "with saves of its own");
+        Check(adapter.PendingCheck(profile, controller.Snapshot.Values) is null, "made once");
+        File.WriteAllText(state, Before);
+        adapter.BuildLaunchPlan(profile, controller.Snapshot.Values, false);
+        Check(File.ReadAllText(state) == said, "the choice is checked again before the start");
+        var rows = adapter.CheckOptions(profile, controller.Snapshot.Values);
+        Check(rows.Options["comfort.descriptions"].Contains("Trange Tale v2") && rows.Notes[GameAdapter.PlayId].Contains("Descriptions") && !rows.Options.ContainsKey("game.buttons"), "what needs the English texts is off with an unknown patch, and the page lists it");
+        running = true;
+        Check(Fails(() => controller.Commit(GameAdapter.PlayId, On("original")), "a change while the game runs").Contains("Close the game"), "not while the game runs");
+        running = false;
+        // A hack the launcher knows only turns off what it brings itself.
+        var list = Path.Combine(root, "hack-data", GameAdapter.GameId, "hacks", "hacks.json");
+        var listed = File.ReadAllText(list);
+        File.WriteAllText(list, listed.Replace("\"unknown\"", "\"hack\"").Replace("\"Own\": null", "\"Own\": \"game.buttons\""));
+        var known = new LauncherController(Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)));
+        rows = Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)).CheckOptions(profile, known.Snapshot.Values);
+        Check(rows.Options["game.buttons"].Contains("brings this itself") && !rows.Options.ContainsKey("comfort.descriptions") && rows.Notes[GameAdapter.PlayId].Contains("Off while you play it: Yes and back buttons."), "a known hack: " + rows.Notes[GameAdapter.PlayId]);
+        File.WriteAllText(list, listed);
+        // A copy of the disc in one file, for the translations with a program of their own.
+        var copy = Path.Combine(root, "copy.bin");
+        var ask = FileQuestions.Save;
+        FileQuestions.Save = (_, _, _, _, _) => Task.FromResult<string?>(copy);
+        var said2 = await adapter.Tools.Single(tool => tool.Id == "disc.copy").RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default));
+        FileQuestions.Save = ask;
+        Check(said2!.Succeeded && File.ReadAllBytes(copy).AsSpan().StartsWith(plain) && new FileInfo(copy).Length > plain.Length, "the disc copied into one file: " + said2.Message);
+        controller.Commit(GameAdapter.PlayId, On("original"));
+        Check(File.ReadAllText(state) == Before && !File.ReadAllText(settings).Contains("hacks") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "the original game has everything back: " + File.ReadAllText(state));
+        File.WriteAllText(settings, "settings_format = 2\n[memcard]\ndir = \"D:/my cards\"\n");
+        controller = new(adapter);
+        controller.Commit(GameAdapter.PlayId, On(id));
+        Check(File.ReadAllText(settings).Contains("\"D:/my cards/hacks/trange-tale-v2-"), "a card folder of the player's own is the base");
+        controller.Commit(GameAdapter.PlayId, On("original"));
+        Check(File.ReadAllText(settings).Contains("\"D:/my cards\""), "and comes back");
+
+        // Another start of the launcher, another copy of the game: the patch is kept, the download is not needed.
+        File.Delete(Path.Combine(root, "Trange_Tale v2.ppf"));
+        var second = NewGame("hack-game-2");
+        adapter = Adapter(second, "hack-data", game: MadeUpDisc.GameToml(plain));
+        controller = new(adapter);
+        controller.Commit(GameAdapter.FolderId, On(second));
+        controller.Commit(GameAdapter.PlayId, On(id));
+        Check(await Prepare() == "" && Hacks.Made(second, id), "made again for a new copy of the game");
+        var context = new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default);
+        Check((await adapter.Tools.Single(tool => tool.Id == "hack.remove").RunForResultAsync(context))!.Succeeded, "it can be removed");
+        controller = new(adapter);
+        Check(Now() == "original" && !Hacks.Made(second, id) && adapter.Definition.Options.Single(row => row.Id == GameAdapter.PlayId).Choices!.All(choice => choice.Value != id), "and is gone everywhere");
+
+        // What cannot work is said in words, and nothing changes.
+        string Refuse(string name, byte[] bytes) => Fails(() => controller.Commit(GameAdapter.AddId, On(Put(name, bytes))), name);
+        Check(Refuse("notes.txt", "just words"u8.ToArray()).Contains("not a patch"), "not a patch");
+        var pieces = Path.Combine(root, "pieces.zip");
+        using (var archive = ZipFile.Open(pieces, ZipArchiveMode.Create)) { using var piece = archive.CreateEntry("resources/AREAD157.EMI.xdelta").Open(); piece.Write(MadeUpDisc.Delta(plain, changed)); }
+        Check(Fails(() => controller.Commit(GameAdapter.AddId, On(pieces)), "patches for single files").Contains("Uncut page"), "patches for single files");
+        Check(Refuse("packed.rar", "Rar!...."u8.ToArray()).Contains(".rar"), "a .rar");
+        Check(Fails(() => controller.Commit(GameAdapter.AddId, On(MadeUpDisc.Write(Path.Combine(root, "eu-disc"), MadeUpDisc.Track("SLES_111.11")))), "a European disc").Contains("American"), "a disc of another country");
+        Check(Now() == "original", "nothing was chosen");
+        async Task Bad(string name, byte[] bytes, string says)
+        {
+            controller.Commit(GameAdapter.AddId, On(Put(name, bytes)));
+            var why = await Prepare();
+            var ready = adapter.CheckReady(profile, controller.Snapshot.Values);
+            Check(why.Contains(says) && !ready.Ready && ready.Summary.Contains(says) && !Hacks.Made(second, Now()) && !Directory.Exists(Path.Combine(second, "mods", "making")), $"{name}: {why}");
+        }
+        await Bad("other.xdelta", MadeUpDisc.Delta(MadeUpDisc.Game(0, null, file => Array.Fill(file, (byte)9)), MadeUpDisc.Game(0, Change, file => Array.Fill(file, (byte)9))), "another version of the disc");
+        await Bad("nothing.xdelta", MadeUpDisc.Delta(plain, plain), "changes nothing");
+        var broken = MadeUpDisc.Delta(plain, changed);
+        await Bad("cut.xdelta", broken[..(broken.Length / 2)], "damaged");
+        var chd = Path.Combine(root, "hack.chd");
+        File.WriteAllBytes(chd, MadeUpDisc.Chd(plain.Length / 2352));
+        controller.Commit(GameAdapter.DiscId, On(chd));
+        Check(adapter.CheckReady(profile, controller.Snapshot.Values).Summary.Contains("CHD"), "a CHD cannot be used for this");
     }
 
     // ---- controllers: input.ini and the deadzone in settings.toml
@@ -346,7 +488,7 @@ try
         var context = new LauncherToolContext(profile, adapter.ReadSettings(profile).Values, null, null, default);
         LauncherTool Tool(string id) => adapter.Tools.Single(tool => tool.Id == id);
         var card = Path.Combine(folder, "saves", "card1.mcd");
-        Check(adapter.Tools.Count == 5 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
+        Check(adapter.Tools.Count == 6 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
         Directory.CreateDirectory(Path.GetDirectoryName(card)!);
         var old = PlayStationMemoryCard.Blank().ToBytes();
         old[5 * 8192] = 7;   // something to recognise it by

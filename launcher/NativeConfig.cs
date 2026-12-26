@@ -87,7 +87,7 @@ public static class NativeConfig
     /// The edits that make the files say <paramref name="after"/>. Every option is written, also the ones at their default,
     /// because the toolkit's own defaults are not this game's. <c>Changed</c>: the player changed something, not only filled in.
     /// </summary>
-    public static (IReadOnlyList<FileEdit> Edits, bool Changed) Plan(string folder, GameOptions options, IReadOnlyDictionary<string, JsonElement> before, IReadOnlyDictionary<string, JsonElement> after)
+    public static (IReadOnlyList<FileEdit> Edits, bool Changed) Plan(string folder, GameOptions options, IReadOnlyDictionary<string, JsonElement> before, IReadOnlyDictionary<string, JsonElement> after, string? hackSaves = null)
     {
         var edits = new List<FileEdit>();
         var changed = false;
@@ -115,6 +115,12 @@ public static class NativeConfig
             else if (text.Length == 0) settings.Remove(section, key);
             else settings.Set(section, key, entry.IsSwitch ? TomlValue.Of(text == "true") : !entry.Number ? TomlValue.Of(text) : Number(entry, text));
         }
+        // A hack has a save folder of its own, below the ordinary one.
+        var written = settings.Get("memcard", "dir") is { Kind: TomlKind.String, Text.Length: > 0 } set ? set.Text : null;
+        var ordinary = written is null ? null : HackFolder.Replace(written, "");
+        var wanted = hackSaves is not null ? $"{ordinary ?? "saves"}/hacks/{hackSaves}" : ordinary == "saves" && ordinary != written ? null : ordinary;
+        if (wanted is null && written is not null) settings.Remove("memcard", "dir");
+        else if (wanted is not null && wanted != written) settings.Set("memcard", "dir", TomlValue.Of(wanted));
         Add(SettingsFile, settingsBytes, settingsRevision, settings.ToBytes());
         if (options.All.Any(entry => entry.Store == GameOptions.Store.Game)) Add(GameFile, gameBytes, gameRevision, game.ToBytes());
 
@@ -130,6 +136,8 @@ public static class NativeConfig
         }
         return (edits, changed);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$");
 
     private static TomlValue Number(GameOptions.Entry entry, string text)
     {

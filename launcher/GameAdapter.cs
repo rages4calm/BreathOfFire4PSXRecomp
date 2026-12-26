@@ -15,7 +15,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public const string FolderId = "game.folder", DiscId = "disc.path";
     private const string DiscPage = "Disc";
     public static readonly ProfileDescriptor Original = new("original", "USA", "original");
-    private static readonly string[] LauncherKeys = { FolderId, DiscId };
+    private static readonly string[] LauncherKeys = { FolderId, DiscId, PlayId };
 
     private readonly GameOptions options;
     private readonly DiscCheck disc;
@@ -31,10 +31,14 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public GameAdapter(string? dataRoot = null, string? gameFolder = null) : this(Prepare(dataRoot, gameFolder), GameOptions.Load(), GameOptions.Resource("game.toml")) { }
 
     internal GameAdapter((string Root, string Folder) startup, GameOptions options, string gameToml)
-        : base(BuildDefinition(startup.Root, startup.Folder, options), new[] { Original }, startup.Root)
+        : this(startup, options, gameToml, new Hacks(Path.Combine(startup.Root, GameId, "hacks"))) { }
+
+    private GameAdapter((string Root, string Folder) startup, GameOptions options, string gameToml, Hacks hacks)
+        : base(BuildDefinition(startup.Root, startup.Folder, options, hacks), new[] { Original }, startup.Root)
     {
         StartupFolder = startup.Folder;
         this.options = options;
+        this.hacks = hacks;
         disc = new(gameToml, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")), Path.Combine(DataRoot, GameId, "disc"));
     }
 
@@ -62,18 +66,20 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         folder is { Length: > 0 } && Path.IsPathFullyQualified(folder) && File.Exists(Path.Combine(folder, GameProcess.Marker));
     private static bool Usable(string? folder) => folder is { Length: > 0 } && Path.IsPathFullyQualified(folder) && Directory.Exists(folder);
 
-    private static GameDefinition BuildDefinition(string root, string folder, GameOptions options)
+    private static GameDefinition BuildDefinition(string root, string folder, GameOptions options, Hacks hacks)
     {
         var rows = new List<OptionDefinition>
         {
             OptionDefinition.FilePath(DiscId, DiscPage, "Your disc", "", PathPicker.File("PlayStation discs", "cue", "bin", "chd"), "Breath of Fire IV (USA). It is only read, never changed."),
             OptionDefinition.FolderPath(FolderId, DiscPage, "Game folder", folder, "The folder holding the game. Normally already set."),
         };
+        rows.AddRange(HackRows(hacks));
         rows.AddRange(options.All.Select(entry => entry.Row));
         rows.AddRange(NativeConfig.KeyRows());
         var intros = new Dictionary<string, string>(options.Intros, StringComparer.Ordinal)
         {
             [DiscPage] = "The game needs your own PlayStation disc as a file: a .cue with its .bin files, or a .chd.",
+            [HackPage] = "Play the game with someone's hack or in another language. You bring the file; the launcher makes it ready from your own disc.",
             [NativeConfig.KeysPage] = "The keys that stand in for the PlayStation buttons. A controller has its own page.",
         };
         return new(GameId, "Breath of Fire\u00A0IV", "PlayStation recomp port", rows, Branding: Look.Theme) { SectionIntros = intros };
@@ -112,6 +118,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (HoldsGame(StartupFolder) && !HoldsGame(folder)) folder = StartupFolder;
         values[FolderId] = OptionValue.From(folder);
         values[DiscId] = OptionValue.From(Text(stored.Values, DiscId) ?? "");
+        values[PlayId] = OptionValue.From(hacks.Find(Text(stored.Values, PlayId))?.Id ?? Unchanged);
         if (Usable(folder)) FollowDeadzone(profile, folder);
         var native = "none";
         readProblem = null;
@@ -142,6 +149,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     public override void ApplySettings(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values, string expectedRevision)
     {
+        values = TakeIn(values);
         var errors = OptionValidation.Validate(Definition, values).Concat(ValidateCustom(profile, values)).ToArray();
         if (errors.Length > 0) throw new SettingsValidationException(errors);
         Directory.CreateDirectory(ProfileDirectory(profile));
@@ -162,10 +170,12 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         // A different game folder: save the choice only. Its own settings are read from it next, not overwritten with these.
         if (!SamePath(folder, Text(current.Values, FolderId))) { WriteJson(); return; }
         var (edits, changed) = readProblem is not null || !Usable(folder) ? (Array.Empty<FileEdit>(), values.Any(pair => !LauncherKeys.Contains(pair.Key) && !Same(pair.Value, current.Values[pair.Key])))
-            : NativeConfig.Plan(folder, options, current.Values, values);
+            : NativeConfig.Plan(folder, options, current.Values, values, Playing(values)?.SaveFolder);
+        changed |= !Same(values[PlayId], current.Values[PlayId]);
         if (changed) RequireWritable(folder, "changing its settings here");
         // Only filling in defaults can wait: choosing a disc works while the game runs.
         else if (!HoldsGame(folder) || GameProcess.IsRunning(folder)) edits = Array.Empty<FileEdit>();
+        if (changed && SelectionEdit(folder, Playing(values)?.Id) is { } selection) edits = edits.Append(selection).ToArray();
         Commit(edits, WriteJson);
     }
 
@@ -209,6 +219,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
             if (options.Reason(entry, values) is { } reason) answer.Disable(entry.Id, reason);
         foreach (var (id, note) in notes) answer.Note(id, note);
         if (Text(values, DiscId) is { Length: > 0 } path) answer.Note(DiscId, disc.Look(path).Message);
+        CheckHackOptions(answer, values);
         return answer;
     }
 
@@ -217,7 +228,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public string? PendingCheck(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values)
     {
         var verdict = disc.Look(Text(values, DiscId));
-        if (verdict is not { Kind: DiscCheck.Kind.NotChecked, Track: { } track }) return null;
+        if (verdict is not { Kind: DiscCheck.Kind.NotChecked, Track: { } track }) return PendingHack(values, verdict);
         var file = new FileInfo(track.FilePath);
         return $"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{track.Offset}";
     }
@@ -226,6 +237,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         if (disc.Look(Text(values, DiscId)).Track is { } track)
             await disc.CheckAsync(track, progress is null ? null : new Forward(progress, "Checking your disc…"), cancellationToken).ConfigureAwait(false);
+        MakeHack(values, disc.Look(Text(values, DiscId)), progress, cancellationToken);
     }
 
     private sealed class Forward(IProgress<OperationProgress> to, string words) : IProgress<double>
@@ -238,7 +250,9 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var verdict = disc.Look(Text(values, DiscId));
         if (!HoldsGame(Text(values, FolderId))) return new(false, "Choose the game folder to begin.") { Choose = verdict.Playable ? new[] { FolderId } : new[] { FolderId, DiscId } };
         if (!verdict.Playable) return new(false, verdict.Message) { Choose = verdict.Kind == DiscCheck.Kind.NotChecked ? Array.Empty<string>() : new[] { DiscId } };
-        return new(true, readProblem is null ? verdict.Message : verdict.Message + " " + readProblem);
+        if (HackNotReady(values, verdict) is { } reason) return new(false, reason);
+        var message = Playing(values) is { } entry ? $"You are playing {entry.Name}. {verdict.Message}" : verdict.Message;
+        return new(true, readProblem is null ? message : message + " " + readProblem);
     }
 
     public override LaunchPlan BuildLaunchPlan(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values, bool resume)
@@ -248,6 +262,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (!ready.Ready) throw new InvalidOperationException(ready.Summary);
         var folder = Text(values, FolderId)!;
         CheckWritable(folder);
+        // Someone may have put another copy of the game in place since the choice was made.
+        if (!GameProcess.IsRunning(folder) && SelectionEdit(folder, Playing(values)?.Id) is { } selection) Commit(new[] { selection }, () => { });
         // The folder is named, so that nothing in the environment (RECOMP_DATA_DIR, RecompLauncher's own) sends the game to other settings and saves than these.
         var arguments = new[] { "--no-launcher", "--disc", disc.Look(Text(values, DiscId)).Mount!, "--data-dir", folder };
         return new(Path.Combine(folder, GameProcess.ExeName), folder, arguments, new Dictionary<string, string> { ["BOF4_LOG"] = "1" });

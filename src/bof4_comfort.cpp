@@ -1,5 +1,5 @@
 /* The game made easier or quicker, one switch for each part: random battles, experience, money, the pace of battles and of
- * people's talk, what it tells about an enemy, where the menu saves.
+ * people's talk, what it tells about an enemy, where the menu saves, the order in the bag.
  *
  * Which bytes hold these numbers is from the documentation of bof4-recomp. */
 #include <algorithm>
@@ -18,6 +18,9 @@ constexpr uint32_t kWon = 0x801CCA50, kFade = 0x8011C99E;        /* a won battle
 constexpr uint32_t kExp = 0x8011DF48, kZenny = 0x8011DF4C;       /* what the battle gives */
 constexpr uint32_t kShare = 0x801CDDB0, kShares = 0x801C8390;    /* shares the experience out; one word for each of six places */
 constexpr uint32_t kRyu = 0x8011A958, kFouLu = kRyu + 6 * 0x98;  /* their experience. The one who is away gets a share at once, never less than 1 */
+constexpr uint32_t kParty = 0x8011DFA4, kMembers = 0x8011DEDC;   /* who is in the party, whether fighting or waiting; how many */
+constexpr uint32_t kSaved = 0x8011A94C, kRecord = 0x98;          /* the characters: +0xA the level, +0x12 their state, 0x8000 is down */
+constexpr uint32_t kLess = 0x801D0AA0;                 /* a lower level learns more: for 0 to 5 levels below the highest */
 constexpr uint32_t kMost = 9999999;                    /* the most experience a member can have */
 
 constexpr uint32_t kMode = 0x80114850, kPhase = 0x8011DED4;      /* 5 is a battle; what the battle is doing */
@@ -46,7 +49,7 @@ struct Choice {
     }
 };
 Choice s_battles{"comfort.encounters"}, s_exp{"comfort.exp"}, s_zenny{"comfort.zenny"}, s_pace{"comfort.battle_speed"}, s_text{"comfort.text_speed"},
-    s_enemy{"comfort.enemy_hp"}, s_save{"comfort.save"};
+    s_enemy{"comfort.enemy_hp"}, s_save{"comfort.save"}, s_fallen{"comfort.share"}, s_bag{"comfort.bag"};
 
 /* Fewer battles: only every second or fourth step of the leader counts. More: a step counts two or four times. */
 int count_step(CPUState *cpu) {
@@ -73,17 +76,43 @@ int won(CPUState *) {
     return 0;
 }
 
+/* Whoever is down gets what they would have as one of those standing. Not when one alone takes it all, which a piece of
+ * equipment can do. */
+void teach_the_fallen() {
+    const int members = std::min<int>(psx_mod_read_byte(kMembers), 6);
+    struct { uint32_t level; bool down; } who[6];
+    uint32_t top = 0, share = 0, weight = 0;
+    const auto less = [&](uint32_t level) { return psx_mod_read_byte(kLess + (level > top ? 0 : std::min(top - level, 5u))); };
+    for (int i = 0; i < members; i++) {
+        const uint8_t id = psx_mod_read_byte(kParty + i);
+        if (id > 6) return;
+        const uint32_t record = kSaved + id * kRecord;
+        who[i] = {psx_mod_read_byte(record + 0xA), (psx_mod_read_half(record + 0x12) & 0x8000) != 0};
+        if (!who[i].down) top = std::max(top, who[i].level);
+    }
+    for (int i = 0; i < members; i++) {
+        if (who[i].down) continue;
+        const uint32_t got = psx_mod_read_word(kShares + 4 * i);
+        if (!got) return;
+        share = got, weight = less(who[i].level);
+    }
+    if (!weight) return;
+    for (int i = 0; i < members; i++)
+        if (who[i].down) psx_mod_write_word(kShares + 4 * i, share * less(who[i].level) / weight);
+}
+
 /* The shares are worked out from what the battle gives as shipped and multiplied afterwards: the game's own sum has no room
  * for more than about 200000. */
 int share(CPUState *cpu) {
     const uint32_t times = kTimes[s_exp.now()], all = psx_mod_read_word(kExp);
-    if (times == 1) return 0;
+    if (times == 1 && !s_fallen.now()) return 0;
     if (!times) return 1;                              /* the shares are 0 already */
     const uint32_t away[] = {kRyu, kFouLu}, had[] = {psx_mod_read_word(kRyu), psx_mod_read_word(kFouLu)};
     const auto more = [times](uint32_t n) { return (uint32_t)std::min<uint64_t>((uint64_t)n * times, kMost); };
     psx_mod_write_word(kExp, (all + times - 1) / times);
     func_override_call_original(cpu);
     psx_mod_write_word(kExp, all);
+    if (s_fallen.now()) teach_the_fallen();
     for (uint32_t at = kShares; at < kShares + 24; at += 4) psx_mod_write_word(at, more(psx_mod_read_word(at)));
     for (int i = 0; i < 2; i++)
         if (const uint32_t has = psx_mod_read_word(away[i]); has > had[i]) psx_mod_write_word(away[i], std::min(had[i] + more(has - had[i]), kMost));
@@ -156,6 +185,31 @@ int place(CPUState *cpu) {
     return 1;
 }
 
+/* The bag in order, done as the menu, a shop or a battle opens, before anything points at a place in it. A weapon's kind says
+ * whose it is, an armor's whether it is a robe. Accessories and plain things stand in the game's own order. */
+void sort_bag() {
+    struct Table { uint32_t bag, rows, size, power; };
+    static const Table kTables[] = {{0x8011AD98, 0, 0, 0}, {0x8011AF98, 0x8019A154, 14, 8}, {0x8011B198, 0x8019A624, 12, 6}, {0x8011B398, 0, 0, 0}};
+    for (const Table &table : kTables) {
+        struct Thing { uint8_t id, count; int kind, power; } things[128];
+        int n = 0;
+        for (uint32_t i = 0; i < 128; i++) {
+            const uint8_t id = psx_mod_read_byte(table.bag + 2 * i);
+            if (!id) continue;
+            const uint32_t row = table.rows + id * table.size;
+            things[n++] = {id, psx_mod_read_byte(table.bag + 2 * i + 1), table.rows ? psx_mod_read_byte(row + 2) : 0, table.rows ? psx_mod_read_half(row + table.power) : 0};
+        }
+        std::stable_sort(things, things + n, [](const Thing &a, const Thing &b) {
+            return a.kind != b.kind ? a.kind < b.kind : a.power != b.power ? a.power > b.power : a.id < b.id;
+        });
+        for (int i = 0; i < 128; i++) {
+            const uint8_t id = i < n ? things[i].id : 0, count = i < n ? things[i].count : 0;
+            if (psx_mod_read_byte(table.bag + 2 * i) != id) psx_mod_write_byte(table.bag + 2 * i, id);
+            if (psx_mod_read_byte(table.bag + 2 * i + 1) != count) psx_mod_write_byte(table.bag + 2 * i + 1, count);
+        }
+    }
+}
+
 /* The first words of each: this code is loaded from the disc when it is needed, and other code can stand in its place. */
 constexpr uint32_t kCountStepIs[] = {0x3C028011, 0x944272AA, 0x27BDFFE8, 0xAFB00010}, kShareIs[] = {0x00003021, 0x3C028012, 0x2444DED4, 0x90830008},
                    kWonIs[] = {0x27BDFFE0, 0xAFBF001C, 0xAFB20018, 0xAFB10014}, kClockIs[] = {0x3C028012, 0x2445A94C, 0x8CA70444, 0x240203E7},
@@ -163,6 +217,10 @@ constexpr uint32_t kCountStepIs[] = {0x3C028011, 0x944272AA, 0x27BDFFE8, 0xAFB00
                    kPlaceIs[] = {0x27BDFFD8, 0x24020805, 0xA7A20000, 0x3402FFFF};
 
 int begins(CPUState *) {
+    static uint32_t was = 0;
+    const uint32_t mode = psx_mod_read_half(kMode);
+    if (mode != was && s_bag.now() && (mode == 3 || mode == 5 || mode == 7)) sort_bag();        /* the menu, a battle, a shop */
+    was = mode;
     if (pace() > 1) psx_mod_set_guest_cycle_scale_gate(1);
     return 0;
 }

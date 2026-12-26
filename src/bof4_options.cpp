@@ -176,6 +176,37 @@ struct FirstSettings {
     }
 } g_first_settings;
 
+/* What the launcher put over the disc: the package named hack.* that is on. Read once, like the toolkit does. Its description
+ * says what it is and then the options it brings itself: "hack game.buttons". */
+struct Hack {
+    std::string name, own;
+    int kind = 0;                       /* 0 none, 1 translation or unknown, 2 hack */
+};
+const Hack &hack() {
+    static const Hack found = [] {
+        const std::string mods = std::string(bof4_folder()) + "mods/";
+        const auto quoted = [](const std::string &line) {
+            const auto a = line.find('"'), b = line.rfind('"');
+            return a == std::string::npos || a == b ? std::string() : line.substr(a + 1, b - a - 1);
+        };
+        Hack h;
+        std::string line, id, on;
+        for (std::ifstream in(std::filesystem::u8path(mods + "state.toml")); std::getline(in, line);) {
+            line = trimmed(line);
+            if (line.rfind("[[", 0) == 0) id.clear();
+            else if (line.rfind("package_id", 0) == 0) id = quoted(line);
+            else if (line.rfind("enabled", 0) == 0 && line.find("true") != std::string::npos && id.rfind("hack.", 0) == 0) on = id;
+        }
+        if (on.empty() || on.find('/') != std::string::npos) return h;
+        std::ifstream in(std::filesystem::u8path(mods + "installed/" + on + "/1.0.0/manifest.toml"));
+        while (std::getline(in, line) && line.rfind("[[", 0) != 0) {
+            if (line.rfind("name", 0) == 0) h.name = quoted(line);
+            if (line.rfind("description", 0) == 0) { h.own = " " + quoted(line) + " "; h.kind = h.own.rfind(" hack ", 0) == 0 ? 2 : 1; }
+        }
+        return h;
+    }();
+    return found;
+}
 }  // namespace
 
 extern "C" {
@@ -203,6 +234,11 @@ const Bof4Option *bof4_option_find(const char *id) {
         if (!std::strcmp(o.id, id)) return &o;
     return nullptr;
 }
+const char *bof4_hack_name(void) { return hack().name.c_str(); }
+int bof4_hack_blocks(const Bof4Option *o) {
+    const Hack &h = hack();
+    return h.kind && (h.own.find(std::string(" ") + o->id + " ") != std::string::npos || o->clash == 2 || (o->clash == 1 && h.kind == 2) || (o->clash == 3 && h.kind == 1));
+}
 int bof4_page_count(void) { return (int)(sizeof kPages / sizeof *kPages); }
 const char *bof4_page_label(int page) { return kPages[page][0]; }
 const char *bof4_page_about(int page) { return kPages[page][1]; }
@@ -218,7 +254,7 @@ const char *bof4_option_get(const char *id) {
 
 int bof4_option_index(const char *id) {
     const Bof4Option *o = bof4_option_find(id);
-    return o ? index_of(*o, bof4_option_get(id)) : 0;
+    return o ? index_of(*o, bof4_hack_blocks(o) ? o->def : bof4_option_get(id)) : 0;
 }
 
 int bof4_option_set(const char *id, const char *value) {

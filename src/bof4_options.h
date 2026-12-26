@@ -14,11 +14,15 @@ typedef struct Bof4Option {
     int count;
     const char *when, *when_values; /* only of use while option `when` has one of these values ("a|b") */
     int stick;                      /* 1: the stick's dead zone, 0 to 32767: chosen in percent, and other values are the player's own */
+    int clash;                      /* stays at its default while playing: 1 a hack, 2 any hack or translation, 3 a translation */
 } Bof4Option;
 
 int bof4_option_count(void);
 const Bof4Option *bof4_option(int index);
 const Bof4Option *bof4_option_find(const char *id);
+/* The hack or translation the launcher switched on (mods/state.toml), or "" for the original game. */
+const char *bof4_hack_name(void);
+int bof4_hack_blocks(const Bof4Option *option);
 int bof4_page_count(void);
 const char *bof4_page_label(int page);
 const char *bof4_page_about(int page);
@@ -26,7 +30,7 @@ const char *bof4_page_about(int page);
 /* The game's own options (own == 1). The value is the text in bof4.ini, or the default. */
 const char *bof4_option_get(const char *id);
 int bof4_option_set(const char *id, const char *value);  /* 1 = saved; 2 = only until the game ends, bof4.ini cannot be written; 0 = not a value of this option */
-/* The place of the value in the option's list of choices: 0 is off for a bool. For the game's code, which
+/* The place of the value in the option's list of choices: 0 is off for a bool. An option the hack of today clashes with is at its default. For the game's code, which
  * asks every frame: `generation` changes whenever any value does. */
 int bof4_option_index(const char *id);
 extern volatile unsigned bof4_options_generation;

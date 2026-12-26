@@ -106,6 +106,7 @@ int choice_of(const Bof4Option &o, const std::string &value) {
     return -1;
 }
 bool usable(const Bof4Option &o) {
+    if (bof4_hack_blocks(&o)) return false;
     if (!o.when) return true;
     const Bof4Option *other = bof4_option_find(o.when);
     const std::string all = std::string("|") + o.when_values + "|";
@@ -159,7 +160,7 @@ void build() {
             const Bof4Option *o = bof4_option(i);
             if (o->page != m.page - 1) continue;
             Row r; r.kind = Row::OPTION; r.option = o; r.label = o->label; r.help = o->help; r.live = usable(*o);
-            const std::string value = value_of(*o);
+            const std::string value = bof4_hack_blocks(o) ? o->def : value_of(*o);
             const int at = choice_of(*o, value);
             r.value = at >= 0 ? o->labels[at] : o->stick ? std::to_string(percent(value)) + "%" : value;
             m.rows.push_back(r);
@@ -232,6 +233,7 @@ void paint(int fb_w, int fb_h) {
     fill(x, 0, 2, m.h, kEdge); fill(x + w - 2, 0, 2, m.h, kEdge); fill(x + 3, 0, 1, m.h, kLine); fill(x + w - 4, 0, 1, m.h, kLine);
     write(left, 8, "SETTINGS", kTitle, 2);
     if (m.restart) write(right - width("Restart to apply"), 12, "Restart to apply", kDim);
+    else if (const std::string playing = std::string(bof4_hack_name()).substr(0, (size_t)std::max(0, right - left - 144) / 8); !playing.empty()) write(right - width(playing), 12, playing, kDim);
     fill(x + 4, 30, w - 8, 1, kLine);
     /* tabs */
     g_tabs.clear();
@@ -268,7 +270,7 @@ void paint(int fb_w, int fb_h) {
     int help_h = slots ? kThumbH + 12 : kHelp;
     if (!slots && !m.rows.empty()) {                   /* room for the longest text of the page, and for a note under it */
         const Row &r = m.rows[m.row];
-        help = wrap(r.option && !r.live ? std::string("Needs \"") + bof4_option_find(r.option->when)->label + "\". " + r.help : r.help, across);
+        help = wrap(r.option && bof4_hack_blocks(r.option) ? std::string("Not with ") + bof4_hack_name() + (r.option->clash ? ": only for the original English game." : ", which brings this itself.") : r.option && !r.live ? std::string("Needs \"") + bof4_option_find(r.option->when)->label + "\". " + r.help : r.help, across);
         size_t most = help.size();
         for (const Row &other : m.rows) most = std::max(most, wrap(other.help, across).size());
         help_h = std::max(help_h, std::min(17 + 11 * (int)most, m.h - kHead - kFoot - 6 - 4 * kRow));

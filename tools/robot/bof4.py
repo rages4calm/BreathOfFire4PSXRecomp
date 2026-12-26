@@ -37,6 +37,7 @@ FIELD_FLAGS, STEPS_LEFT = 0x801172AA, 0x801172A7       # flag 0x2000: no random 
 ACTIONS, CAMERA_YAW = 0x80116D84, 0x8013818E           # which button does what; which way "up" is
 BOX = 0x8011DECC                                       # the open text box
 STORY = 0x8011B7D0                                     # one word of progress for each part of the story
+TENT = 0x21E                                           # inside the tent of a camp
 MENU_UP = 0x8011A94A                                   # bit 0: the compass is hidden, by a menu; or with bit 4 too, by the story
 SAVED, SAVED_SIZE = 0x8011A94C, 0x1700                 # what a save file holds after its 0x180-byte card header
 CHEST = 9                                               # the type of a person that is really a treasure chest
@@ -64,6 +65,7 @@ class Game:
         self.answer, self.asked = 0, []                         # which option play_on() picks when it has tried them all; what was asked
         self.wish = None                                        # the answer to give if it is on offer, as when asking a lift for a floor
         self.talks, self.quiz = {}, 0                           # which answers led where; 1 if the last talk has more to try, 2 for a chain
+        self.rested = None                                      # how far the story was when the party last rested in a tent
         self.work = Path(work).resolve()
         for name in ("cards", "data", "shots", "states"):
             (self.work / name).mkdir(parents=True, exist_ok=True)
@@ -913,6 +915,9 @@ class Game:
             elif s["mode"] == "battle":
                 self.fight()
                 end = max(end, self.frame + 3000)
+            elif s["menu"] and s["map"] == TENT and self.rested != self.story():     # Rest is the first line of the camp's menu: once for every step of the story
+                self.rested = self.story()
+                self.tap("CROSS", 4, 60)
             elif s["menu"] or s["mode"] == "menu":
                 self.tap("TRIANGLE", 4, 20)
             elif s["mode"] in ("shop", "inn", "manillo"):    # an inn ends at the save screen

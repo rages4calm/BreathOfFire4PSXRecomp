@@ -55,6 +55,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Transitions | **Original** · Quick | Quick makes the dark at doors and around the menu shorter. Scenes of the story keep their time. |
 | Descriptions | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
 | Save anywhere | **Off** · On | Save in the game's own menu works wherever that menu opens, not only on the world map. Save states work everywhere without this. |
+| Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons by who carries them, armor by kind, the strongest first, everything else in the game's own order. |
 | Reduce flashing | **Off** · On | Darkens the picture when a large part of it flashes. Lowers the risk for people sensitive to light, but cannot promise the game is safe. |
 | Colour filter | **None** · Red-blind (protanopia) · Green-blind (deuteranopia) · Blue-blind (tritanopia) · See as red-blind · See as green-blind · See as blue-blind | Moves colours that are hard to tell apart. The last three show others what it is like. |
 | Filter strength | 25% · 50% · 75% · **100%** | How far the colours are moved. |
@@ -82,10 +83,14 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 |---|---|---|
 | Random battles | None · A quarter · Half · **Original** · Twice · 4 times | How often enemies attack while you walk. Bosses and battles of the story always happen. |
 | Experience | None · **Original** · 2x · 4x · 8x · 16x | How much experience a battle gives. |
+| The fallen learn too | **Off** · On | Whoever is down when a battle is won gets experience as if they stood. The others get no less. Those who waited behind always learn, that is the game's own way. |
 | Zenny | None · **Original** · 2x · 4x · 8x · 16x | How much money a battle gives. |
 | Party health | **Original** · Full after every battle · Nobody falls | Full HP after every battle, or nobody can be knocked out at all. The few battles that the story decides keep their own rules. |
 | AP | **Original** · Never runs out | AP is always full, so magic, skills and dragon forms can be used without end, in battle and in the menu. |
 | Enemies | **Original** · Fall at one hit | Any hit of yours that hurts an enemy finishes it, bosses too. The few that the story keeps standing stay as they are. |
+| Used items | **Used up** · Stay in the bag | Whether an item is gone once it is used, in battle, in the menu and at the camp. What you sell, trade, plant or fish with is always gone. |
+| What enemies leave behind | **By chance** · Always | Always: a beaten enemy leaves everything it carries. |
+| Max stats | **Off** · On | In battle everyone has 999 power, defense, agility and wisdom. HP and AP stay, and the menu keeps showing the real numbers. Nothing of it goes into your save. |
 | Small games pay | **What you earn** · Always the most | The most game points, however well you do. Game points let Ryu's dragons grow. You still have to play to the end, and what else you win stays as it is. |
 
 ## Uncut

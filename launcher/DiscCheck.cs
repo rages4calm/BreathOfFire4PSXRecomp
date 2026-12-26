@@ -17,6 +17,8 @@ public sealed class DiscCheck
     public const string Wanted = "Breath of Fire IV (USA)";
     private readonly string serial;
     private readonly string[] sizes, sha1s;
+    /// <summary>The SHA-256 of the data track, which the packages made for hacks name.</summary>
+    public string Sha256 { get; }
     private readonly FileHashCache cache;
     private readonly string? repaired;
 
@@ -29,10 +31,14 @@ public sealed class DiscCheck
         serial = Regex.Match(gameToml, @"^id\s*=\s*""([^""]+)""", RegexOptions.Multiline).Groups[1].Value;
         string[] List(string key) => Regex.Matches(Regex.Match(gameToml, $@"^{key}\s*=\s*\[([^\]]*)\]", RegexOptions.Multiline).Groups[1].Value, "[0-9A-Fa-f]+").Select(match => match.Value.ToLowerInvariant()).ToArray();
         (sizes, sha1s) = (List("known_sizes"), List("known_sha1"));
+        Sha256 = List("known_sha256").FirstOrDefault() ?? "";
         if (serial.Length == 0 || sizes.Length == 0 || sha1s.Length == 0) throw new InvalidDataException("game.toml does not say which disc the game needs.");
     }
 
     private bool RightLength(long bytes) => sizes.Contains(bytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>The data track at the start of a longer file: some copies hold the whole disc in one .bin, and nothing says so when its .cue is gone.</summary>
+    private DiscTrack Cut(DiscTrack track) => track.Offset == 0 && !RightLength(track.Length) && sizes.Select(long.Parse).Where(size => size < track.Length).DefaultIfEmpty(0).Max() is > 0 and var size ? track with { Length = size } : track;
 
     /// <summary>Quick: a whole track is never read here, only looked up.</summary>
     public Verdict Look(string? path)
@@ -44,13 +50,14 @@ public sealed class DiscCheck
             if (disc.Chd is { } chd) return Chd(disc, chd);
             if (disc.DataTrack is not { } track || PlayStationDisc.Read(track) is not { } game) return Wrong("This is not a PlayStation disc.");
             if (game.Serial != serial) return Wrong(Other(game));
+            track = Cut(track);
             if (disc.Kind == DiscFileKind.Image && repaired is null) return Wrong("The .cue file that belongs to this .bin is missing. Put it in the same folder and choose it.");
-            if (!RightLength(track.Length)) return Wrong("This copy is not the size it should be. It is incomplete, or it was changed with a patch. The game needs an unchanged copy.");
+            if (!RightLength(track.Length)) return Wrong("This copy is not the size it should be. It is incomplete, or it was changed with a patch. The game needs an unchanged copy; a patched one goes on the page Hacks & languages.");
             if (cache.Find(track.FilePath, track.Offset, track.Length, FileHashKinds.Sha1) is not { } hashes)
                 return new(Kind.NotChecked, "Your disc has not been checked yet. The first check takes a moment.", disc.Path, track);
             if (sha1s.Contains(hashes.Sha1))
                 return new(Kind.Right, $"Your disc is right: {Wanted}.", disc.Kind == DiscFileKind.Image ? Cue(track.FilePath) : disc.Path);
-            return Wrong("This copy differs from the disc the game needs. It was changed with a patch, or it was not copied correctly.");
+            return Wrong("This is the right game, but the copy on this computer is not the same as the original disc. It went wrong while copying, or it was changed with a patch. Nothing is wrong with the disc itself: copy it again. A patched copy goes on the page Hacks & languages.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -65,7 +72,7 @@ public sealed class DiscCheck
         try { return DiscImage.Open(path); }
         catch (Exception error) when (repaired is not null && File.Exists(path) && error is DiscImageException or FileNotFoundException && Path.GetExtension(path).Equals(".cue", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(path) is { } folder && Directory.Exists(folder))
         {
-            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.bin").Where(file => RightLength(file.Length)))
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.bin").Where(file => RightLength(Cut(new(1, "", "", 0, file.Length)).Length)))
                 if (DiscImage.Open(file.FullName) is { DataTrack: { } track } found && PlayStationDisc.Read(track)?.Serial == serial) return found;
             throw;
         }
@@ -75,6 +82,8 @@ public sealed class DiscCheck
     private string Cue(string bin)
     {
         var text = $"FILE \"{bin}\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n";
+        // The whole disc in one file: the data ends where the second track begins.
+        if (new FileInfo(bin).Length is var all && Cut(new(1, "", "", 0, all)).Length is var data && data < all && data / DiscImage.RawSector is var end) text += $"  TRACK 02 MODE2/2352\n    INDEX 01 {end / 4500:D2}:{end / 75 % 60:D2}:{end % 75:D2}\n";
         if (!File.Exists(repaired) || File.ReadAllText(repaired) != text)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(repaired)!);

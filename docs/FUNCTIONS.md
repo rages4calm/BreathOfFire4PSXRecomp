@@ -288,7 +288,7 @@ cross, triangle and square in a row, three words wide and 11 high. The world map
 | `801AB140` | the master screen **(ours)** | masters only |
 | `801961B4`, `80196324` | work out everyone's strength again from level and equipment | equip, rest |
 | `801D91F0` | asked by the main menu, twice: may Save be chosen, and is it grey? 1 on the world map, 2 where one can rest **(ours)** | menu |
-| `80194AE8` | the bag: what kind, which one, how many. A negative number takes away **(ours)** | battle, shop |
+| `80194AE8` | the bag: what kind, which one, how many. A negative number takes away; 3 comes back when that was the last one. `801B3508` calls it for an item used in the menu, `801AB108` for the Aurum at a camp **(ours)** | battle, shop, menu |
 | `80194A5C` | where an item is in the bag. `0x8019BB4C` lists the five bags (plain, weapons, armor, accessories, key items), two bytes for each item: which, how many **(ours)** | battle, menu |
 
 ## Battle
@@ -334,6 +334,11 @@ again. +0xE6 is how well it takes a blade, a shot, magic and a dragon's attack, 
 One of the party (`0x801C79B8`, 0x1A4 bytes each, six places): byte 0, bit 0 the place is taken; +0xA4 who it is; +0xAE bit
 0x8000 down; +0xB0 health, +0xB4 AP, +0xB8 the AP that come back by resting; +0xD4 and +0xD8 the most of both. The saved
 record of each character (`0x8011A94C`, 0x98 bytes each) has health at +0x14, AP at +0x18, and the most at +0x38 and +0x3C.
+The numbers a battle works with are two blocks: now at +0xD4, before any magic at +0xF8; power, defense, agility and wisdom
+are at +0xA to +0x10 of a block. An enemy carries two things at +0x124 and +0x128 (kind, which) with the chance as a third
+byte: `801B7284` rolls when it falls, against 2, 4, 16, 32, 64, 128 or 256 in 256. `801D53CC` takes an item out of the bag
+as soon as it is chosen in battle and keeps its place at +0x188, to put it back when the choice is taken back **(ours)**.
+
 `801D8ECC` reads who is hit at +0xC of `0x8011E130` and the blow at +0x10, whose +0xC is the damage. An enemy with exactly
 1,000,000 health belongs to a fight that the story ends **(ours)**.
 
@@ -355,7 +360,8 @@ After the battle:
 | Function | What | Seen in |
 |---|---|---|
 | `801CCA50`, `801CCCC8`, `801CCD10` | experience: begin, show, count | battle |
-| `801CDDB0` | shares the experience out: who fought gets it at once, Ryu or Fou-Lu when away too, at least 1; the rest waits in six words at `801C8390` **(ours)** | battle |
+| `801CDAC0` | hands each character's copy back to the saved record and works the strength out again **(ours)** | battle |
+| `801CDDB0` | shares the experience out among all who are in the party and not down, those who wait behind too: weights 100 to 150 at `801D0AA0`, more for lower levels, into six words at `801C8390`. Ryu or Fou-Lu when away gets a share at once, at least 1 **(ours)** | battle |
 | `801CD518`, `801CD84C`, `801CD8AC` | money, then what the enemies dropped | battle |
 | `801956EC`, `80195358` | how much is missing to the next level; add experience to somebody | battle, special |
 
