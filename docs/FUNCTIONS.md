@@ -91,6 +91,8 @@ A jump, `801D7F8C` to `801D8324`, always goes three cells the way the ledge poin
 stepping stone (ground `0xE4`). `80153958` tells whether it ends on another storey. The step on to a ledge with the
 direction held is what starts it.
 
+Ryu's skill is a swing of his sword: `801EE954`, and `801EE804` finds what it hits **(ours)**.
+
 Cray's skill, `801EFC84`, is also what pushes a barrel: `801DB9D8` is the barrel rolling, `801DBED8` its stop.
 With two groups on one map, SELECT hands over to the other; the one that waits is kept at `0x8011B898`.
 
@@ -114,6 +116,31 @@ A map's data (`[80116BE8]`) starts with a list of pointers. Known so far: +0x00 
 things, +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts, +0x24 the map's own functions,
 +0x28 its function for every arrival, +0x2C where which enemies live, +0x38 ledges **(+0x14, +0x2C and +0x38 ours)**.
 
+### The commands of a script **(ours)**
+
+`801DC798` reads them from the object's pointer at +0xB0: one byte says what to do, the bytes behind it how. Below 0xC0
+the table at `0x801CC8CC` has the function, from 0xC0 on the one at `0x801CCB54`. A scene is several objects running
+their scripts at once; they wait for each other through one shared step number.
+
+| Byte | Length | What |
+|---|---|---|
+| `0D` | 3 | says this text of the map |
+| `46`, `0C` | 1 | waits for the text to be read |
+| `17`, `19 n`, `18 n`, `16 n n` | 1, 2, 2, 3 | the step number: one more; set it; wait for it |
+| `C0 n`, `C5 n n`, `C1`, `C2`, `C3` | 2, 3, 1, 1, 1 | waits so many ticks; one; seven; fifteen |
+| `0E n` | 2 | goes on n bytes from here |
+| `38` ... `3A n`; `38` ... `3B` | 1, 2, 1 | does this n times; for ever |
+| `39 n n` | 3 | jumps so many times |
+| `08`, `09` | 3 | this movement of the body |
+| `0F n` | 2 | calls function n of the map's own list |
+| `D0` to `D5`, `D6` | 3, 6 | turns to face something |
+| `03`, `11`, `20` to `23`, `2D` | 15, 7, 1 or 2, 10 | walks |
+| `40 n n` | 3 | plays this sound |
+| `5B`, `47` | 9 | goes to another map; asks for it to be loaded |
+| `89` | 2 | goes to the world map |
+| `70`, `92` | 2 | goes on with another script of the map (header +0x20, +0x0C) |
+| `02`, `C4`, `C6` to `CF` | 1 | the object is gone; the script ends |
+
 ## World map
 
 | Function | What | Seen in |
@@ -132,6 +159,8 @@ things, +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts
 | `801F1428` | Sarai: offers to the man who sells what he knows | broker only |
 | `801F0F7C` | Sandflier Valley: is something buried under this shovel? The list of places and finds is in the code **(ours)** | dig only |
 | `801F0E54`, `801F0F94` | the woods by Kyria: an apple on a stump brings a beast that leaves a trail; the first waits for the beast, the second lights up its tracks one after the other **(ours)** | stump; trail |
+| `801F3520`, `801F36A0` | the Golden Plains: a tick of the ride; the rider. UP rides, LEFT and RIGHT turn the camera. Steps to the next fight are at `0x801F7614` **(ours)** | plains |
+| `801F6224` | the Golden Plains: where a ride ends up, by the side it left from, or by the story within 4 units of thing 2 **(ours)** | plains |
 | `801F1160` | the woods: make one square of ground this bright **(ours)** | trail only |
 | `801F17BC` | the woods: dizzy from a rock on a rope, until the direction buttons have shaken it off **(ours)** | dizzy |
 | `801F0804` | Synesta: the child who plays tag. He looks two cells ahead and turns when the leader is within two cells of that point **(ours)** | tag only |
@@ -205,6 +234,14 @@ Phases 0, 4 and 6 (`801AA9D0`, `801AB520`, `801CC804`) have not been seen runnin
 | `801AF948`, `801BA12C`, `801BA1F0` | one tick of the numbers; of the effects | battle |
 | `801C37E8`, `801C38A8` | the health bars | battle |
 | `801D24E0` | end of a round: commands and guards are cleared | foulu |
+
+An enemy's own block (`0x801C6EC0`, 0x1C8 bytes each) has its agility at +0xE2: with much of it, it parries again and
+again. +0xE6 is how well it takes a blade, a shot, magic and a dragon's attack, +0xEA the eight elements: 0 and 1 weak,
+2 and 3 as usual, 4 and more strong; for holy (+0xEE) these begin at 4 and 6 instead **(ours)**.
+
+Skill 239 is Identify, which nobody learns in the English version. Its window comes with the spell's own file:
+`801E9868` draws it. `801953E4` and `80195550` draw the small signs before a skill and before an item; the port puts
+them there in place of the words **(ours)**.
 
 What enemies do:
 

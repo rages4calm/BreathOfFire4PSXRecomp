@@ -26,6 +26,8 @@ def main():
     a = p.parse_args()
     a.work.mkdir(parents=True, exist_ok=True)
     settings, own = a.work / "data" / "settings.toml", a.work / "data" / "bof4.ini"
+    for file in settings, own:
+        file.unlink(missing_ok=True)            # as on the first start; last time's choices would shift every step below
     bad = []
 
     def must(done, what):

@@ -13,6 +13,6 @@ static_overlays = true
 worker_safe = true
 # The two places where the game waits for the next picture (v_wait); the engine sleeps there in place of running the loop.
 native_idle_wait_sites = ["0x80161954", "0x8016199C"]
-hook_sources = ["src/bof4_options.cpp", "src/bof4_menu.cpp", "src/bof4_screen.cpp", "src/bof4_sound.cpp", "src/bof4_step.cpp"]
+hook_sources = ["src/bof4_options.cpp", "src/bof4_menu.cpp", "src/bof4_screen.cpp", "src/bof4_sound.cpp", "src/bof4_step.cpp", "src/bof4_uncut.cpp"]
 # The toolkit's MIT OpenBIOS only. No Sony BIOS is needed to build or play.
 bios_stems = ["OpenBIOS"]

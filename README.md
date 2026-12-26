@@ -8,7 +8,7 @@
 
 ## Planned
 
-- Uncut English: the four cut scenes, Identify and the Dengeki Store, each with its own switch
+- Uncut English: the cut scenes and the Dengeki Store, each with its own switch. Scias's cut skill, Identify, is in
 - Widescreen, sharper 3D, crisp sprites and smooth motion
 - Free camera, and walls that fade when they hide you
 - Faster battles, encounter and experience options, minigame help

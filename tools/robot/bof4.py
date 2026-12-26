@@ -10,6 +10,7 @@ from collections import deque
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import struct
@@ -278,7 +279,8 @@ class Game:
             self.step(1)                     # it is still opening, and a button pressed now would be the answer
         else:
             return None
-        options = self.read(at, 120).split(b"\0")[0].split(b"\1")
+        raw = re.sub(rb"\x09..", b"*", self.read(at, 120), flags=re.S)     # 9 and two more: the name of a thing
+        options = raw.split(b"\0")[0].split(b"\1")
         return (["".join(chr(c) for c in o if 32 <= c < 127) for o in options], b[0x2B]) if len(options) > 1 else None
 
     def reply(self, option):
@@ -866,10 +868,15 @@ class Game:
                 self.write(now, full)
 
     def weaken(self):
-        """Leave ordinary enemies one hit from defeat. The invincible ones are left alone: the story decides about them."""
+        """Leave ordinary enemies one hit from defeat and too slow to parry it. The invincible ones are left alone: the
+        story decides about them."""
         for e in self.enemies():
+            at = ENEMIES + e["slot"] * 0x1C8
             if not e["down"] and 1 < e["hp"] <= e["max"] < 60000:
-                self.write(ENEMIES + e["slot"] * 0x1C8 + 0xB0, struct.pack("<I", 1))
+                self.write(at + 0xB0, struct.pack("<I", 1))
+            if not e["down"] and e["max"] < 60000:
+                for agility in 0xE2, 0x102:
+                    self.write(at + agility, struct.pack("<H", 1))
         self.heal()
 
     def fight(self, frames=30000):
@@ -881,5 +888,5 @@ class Game:
             if self.cheat and turn % 8 == 0 and turn < 1200:        # a fight that will not end may be one to lose
                 self.weaken()
             turn += 1
-            self.tap("CROSS", 3, 7 + turn // 100)       # one that parries nearly always: not in the same rhythm for ever
+            self.tap("CROSS", 3, 7)
         raise Stuck(f"battle not over after {frames} frames: {self.enemies()}")

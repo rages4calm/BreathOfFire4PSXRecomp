@@ -117,37 +117,24 @@ def trap(g):
 
 
 def plains(g):
-    """Riding over the Golden Plains, which have no end: straight to each place that is marked in memory. UP rides on, LEFT
-    and RIGHT turn. Something waits at one of them; which it is depends on the story."""
+    """Riding over the Golden Plains, which have no end: straight to the one place where the story goes on. UP rides on, LEFT
+    and RIGHT turn. The game keeps that place as thing number 2; the other marks on the map are decoration."""
     if g.state()["map"] != PLAINS or g.state()["mode"] != "field":
         return False
-    seen = g.places_seen = getattr(g, "places_seen", {})
-    marks = []
-    for n in range(8):
-        kind, _, _, x, _, z = struct.unpack("<3i3i", g.read(THINGS + 156 * n, 24))
-        if kind & 0xFFFF == 0x5805:
-            marks.append((x / 65536, z / 65536 + 360))      # they are kept relative to a point 360 away
-    if not marks:
-        return False
-    to = min(marks, key=lambda m: (seen.get(m, 0), marks.index(m)))
-    more = "on" if seen.get(to, 0) < 2 else True          # it takes longer than anything else
     for n in range(1500):
         s = g.state()
         if s["map"] != PLAINS or s["mode"] != "field" or g.u32(RIDE + 0x8C) == 0:
-            seen[to] = seen.get(to, 0) + (s["map"] != PLAINS)
-            return more
+            break
         if g.peace:
             g.write(RIDE + 0x8C, struct.pack("<I", 900))    # how far it is to the next fight
         x, z = g.u32(RIDE) / 65536, g.u32(RIDE + 8) / 65536
-        if math.hypot(to[0] - x, to[1] - z) < 3:
-            seen[to] = seen.get(to, 0) + 1
-            return more
-        off = (round(math.atan2(to[0] - x, z - to[1]) / math.tau * 4096) - g.u16(YAW) + 2048) % 4096 - 2048
+        to_x, _, to_z = (v / 65536 for v in struct.unpack("<3i", g.read(THINGS + 156 * 2 + 0x2C, 12)))
+        off = (round(math.atan2(to_x - x, z - to_z) / math.tau * 4096) - g.u16(YAW) + 2048) % 4096 - 2048
         if abs(off) > 48:
             g.step(max(2, min(60, abs(off) // 16)), "RIGHT" if off > 0 else "LEFT")
         else:
             g.step(20, "UP")
-    return more
+    return "on"                                             # it takes longer than anything else
 
 
 GAMES = [contest, broker, wheel, crane.load, plains]

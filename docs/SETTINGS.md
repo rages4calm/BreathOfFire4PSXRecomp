@@ -58,3 +58,9 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Rewind | **Off** · On | Keeps the last seconds of play so you can step back. Uses more memory, and on an older computer some speed. |
 | Rewind length | Short · **Normal** · Long · Longest | How many steps back are kept. |
 | Controller: rewind | Off · Select + L1 · Select + R1 · Select + L2 · Select + R2 · Select + left stick · **Select + right stick** · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to rewind. |
+
+## Uncut
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Scias can Identify | **Off** · On | His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves. |
