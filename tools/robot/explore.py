@@ -17,6 +17,8 @@ from bof4 import CHEST, WAYS, WORLD, Stuck
 
 ROOT = Path(__file__).resolve().parents[2]
 
+NAMES = "Ryu Nina Cray Ershin Ursula Scias Fou-Lu".split()
+
 
 class Explorer:
     def __init__(self, game, name="story", log=print):
@@ -152,6 +154,17 @@ class Explorer:
                 if near_it and (key not in self.tried or key in self.lifts):
                     cost = 285 + 900 * (key in self.ever) if key not in self.lifts else 310 + 150 * self.visits.get(key, 0)
                     out.append((self.tried.get(key, 0) * 1000 + cost + abs(near_it[0][0] - x) + abs(near_it[0][1] - z), key, ("push", near_it[0], d)))
+        for p in g.people():                 # who has nothing to say may still answer to what someone in the party can do
+            quiet = not p["talks"] or any(k[:3] == (here, "talk", p["message"]) for k in self.lost)
+            if p["kind"] != "person" or p["type"] in (CHEST, barrels.BARREL) or not quiet:
+                continue
+            spots = [(abs(c[0] - x) + abs(c[1] - z), c, d) for c in heights for d in range(0, 8, 2) if abs(heights[c] - p["h"]) < 1
+                     and abs(c[0] + WAYS[d][0] - p["x"]) < 0.9 and abs(c[1] + WAYS[d][1] - p["z"]) < 0.9]
+            for who in g.party() if spots else ():
+                key = here, "skill", p["slot"], who
+                if key not in self.tried:
+                    far, c, d = min(spots)
+                    out.append((330 + 900 * (key in self.ever) + far, key, ("skill", c, d, who)))
         for p in g.people():                 # and lifts: to stand on, or to walk at from the edge above them
             c = min(heights, key=lambda c: abs(c[0] - p["x"]) + abs(c[1] - p["z"]))
             dx, dz = p["x"] - c[0], p["z"] - c[1]
@@ -211,6 +224,9 @@ class Explorer:
         if what[0] == "look":
             g.use(what[1], what[2])
             return f"looking {'north east south west'.split()[what[2] // 2]} from {what[1]}"
+        if what[0] == "skill":
+            g.skill(*what[1:])
+            return f"{NAMES[what[3]]} uses a skill from {what[1]}"
         if g.go(what[1]) and what[0] == "push":
             g.step(60, *g.arrows(what[2]))
             return f"walking {'north east south west'.split()[what[2] // 2]} at something from {what[1]}"

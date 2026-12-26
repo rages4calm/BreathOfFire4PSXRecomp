@@ -3,6 +3,9 @@ when the party can walk.
 
 Where each one keeps its state comes from the documentation of bof4-recomp.
 """
+import math
+import struct
+
 import crane
 import storeroom
 import thief
@@ -13,6 +16,7 @@ SAND = 0x41D                                        # looking for things in the 
 BUSY = 0x801172AA                                   # bit 0x40: the direction buttons don't walk now; 0x800: the party is dizzy
 WHEEL = 0x8011B898                                  # +2 wants a push, +3 got one, +4 strength left, +6 how fast
 MIST, ALONE = 0x433, 8                              # the hexed middle of Chamba; what the one who goes alone says when talked to
+PLAINS, RIDE, THINGS, YAW = 0x823, 0x801F7588, 0x801192CC, 0x8013818E       # +0 x, +8 z, +0x8C steps to the next fight
 BARE = SAND, crane.MAP                              # the compass is away there without a menu being open
 PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
 
@@ -112,11 +116,46 @@ def trap(g):
     return not g.u16(BUSY) & 0x840
 
 
-GAMES = [contest, broker, wheel, crane.load]
+def plains(g):
+    """Riding over the Golden Plains, which have no end: straight to each place that is marked in memory. UP rides on, LEFT
+    and RIGHT turn. Something waits at one of them; which it is depends on the story."""
+    if g.state()["map"] != PLAINS or g.state()["mode"] != "field":
+        return False
+    seen = g.places_seen = getattr(g, "places_seen", {})
+    marks = []
+    for n in range(8):
+        kind, _, _, x, _, z = struct.unpack("<3i3i", g.read(THINGS + 156 * n, 24))
+        if kind & 0xFFFF == 0x5805:
+            marks.append((x / 65536, z / 65536 + 360))      # they are kept relative to a point 360 away
+    if not marks:
+        return False
+    to = min(marks, key=lambda m: (seen.get(m, 0), marks.index(m)))
+    more = "on" if seen.get(to, 0) < 2 else True          # it takes longer than anything else
+    for n in range(1500):
+        s = g.state()
+        if s["map"] != PLAINS or s["mode"] != "field" or g.u32(RIDE + 0x8C) == 0:
+            seen[to] = seen.get(to, 0) + (s["map"] != PLAINS)
+            return more
+        if g.peace:
+            g.write(RIDE + 0x8C, struct.pack("<I", 900))    # how far it is to the next fight
+        x, z = g.u32(RIDE) / 65536, g.u32(RIDE + 8) / 65536
+        if math.hypot(to[0] - x, to[1] - z) < 3:
+            seen[to] = seen.get(to, 0) + 1
+            return more
+        off = (round(math.atan2(to[0] - x, z - to[1]) / math.tau * 4096) - g.u16(YAW) + 2048) % 4096 - 2048
+        if abs(off) > 48:
+            g.step(max(2, min(60, abs(off) // 16)), "RIGHT" if off > 0 else "LEFT")
+        else:
+            g.step(20, "UP")
+    return more
+
+
+GAMES = [contest, broker, wheel, crane.load, plains]
 
 
 def play(g):
-    return any(game(g) for game in GAMES)
+    """False: nothing here to play. "on": it needs more time than usual."""
+    return next((done for game in GAMES if (done := game(g))), False)
 
 
 def walk(g):

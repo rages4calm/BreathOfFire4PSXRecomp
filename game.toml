@@ -36,6 +36,11 @@ overlay_cache = true
 [video]
 renderer = "opengl"
 aspect_ratio = "4:3"
+# Steady 3D: every corner in its exact place. The toolkit otherwise leaves those that moved more than half a dot.
+pgxp_tolerance = -1.0
 
 [controller]
 default_mode = "digital"
+# How far a stick must be moved before it counts, of 32767: 24%, what Microsoft recommends for a left stick. The toolkit's own
+# 10% lets a worn stick walk by itself. The same number is the default of controller.p1_deadzone in options/options.json.
+deadzone = 7849

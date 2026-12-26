@@ -2,7 +2,7 @@
 
 **Breath of Fire IV** (PlayStation, USA, SLUS-01324) as a native game, built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
-**Status: early.** It builds on Windows. A robot player gets from the title screen to the first camp by itself, saves there, restarts, loads the save, and wins a battle. Nothing past that has been tested, and there is nothing to download.
+**Status: early.** It builds on Windows, and there is nothing to download yet. A robot player walks through the story by itself, with weakened enemies, and is in the second chapter; no crash or freeze so far. The settings menu in the game (Esc) and the Companion launcher work in tests. Nobody has played it with a real controller yet.
 
 > **Bring your own disc.** No game data, BIOS, music, hack or translation is in this repository or will be in any release.
 
@@ -15,7 +15,7 @@
 - Music packs, hacks and translations from your own files
 - Randomizer, then Archipelago
 
-It will play like the original until you turn something on. Every option will be in the Breath of Fire IV Companion launcher and in the in-game menu.
+It will play like the original until you turn something on. Every option is in the Breath of Fire IV Companion launcher and in the menu in the game (Esc): [docs/SETTINGS.md](docs/SETTINGS.md) lists them.
 
 Breath of Fire IV is on sale at [GOG](https://www.gog.com/) and Steam. If you like it, please buy it. This port needs the PlayStation disc, not that version.
 
@@ -32,6 +32,8 @@ python tools/build.py --disc "path/to/Breath of Fire IV (USA).cue"
 Your disc is only read, never copied or changed. No BIOS file is needed: the build uses the toolkit's free OpenBIOS. The game is written to `build/release`.
 
 Most of the game's code is loaded from the disc while you play. `aot/overlays.json` lists where that code is, so the build can compile all of it ahead of time. `tools/make_code_map.py` writes that list from your disc.
+
+The launcher is a separate program in [launcher](launcher), for .NET 8: `dotnet build launcher/Game.Companion.csproj -c Release`. Every option it and the game show comes from one list, `options/options.json`.
 
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md) says which part of the game's code does what. [tools/robot](tools/robot/README.md) is the robot player that tests the port.
 

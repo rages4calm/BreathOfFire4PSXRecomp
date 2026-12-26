@@ -28,6 +28,7 @@ GAME_FRAME, MAP_REQUEST = 0x80116B20, 0x80116BC4
 MAP, SECTION, BLOCK = 0x8011C944, 0x8011C946, 0x8011C954
 HEADER = 0x80116BE8                                    # the map's code: exits, people, scripts
 OBJECTS, LEADER = 0x80116FB0, 0x801172AF               # the party on the map, 0xFC bytes each; which one walks in front
+PARTY = 0x8011B6B4
 PEOPLE, THINGS = 0x801172B0, 0x801192CC                # 32 of 200 bytes, 32 of 156 bytes
 FIELD_FLAGS, STEPS_LEFT = 0x801172AA, 0x801172A7       # flag 0x2000: no random battles
 ACTIONS, CAMERA_YAW = 0x80116D84, 0x8013818E           # which button does what; which way "up" is
@@ -61,7 +62,7 @@ class Game:
         self.wish = None                                        # the answer to give if it is on offer, as when asking a lift for a floor
         self.talks, self.quiz = {}, 0                           # which answers led where; 1 if the last talk has more to try, 2 for a chain
         self.work = Path(work).resolve()
-        for name in ("cards", "shots", "states"):
+        for name in ("cards", "data", "shots", "states"):
             (self.work / name).mkdir(parents=True, exist_ok=True)
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -74,7 +75,7 @@ class Game:
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         self.process = subprocess.Popen(
             [str(exe), "--hidden-window", "--no-launcher", "--game", "game.toml", "--disc", str(Path(disc).resolve()),
-             "--memcard-dir", str(self.work / "cards"), "--debug-port", str(self.port)],
+             "--data-dir", str(self.work / "data"), "--memcard-dir", str(self.work / "cards"), "--debug-port", str(self.port)],
             cwd=exe.parent, env=env, stdout=self.log, stderr=subprocess.STDOUT, creationflags=flags)
         self._tie()
         try:
@@ -532,6 +533,25 @@ class Game:
             self.tap("CROSS", 4, 40)
         return not self.state()["free"]
 
+    def party(self):
+        """Who is in the party: 0 Ryu, 1 Nina, 2 Cray, 3 Ershin, 4 Ursula, 5 Scias, 6 Fou-Lu."""
+        return [who for who in self.read(PARTY, 6) if who != 0xFF]
+
+    def lead(self, who):
+        """Let this one go first. False when nobody can change places here."""
+        for _ in range(5):
+            if self.u8(OBJECTS + self.u8(LEADER) * 0xFC + 0xC0) == who:
+                return True
+            self.tap("R2", 4, 40)
+        return False
+
+    def skill(self, cell, way, who):
+        """Stand on a cell, face one of the WAYS and have this one use the skill they have outside battle."""
+        if self.go(cell) and self.lead(who) and self.go(cell) and self.face(way):
+            self.step(8)
+            self.tap("TRIANGLE", 4, 60)
+        return not self.state()["free"]
+
     def talk(self, slot):
         """Walk up to someone and talk. True when something came of it."""
         vain = []                            # where nobody could be talked to from, as when there is a ledge in between
@@ -773,9 +793,11 @@ class Game:
             chain = chain[:-1]
 
     def _play_on(self, frames, chain):
-        end, calm, again = self.frame + frames, 0, {}
+        end, calm, again, came = self.frame + frames, 0, {}, (None, self.frame)
         while self.frame < end:
             s = self.state()
+            if (s["map"], s["section"]) != came[0]:
+                came = (s["map"], s["section"]), self.frame
             calm = calm + 1 if s["free"] else 0
             if calm > 3:
                 if minigames.walk(self):
@@ -813,7 +835,11 @@ class Game:
                 if text and not (self.said or [""])[-1].endswith(text):      # not the rest of the same text
                     self.said.append(text)
                 self.tap("CROSS", 3, 9)
-            elif not minigames.play(self):
+            elif done := minigames.play(self):
+                end = max(end, self.frame + frames) if done == "on" else end
+            elif s["mode"] == "field" and self.frame < came[1] + 90:
+                self.step(5)                 # just come in: CROSS would open the door behind them
+            else:
                 self.tap("CROSS", 3, 9)      # some scenes in the field wait for it too
         return False
 
@@ -855,5 +881,5 @@ class Game:
             if self.cheat and turn % 8 == 0 and turn < 1200:        # a fight that will not end may be one to lose
                 self.weaken()
             turn += 1
-            self.tap("CROSS", 3, 7)
+            self.tap("CROSS", 3, 7 + turn // 100)       # one that parries nearly always: not in the same rhythm for ever
         raise Stuck(f"battle not over after {frames} frames: {self.enemies()}")

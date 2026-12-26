@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks for the launcher, on made-up files in a temporary folder. Run from launcher/tests: dotnet run
+       Optional, read in place and never copied: BOF4_DISC=<your .cue> -->
+  <PropertyGroup>
+    <Version>$([System.IO.File]::ReadAllText($(MSBuildProjectDirectory)/../../VERSION).Trim())</Version>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../*.cs;../windows/*.cs" Exclude="../Program.cs" Link="Launcher/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../options/options.json" LogicalName="options.json" />
+    <EmbeddedResource Include="../../game.toml" LogicalName="game.toml" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.2]" />
+    <PackageReference Include="Companion.Launcher.Windows" Version="[0.21.2]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.2]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.2]" />
+  </ItemGroup>
+</Project>

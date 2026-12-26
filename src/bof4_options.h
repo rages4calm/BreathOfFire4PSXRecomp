@@ -1,0 +1,44 @@
+/* The options of options/options.json, and bof4.ini, where the game keeps its own ones. */
+#pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct Bof4Option {
+    const char *id, *label, *help;
+    int page;                       /* index in bof4_page_* */
+    int own;                        /* 1: kept in bof4.ini, 0: the toolkit's settings.toml */
+    int bare;                       /* written without quotes in settings.toml */
+    const char *def;
+    const char *const *values, *const *labels;
+    int count;
+    const char *when, *when_values; /* only of use while option `when` has one of these values ("a|b") */
+    int stick;                      /* 1: the stick's dead zone, 0 to 32767: chosen in percent, and other values are the player's own */
+} Bof4Option;
+
+int bof4_option_count(void);
+const Bof4Option *bof4_option(int index);
+const Bof4Option *bof4_option_find(const char *id);
+int bof4_page_count(void);
+const char *bof4_page_label(int page);
+const char *bof4_page_about(int page);
+
+/* The game's own options (own == 1). The value is the text in bof4.ini, or the default. */
+const char *bof4_option_get(const char *id);
+int bof4_option_set(const char *id, const char *value);  /* 1 = saved; 2 = only until the game ends, bof4.ini cannot be written; 0 = not a value of this option */
+/* The place of the value in the option's list of choices: 0 is off for a bool. For the game's code, which
+ * asks every frame: `generation` changes whenever any value does. */
+int bof4_option_index(const char *id);
+extern volatile unsigned bof4_options_generation;
+
+/* Called every step of the game (bof4_step.cpp). */
+void bof4_screen_step(void);
+
+/* The folder of the player's files, with a slash at the end. */
+const char *bof4_folder(void);
+/* Whether this word is on the command line. */
+int bof4_started_with(const char *word);
+
+#ifdef __cplusplus
+}
+#endif

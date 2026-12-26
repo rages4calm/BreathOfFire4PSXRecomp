@@ -31,6 +31,7 @@ SCPH*
 *.srm
 *.sav
 *.state
+*.pst
 /saves/
 
 # Generated from the disc

@@ -1,0 +1,60 @@
+# Every setting
+
+All of them are in the Companion and in the menu of the game (**Esc**). The choice in **bold** is the one it starts with, and it is
+nearly always the original. This page is written by `tools/make_settings_doc.py`.
+
+## Display
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Full screen | **Window** · Full screen · Exclusive | A window, the whole screen, or exclusive full screen. Alt+Enter switches it in the game too. |
+| Window size | **Fit the screen** · 640 · 960 · 1280 · 1600 · 1920 · 2560 · 3840 | How wide the window is when it opens. |
+| VSync | **On** · Off · Adaptive · Variable refresh | Waits for the monitor, which stops the picture from tearing. Variable refresh is for G-Sync and FreeSync monitors. |
+| Scanlines | **Off** · On | Dark lines between the rows of the picture, as on an old television. |
+| Scanline strength | 25% · **50%** · 75% · 100% | How dark the lines are. |
+| Screen look | **None** · Curved television · Arcade monitor · Handheld · Painted | Old screens. A curved television in the dark, an arcade monitor, a handheld's screen, or a picture as if painted. |
+| Brightness | 70% · 80% · 90% · **100%** · 110% · 120% · 130% · 150% | Lifts or lowers the dark parts of the picture. |
+| Colour | 0% · 50% · 75% · **100%** · 115% · 130% · 150% | How strong all colours are. 0% is black and white. |
+| Whole-step size | **Off** · On | Makes the picture 2, 3, 4... times as big and never in between, so all pixels are the same size. Leaves a black border. |
+| Smooth scaling | **Off** · On | Softens the finished picture when it is stretched to the window. Off keeps hard pixel edges. |
+
+## Picture
+
+| Setting | Choices | What it does |
+|---|---|---|
+| 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. The original is what the PlayStation did. Higher needs a faster graphics card. |
+| Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
+| Steady 3D | **Off** · On | Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
+| Texture filter | **Original pixels** · Smooth · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
+| Dithering | **Original** · Fine · Off | The fine dot pattern the PlayStation used to hide colour steps. |
+| Movie filter | **Original pixels** · Smooth · Sharp · Bicubic | Smooths the movies, which are smaller than the screen. |
+
+## Sound
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Volume | Off · 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the whole game is. |
+| Cleaner sound | **Off** · On | Mixes the music and sounds with more precision than the PlayStation did. |
+| Sound delay | **Automatic** · 40 ms · 60 ms · 80 ms · 120 ms · 180 ms (safest) | How long a sound waits before you hear it. Shorter fits the picture better. If the sound crackles or drops out, choose a longer one. A change needs a restart. |
+
+## Comfort
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Reduce flashing | **Off** · On | Darkens the picture when a large part of it flashes. Lowers the risk for people sensitive to light, but cannot promise the game is safe. |
+| Colour filter | **None** · Red-blind (protanopia) · Green-blind (deuteranopia) · Blue-blind (tritanopia) · See as red-blind · See as green-blind · See as blue-blind | Moves colours that are hard to tell apart. The last three show others what it is like. |
+| Filter strength | 25% · 50% · 75% · **100%** | How far the colours are moved. |
+
+## Game
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
+| Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
+| Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1 unless you change it below). There is no sound meanwhile. |
+| Fast-forward button | **Hold** · Press once | Hold it down, or press once to start and once more to stop. |
+| Controller: save states | Off · Select + L1 · **Select + R1** · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller for the save states. A single press of a stick is easier than two buttons at once. |
+| Controller: fast-forward | Off · **Select + L1** · Select + R1 · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to fast-forward. |
+| Rewind | **Off** · On | Keeps the last seconds of play so you can step back. Uses more memory, and on an older computer some speed. |
+| Rewind length | Short · **Normal** · Long · Longest | How many steps back are kept. |
+| Controller: rewind | Off · Select + L1 · Select + R1 · Select + L2 · Select + R2 · Select + left stick · **Select + right stick** · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to rewind. |

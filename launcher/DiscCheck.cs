@@ -1,0 +1,107 @@
+using System.Text.RegularExpressions;
+using Companion.Launcher.Core;
+
+/// <summary>Whether the player's disc is the one this port was made from. The known values come from the repository's game.toml.</summary>
+public sealed class DiscCheck
+{
+    public enum Kind { NotChosen, Wrong, NotChecked, Right, LeftToGame }
+
+    /// <param name="Message">One or two sentences for the player.</param>
+    /// <param name="Mount">What the game is given: the cue sheet or the CHD.</param>
+    /// <param name="Track">The track that still needs its hash, when <see cref="Kind.NotChecked"/>.</param>
+    public sealed record Verdict(Kind Kind, string Message, string? Mount = null, DiscTrack? Track = null)
+    {
+        public bool Playable => Kind is Kind.Right or Kind.LeftToGame;
+    }
+
+    public const string Wanted = "Breath of Fire IV (USA)";
+    private readonly string serial;
+    private readonly string[] sizes, sha1s;
+    private readonly FileHashCache cache;
+    private readonly string? repaired;
+
+    /// <param name="gameToml">The text of game.toml.</param>
+    /// <param name="workFolder">Where a new .cue is put for a disc whose own does not fit its files. Null: it is not repaired.</param>
+    public DiscCheck(string gameToml, FileHashCache cache, string? workFolder = null)
+    {
+        this.cache = cache;
+        repaired = workFolder is null ? null : Path.Combine(workFolder, "disc.cue");
+        serial = Regex.Match(gameToml, @"^id\s*=\s*""([^""]+)""", RegexOptions.Multiline).Groups[1].Value;
+        string[] List(string key) => Regex.Matches(Regex.Match(gameToml, $@"^{key}\s*=\s*\[([^\]]*)\]", RegexOptions.Multiline).Groups[1].Value, "[0-9A-Fa-f]+").Select(match => match.Value.ToLowerInvariant()).ToArray();
+        (sizes, sha1s) = (List("known_sizes"), List("known_sha1"));
+        if (serial.Length == 0 || sizes.Length == 0 || sha1s.Length == 0) throw new InvalidDataException("game.toml does not say which disc the game needs.");
+    }
+
+    private bool RightLength(long bytes) => sizes.Contains(bytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>Quick: a whole track is never read here, only looked up.</summary>
+    public Verdict Look(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return new(Kind.NotChosen, $"Choose your disc, {Wanted}: the .cue, .bin or .chd file.");
+        try
+        {
+            var disc = Open(path);
+            if (disc.Chd is { } chd) return Chd(disc, chd);
+            if (disc.DataTrack is not { } track || PlayStationDisc.Read(track) is not { } game) return Wrong("This is not a PlayStation disc.");
+            if (game.Serial != serial) return Wrong(Other(game));
+            if (disc.Kind == DiscFileKind.Image && repaired is null) return Wrong("The .cue file that belongs to this .bin is missing. Put it in the same folder and choose it.");
+            if (!RightLength(track.Length)) return Wrong("This copy is not the size it should be. It is incomplete, or it was changed with a patch. The game needs an unchanged copy.");
+            if (cache.Find(track.FilePath, track.Offset, track.Length, FileHashKinds.Sha1) is not { } hashes)
+                return new(Kind.NotChecked, "Your disc has not been checked yet. The first check takes a moment.", disc.Path, track);
+            if (sha1s.Contains(hashes.Sha1))
+                return new(Kind.Right, $"Your disc is right: {Wanted}.", disc.Kind == DiscFileKind.Image ? Cue(track.FilePath) : disc.Path);
+            return Wrong("This copy differs from the disc the game needs. It was changed with a patch, or it was not copied correctly.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return Wrong(error is DiscImageException ? error.Message : "Your disc cannot be read: " + error.Message);
+        }
+    }
+
+    /// <summary>A .cue made by hand, or after the files were renamed, often names files that are not there. Then the disc is the .bin beside it that
+    /// has the size of the data track.</summary>
+    private DiscImage Open(string path)
+    {
+        try { return DiscImage.Open(path); }
+        catch (Exception error) when (repaired is not null && File.Exists(path) && error is DiscImageException or FileNotFoundException && Path.GetExtension(path).Equals(".cue", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(path) is { } folder && Directory.Exists(folder))
+        {
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.bin").Where(file => RightLength(file.Length)))
+                if (DiscImage.Open(file.FullName) is { DataTrack: { } track } found && PlayStationDisc.Read(track)?.Serial == serial) return found;
+            throw;
+        }
+    }
+
+    /// <summary>A .cue for a .bin that has none that fits. The game never plays the disc's second track.</summary>
+    private string Cue(string bin)
+    {
+        var text = $"FILE \"{bin}\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n";
+        if (!File.Exists(repaired) || File.ReadAllText(repaired) != text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(repaired)!);
+            File.WriteAllText(repaired!, text);
+        }
+        return repaired!;
+    }
+
+    private static Verdict Wrong(string message) => new(Kind.Wrong, message);
+
+    private Verdict Chd(DiscImage disc, ChdInfo chd)
+    {
+        if (chd.NeedsParent) return Wrong("This CHD only holds the differences from another CHD. Choose a complete one.");
+        if (chd.Tracks.Count == 0) return Wrong("This CHD is not a CD image.");
+        if (!RightLength(chd.Tracks[0].Sectors * DiscImage.RawSector)) return Wrong($"This CHD is not {Wanted}: its first track has another size.");
+        return new(Kind.LeftToGame, $"By its size this is {Wanted}. The launcher cannot look inside a CHD. The game checks it when it starts.", disc.Path);
+    }
+
+    private string Other(PlayStationDisc disc)
+    {
+        var place = disc.Region switch { PlayStationRegion.Europe => "European ", PlayStationRegion.Japan => "Japanese ", PlayStationRegion.Asia => "Asian ", _ => "" };
+        var article = place is "European " or "" ? "a" : place[0] is 'A' ? "an" : "a";
+        return disc.Serial is null ? $"This PlayStation disc has no serial. The game needs {Wanted}, {serial}."
+            : $"This is {article} {place}PlayStation disc, {disc.Serial}. The game needs {Wanted}, {serial}.";
+    }
+
+    /// <summary>Reads the whole track once and remembers the result.</summary>
+    public Task CheckAsync(DiscTrack track, IProgress<double>? progress, CancellationToken cancellationToken) =>
+        cache.GetAsync(track.FilePath, track.Offset, track.Length, progress, cancellationToken, FileHashKinds.Sha1);
+}

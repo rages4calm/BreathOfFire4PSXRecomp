@@ -7,3 +7,47 @@ set(PSX_RECOMP_UI OFF CACHE BOOL "Never used in this project" FORCE)
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared engine")
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
 psxrecomp_add_title()
+
+# The one list of options, for the in-game settings. The launcher reads the same file.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(_options "${CMAKE_CURRENT_BINARY_DIR}/options/bof4_options.inc")
+add_custom_command(OUTPUT "${_options}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_options.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/options/options.json" "${_options}"
+    DEPENDS options/options.json tools/gen_options.py VERBATIM)
+set_property(SOURCE src/bof4_options.cpp APPEND PROPERTY OBJECT_DEPENDS "${_options}")
+set_property(SOURCE src/bof4_options.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/options")
+
+# SDL3.dll for the launcher. The game has SDL3 inside its own program, so the launcher's Controller page would find no
+# SDL3 and list no controller. This puts that same SDL3 into a DLL beside the game.
+get_target_property(_sdl3 SDL3::SDL3-static IMPORTED_LOCATION)
+if(NOT _sdl3)
+    get_target_property(_sdl3 SDL3::SDL3-static IMPORTED_LOCATION_RELEASE)
+endif()
+if(WIN32 AND _sdl3 AND NOT TARGET SDL3::SDL3-shared)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sdl3_dll.c" "/* empty: the library is the static SDL3, linked whole */\n")
+    add_library(bof4_sdl3_dll SHARED "${CMAKE_CURRENT_BINARY_DIR}/sdl3_dll.c")
+    target_link_options(bof4_sdl3_dll PRIVATE -Wl,--whole-archive "${_sdl3}" -Wl,--no-whole-archive -Wl,--export-all-symbols -s)
+    target_link_libraries(bof4_sdl3_dll PRIVATE SDL3::SDL3-static)
+    set_target_properties(bof4_sdl3_dll PROPERTIES OUTPUT_NAME SDL3 PREFIX ""
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}" ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/sdl3_dll")
+    add_dependencies(psx-runtime bof4_sdl3_dll)
+endif()
+if(UNIX AND NOT APPLE AND TARGET SDL3-static)       # the same on Linux, where the build made SDL3 itself
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sdl3_so.c" "/* empty: the library is the static SDL3, linked whole */\n")
+    set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    add_library(bof4_sdl3_so SHARED "${CMAKE_CURRENT_BINARY_DIR}/sdl3_so.c")
+    target_link_options(bof4_sdl3_so PRIVATE -Wl,--whole-archive "$<TARGET_FILE:SDL3-static>" -Wl,--no-whole-archive -s)
+    target_link_libraries(bof4_sdl3_so PRIVATE SDL3-static)
+    set_target_properties(bof4_sdl3_so PROPERTIES OUTPUT_NAME SDL3 SOVERSION 0
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    add_dependencies(psx-runtime bof4_sdl3_so)
+endif()
+
+file(STRINGS VERSION _version LIMIT_COUNT 1)
+set_property(SOURCE src/bof4_options.cpp APPEND PROPERTY COMPILE_DEFINITIONS "BOF4_VERSION=\"${_version}\"")
+if(WIN32)                                         # what Windows shows under Properties, Details
+    string(REPLACE "." "," _numbers "${_version}.0")
+    configure_file(cmake/version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/version.rc" @ONLY)
+    target_sources(psx-runtime PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version.rc")
+endif()
