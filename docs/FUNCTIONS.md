@@ -564,6 +564,19 @@ After the battle:
 | `801CD518`, `801CD84C`, `801CD8AC` | money, then what the enemies dropped | battle |
 | `801956EC`, `80195358` | how much is missing to the next level; add experience to somebody | battle, special |
 
+### The fights of the story **(ours)**
+
+`80197500` starts one by its number (1 to 32); the table `8019D1D8` has 6 bytes for each. In a battle the number stands at `8011DEEB` (the
+battle's record `8011DED4` + `17`), 0 for enemies met by chance. Found by starting each one:
+
+1 Maman, 2 Skulfish, 3 Kham, 4 Joh, 5 Fantam, 6 Ymechaf, 7 Kahn, 8 Sparrow, 9 Soldier, 10 three grunts, 11 the same with Scias, 12 Kahn again,
+13 Papan, 14 Khafu, 15 Marl, 16 Il and I, 17 Ight, 18 Umadap, Azeus, Agiel and Yeleb, 19 Won-qu, 20 A-tur, 21 Kahbo, 22 Kamyu, 23 Glebe,
+24 two elite troopers, a Diviner and an Evoker, 25 Tyrant, 26 Astral, 27 Kahn, the third time, 28 Diviner, 29 Nina, Cray, Scias, Ursula and
+Ershin (the other ending), 30 Dragonne, 31 Angler, 32 Fou-Lu.
+
+The first byte of the record is how far the battle is: 1 while commands are chosen, 3 in a round, 7 after the last blow. What it brings is at
+`8011DF48` (experience) and `8011DF4C` (zenny).
+
 ### Dragons and masters **(ours)**
 
 A dragon's form is six bytes at `8011B8D8` for Ryu (Aura, Kaiser, Wyvern, Myrmidon, Behemoth, Mutant) and at `8011B8FC` for
@@ -676,6 +689,11 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 | `800FAE9C`, `8011B728` | world map: the places (20 bytes each), the one the party is at |
 | `8011A94C` to `8011C04B` | **everything a save holds**, 0x1700 bytes. In a save file it follows the 0x180-byte card header unchanged |
 | `8011AD80`, `8011AD90` | money; play time (hours, minutes, seconds, frames) |
+| `8011B67C`, `8011B738` | battles; enemies defeated: the game's own counts, kept in the save **(ours)** |
+| `8011B684`, `8011B688`, `8011B73C` | things found without a chest; chests opened; nights rested, in the tent or an inn **(ours)** |
+| `8011B68C` | how many faeries are in the village **(ours)** |
+| `8011B694`, `8011B734`, `8011B760` | hits of the best combo, one byte; its damage; the biggest blow **(ours)** |
+| `8011B764`, `8011B780` | game points; 32 bytes of the save that no code uses: the port's own numbers ([STATS.md](STATS.md)) **(ours)** |
 | `8011B6B4`, `8011B7D0` | party order; story flags |
 
 ## Not mapped yet

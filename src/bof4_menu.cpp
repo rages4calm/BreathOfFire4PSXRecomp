@@ -14,6 +14,7 @@
 
 #include "bof4_achievements.h"
 #include "bof4_guide.h"
+#include "bof4_lifetime.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_playtest.h"
@@ -47,7 +48,7 @@ struct Row {
     enum Kind { OPTION, ACTION, SLOT, GUIDE, SONG } kind = ACTION;
     const Bof4Option *option = nullptr;
     int number = 0;                     /* what an action does, which slot, song, or list of the guide */
-    std::string label, value;
+    std::string label, value, middle;
     std::string help;
     bool live = true;
 };
@@ -79,16 +80,17 @@ struct Menu {
     std::vector<unsigned> thumb;
     int thumb_slot = -1;
     /* GL */
-    GLuint program = 0, vao = 0, texture = 0, caption = 0;
+    GLuint program = 0, vao = 0, texture = 0, caption = 0, clock = 0;
     GLint place_of_t = 0;                              /* the picture, in the shader */
 };
 Menu m;
 
-int page_count() { return bof4_page_count() + 3 + bof4_guide_on(); }
+int page_count() { return bof4_page_count() + 3 + bof4_guide_on() + bof4_stats_page_on(); }
 int slots_page() { return page_count() - 1; }
 int jukebox_page() { return slots_page() - 1; }
-int guide_page() { return bof4_guide_on() ? jukebox_page() - 1 : -1; }
-const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == guide_page() ? "Guide" : p == jukebox_page() ? "Jukebox" : bof4_page_label(p - 1); }
+int stats_page() { return bof4_stats_page_on() ? jukebox_page() - 1 : -1; }
+int guide_page() { return bof4_guide_on() ? jukebox_page() - 1 - bof4_stats_page_on() : -1; }
+const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == guide_page() ? "Guide" : p == stats_page() ? "Stats" : p == jukebox_page() ? "Jukebox" : bof4_page_label(p - 1); }
 int achievements_page() {
     for (int p = 0; p < bof4_page_count(); ++p) if (!std::strcmp(bof4_page_label(p), "RetroAchievements")) return p + 1;
     return -1;
@@ -161,10 +163,11 @@ void build() {
             } else { r.value = "Empty"; r.live = false; }
             m.rows.push_back(r);
         }
-    } else if (m.page == guide_page()) {
-        if (m.list) { Row r; r.kind = Row::GUIDE; r.label = "Back to the guide"; m.rows.push_back(r); }
-        for (const Bof4GuideRow &g : bof4_guide_rows(m.list)) {
-            Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live;
+    } else if (m.page == guide_page() || m.page == stats_page()) {
+        const bool guide = m.page == guide_page();
+        if (m.list) { Row r; r.kind = Row::GUIDE; r.label = guide ? "Back to the guide" : "Back to the numbers"; m.rows.push_back(r); }
+        for (const Bof4GuideRow &g : guide ? bof4_guide_rows(m.list) : bof4_stats_rows(m.list)) {
+            Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live; r.middle = g.middle;
             m.rows.push_back(r);
         }
     } else if (m.page == jukebox_page()) {
@@ -316,12 +319,13 @@ void paint(int fb_w, int fb_h) {
         const bool on = i == m.row;
         if (on) fill(left - 6, y, right - left + 12, kRow, r.live || r.kind == Row::SLOT ? kSelected : kLine);
         const uint32_t c = on ? (r.live || r.kind == Row::SLOT ? kOnRed : kText) : r.live ? kText : kDim;
-        const int from = left + (r.option && r.option->when ? 12 : 0), room = right - from - 8;
+        const int from = left + (r.option && r.option->when ? 12 : 0), room = right - from - 8, middle_x = right - 96 - width(r.middle);
         std::string label = r.label, v = on && r.kind == Row::OPTION && r.live ? "< " + r.value + " >" : r.value;
         if (!v.empty()) {                              /* a narrow picture: without the arrows, and then a shorter name */
             if (width(label) + width(v) > room) v = cut(r.value, room - 40);
-            label = cut(label, room - width(v));
+            label = cut(label, r.middle.empty() ? room - width(v) : middle_x - 8 - from);
         }
+        if (!r.middle.empty()) write(middle_x, y + 4, r.middle, c);
         write(from, y + 4, label, c);
         write(right - width(v), y + 4, v, on && r.live ? kGold : c);
     }
@@ -849,6 +853,30 @@ bool caption(int fb_w, int fb_h, bool fresh, PsxMenuPicture *out, bool *redrawn)
     *out = {px.data(), w, h, (fb_w - w * scale) / 2, bof4_caption_low() ? fb_h - (6 + h) * scale : 6 * scale, scale};
     return true;
 }
+/* The clock of the speedrun timer, in its corner of the picture. */
+bool clock_box(int fb_w, int fb_h, bool fresh, PsxMenuPicture *out, bool *redrawn) {
+    static std::string was;
+    static int w = 0, h = 0;
+    static std::vector<uint32_t> px;
+    const auto lines = bof4_timer_lines();
+    if (lines.empty() || fb_w < 100 || fb_h < 100) return false;
+    const int scale = std::max(1, (fb_h + 60) / 300), corner = bof4_timer_corner(), gap = 6 * scale;
+    std::string now;
+    for (const auto &l : lines) now += l.text + (char)('0' + l.tone);
+    *redrawn = fresh || now != was;
+    if (*redrawn) {
+        was = now;
+        w = 0; h = (int)lines.size() * 11 + 7;
+        for (const auto &l : lines) w = std::max(w, width(l.text) + 12);
+        std::swap(px, m.px); std::swap(w, m.w); std::swap(h, m.h);
+        m.px.assign((size_t)m.w * m.h, rgba(0, 0, 0, 176));
+        static constexpr uint32_t kTones[] = {kText, kDim, kGold, rgba(112, 224, 128), rgba(255, 136, 104)};
+        for (size_t i = 0; i < lines.size(); ++i) write(m.w - 6 - width(lines[i].text), 5 + 11 * (int)i, lines[i].text, kTones[lines[i].tone]);
+        std::swap(px, m.px); std::swap(w, m.w); std::swap(h, m.h);
+    }
+    *out = {px.data(), w, h, corner & 1 ? gap : fb_w - gap - w * scale, corner & 2 ? fb_h - gap - h * scale : gap, scale};
+    return true;
+}
 /* "MARK 3", for whoever marks bugs (bof4_playtest.cpp). */
 void draw_banner(int fb_w, int fb_h) {
     const std::string text = bof4_playtest_banner();
@@ -881,11 +909,15 @@ void on_draw(void *, int fb_w, int fb_h) {
         if (!m.caption) glGenTextures(1, &m.caption);
         blit(m.caption, words, fb_h, redrawn);
     }
+    if (!m.open && clock_box(fb_w, fb_h, !m.clock, &words, &redrawn)) {
+        if (!m.clock) glGenTextures(1, &m.clock);
+        blit(m.clock, words, fb_h, redrawn);
+    }
 }
 int on_picture(void *, int fb_w, int fb_h, PsxMenuPicture *out) {
     std::lock_guard<std::mutex> lock(m.mutex);
     bool redrawn = false;
-    if (!prepare(fb_w, fb_h, &redrawn)) return caption(fb_w, fb_h, false, out, &redrawn);
+    if (!prepare(fb_w, fb_h, &redrawn)) return caption(fb_w, fb_h, false, out, &redrawn) || (!m.open && clock_box(fb_w, fb_h, false, out, &redrawn));
     *out = {m.px.data(), m.w, m.h, 0, 0, m.scale};
     return 1;
 }
@@ -904,13 +936,15 @@ void on_detach(void *) {
     if (m.vao) p_glDeleteVertexArrays(1, &m.vao);
     if (m.texture) glDeleteTextures(1, &m.texture);
     if (m.caption) glDeleteTextures(1, &m.caption);
-    m.program = m.vao = m.texture = m.caption = 0;
+    if (m.clock) glDeleteTextures(1, &m.clock);
+    m.program = m.vao = m.texture = m.caption = m.clock = 0;
     m.dirty = true;
     bof4_playtest_detach();
     if (m.host && !m.host->session_ending) return;      /* only another OpenGL context: the page that is open stays */
     m.host = nullptr;
     m.open = false;
     bof4_achievements_close();
+    bof4_lifetime_close();
 }
 int is_open(void *) { return m.open; }
 void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if (m.host) show(open != 0); }
@@ -957,11 +991,13 @@ int command(const char *args, char *reply, int cap) {
     std::string found;
     int drawn = 0;
     const int was = m.page;
-    const int lists = bof4_guide_on() ? 5 : 0;
-    for (int n = 0; n < page_count() + lists; ++n) {
-        const int p = n < page_count() ? n : guide_page();
+    std::vector<std::pair<int, int>> pages;            /* and the lists behind them */
+    for (int p = 0; p < page_count(); ++p) pages.push_back({p, 0});
+    for (int l = 1; l <= 5 && bof4_guide_on(); ++l) pages.push_back({guide_page(), l});
+    for (int l = 1; l <= 2 && bof4_stats_page_on(); ++l) pages.push_back({stats_page(), l});
+    for (const auto &[p, l] : pages) {
         go_page(p);
-        if (n >= page_count()) open_list(n - page_count() + 1);
+        if (l) open_list(l);
         for (int r = 0; r < (int)m.rows.size(); ++r) {
             all.clear(); m.row = r;
             s_said = &all; paint(w, h); s_said = nullptr;

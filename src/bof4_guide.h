@@ -7,6 +7,7 @@ struct Bof4GuideRow {
     std::string label, value, help;
     bool live = true;
     int open = 0;                       /* the list behind this row, 0: none */
+    std::string middle;                 /* a second value, left of the first */
 };
 
 bool bof4_guide_on();

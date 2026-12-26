@@ -79,6 +79,11 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 |---|---|---|
 | Yes and back buttons | **As on the disc** · Cross yes, circle back · Circle yes, cross back | Which buttons choose and go back. The American game uses cross and triangle, the Japanese one circle and cross. The third button takes over what is left, and every button sign in the game changes with them. |
 | Guide | **Off** · In this menu · Also tell me | A page in this menu that reads your game: your game points, which dragons and masters you have, where the others are and what they ask for. It can also tell you when a master has something new to teach. |
+| Lifetime numbers | **Off** · On | Counts battles, enemies, steps, fish and more, for each save and for all you ever play. A page in the settings menu shows them. |
+| Speedrun timer | **Off** · Real time · Game time · Both | Times a run and splits at each fight of the story. Real time is the clock on the wall, game time counts the console's own frames. |
+| Timer starts with | **A new game** · Any save | Loading a save during a run goes on with it. A save state, rewinding or anything on the page Cheats makes a run practice: it still times but sets no record. |
+| Splits | **All story fights** · My own list | Every fight of the story in any order, or your own list from "speedrun", beside the game. An example is written there when the timer is first turned on. |
+| Timer on the picture | **Top right** · Top left · Bottom right · Bottom left · Hidden | Where the clock stands. The settings menu shows the run either way. |
 | Small games | **Say nothing** · Tell me how · Play themselves | The games within the game, such as the crane, the raft or the tavern in Sarai. Says in a few words how each one is done when it begins. The tavern, the broker, the wheel at the Dam, the crane and the contest on the mast can also play themselves. |
 | Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |

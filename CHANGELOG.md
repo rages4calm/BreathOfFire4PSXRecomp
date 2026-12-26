@@ -14,6 +14,7 @@ Not released yet. The first version, for Windows.
 - **Guide** that reads your own game: game points, dragons and masters. Hints for the small games, five of which can play themselves.
 - **Read aloud** by a voice of your computer, and captions.
 - **Your own music and pictures:** music packs with a jukebox of all 96 songs, and picture packs.
+- **Lifetime numbers** of each save and of everything you play, and a **speedrun timer** with splits.
 - **RetroAchievements** in Casual mode. New, and not yet proven with a real unlock.
 - **Uncut English:** two cut scenes, the skill Identify and the Dengeki Store, each with its own switch.
 - **Hacks and languages** from patches you bring yourself. Tried with Better Descriptions, Cancel Button is Circle, Identify and the German translation.

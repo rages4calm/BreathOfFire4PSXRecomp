@@ -16,6 +16,7 @@
 - **Easier, if you want:** how often random battles come, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit
 - **Read aloud** by a voice of your computer, and captions: [docs/READ_ALOUD.md](docs/READ_ALOUD.md)
 - **Music packs** from your own files, and a jukebox with all 96 songs in the settings menu: [docs/MUSIC.md](docs/MUSIC.md)
+- **Lifetime numbers** and a **speedrun timer** with splits: [docs/STATS.md](docs/STATS.md)
 - **Picture packs** from your own files, and collecting the game's pictures to make one: [docs/PICTURES.md](docs/PICTURES.md)
 - **RetroAchievements** in Casual mode, new and not yet proven with a real unlock:
   [docs/RETROACHIEVEMENTS.md](docs/RETROACHIEVEMENTS.md)
