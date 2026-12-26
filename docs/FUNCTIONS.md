@@ -63,6 +63,27 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 | `801538C4` | change one cell's kind while the game runs | handle only |
 | `801CD2F8`, `801CD438` | ledges to jump from: puts the ones near the party in place; the jump **(ours)** | jump |
 
+### What the party is doing **(ours)**
+
+Each party member on the map has a byte at +4 that says what it is doing; `801D4130` calls the function for it from
+the table at `0x801E327C`. The byte at +5, and for some the one at +6, picks the step within it from a table of its own.
+
+| +4 | Function | What | Steps |
+|---|---|---|---|
+| 0 | `801D0EDC` | being put on the map | |
+| 1 | `801D1E54` | standing and walking | table `0x801E3160`: `801D10E0` standing, `801D1298`, `801D1B30` a step |
+| 2 | `801D2090` | led by the story, or on a jump | table `0x801E316C`: `801D7CBC` walks where a script sends it, `801D8424` jumps from ledge to ledge, `801D891C` hops down a drop, `801D8C0C`, `801D8C48`, `801D8EA4`, `801D8FAC` not seen yet |
+| 3 | `801D20CC` | waits while the camera turns | |
+| 4 | `801D2770` | someone else comes to the front (L2, R2) | table `0x801E3188`: `801D2150` they gather, `801D22CC` spin, `801D23E0` change places, `801D2574` spin back. `801D6914` swaps the two |
+| 5 | `801D2828` | talks | |
+| 6 | `801D2864` | uses its own skill (TRIANGLE) | table `0x801E31A0`, by who leads |
+| 7 | `801D2D08` | looks at something | table `0x801E31F0`; `801D28A4` finds out what kind of thing it is |
+| 9 | `801D388C` | climbs a ladder | table `0x801E3264`: `801D3330` on to it, `801D33F0` waits for UP or DOWN, `801D36DC` one rung |
+| 10 | `801D38C8` | stands still under a menu | |
+
+Cray's skill, `801EFC84`, is also what pushes a barrel: `801DB9D8` is the barrel rolling, `801DBED8` its stop.
+With two groups on one map, SELECT hands over to the other; the one that waits is kept at `0x8011B898`.
+
 ## People and their scripts
 
 | Function | What | Seen in |
@@ -98,6 +119,9 @@ things, +0x14 things to look at, +0x1C groups of enemies, +0x20 texts of scripts
 | `80195210`, `801E25E0` | an inn: everyone healthy again; waiting for the answer to a question | inn |
 | `801F1428` | Sarai: offers to the man who sells what he knows | broker only |
 | `801F0F7C` | Sandflier Valley: is something buried under this shovel? The list of places and finds is in the code **(ours)** | dig only |
+| `801F0E54`, `801F0F94` | the woods by Kyria: an apple on a stump brings a beast that leaves a trail; the first waits for the beast, the second lights up its tracks one after the other **(ours)** | stump; trail |
+| `801F1160` | the woods: make one square of ground this bright **(ours)** | trail only |
+| `801F17BC` | the woods: dizzy from a rock on a rope, until the direction buttons have shaken it off **(ours)** | dizzy |
 
 ## Text
 
@@ -206,6 +230,9 @@ start there.
 | `8011C944`, `8011C946`, `8011C954` | map, section, the map's data |
 | `80116FB0` | the party on the map, 0xFC bytes each. +4 state (1 standing, 8 idle), +0x4C facing |
 | `801172AF`, `801172A7` | who leads; steps left to the next battle |
+| `801172AA` | what the field may not do now: bit 0x40 no walking, 0x800 dizzy, 0x2000 no random battles **(ours)** |
+| `8011AD88` | the order they walk in, the leader first **(ours)** |
+| `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed **(ours)** |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |
 | `8011A94A` | bit 0: the compass is put away, for a menu or while digging in the sand |
@@ -219,5 +246,4 @@ start there.
 
 ## Not mapped yet
 
-Dragons and what masters teach (the story has to get there first), fishing, the later minigames, the rest of Fou-Lu's
-part, and music.
+Dragons and what masters teach, fishing, the later minigames, the rest of Fou-Lu's part, and music.

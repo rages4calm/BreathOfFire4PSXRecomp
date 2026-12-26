@@ -9,6 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
+import barrels
 import bof4
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -84,6 +85,14 @@ SCENES = {
     "dig": ("dig", lambda g: (g.go((42, 15)), g.tap("CROSS", 4, 120))),
     "jump": ("outside", lambda g: g.go((48, 16))),
     "foulu": ("outside", lambda g: g.fight(), until_battle),
+    "leader": ("valve5", lambda g: g.tap("L2", 4, 60)),        # someone else walks in front
+    "group": ("boxB", lambda g: (g.tap("SELECT", 4, 90), g.play_on(900))),
+    "wheel": ("wheel", lambda g: g.play_on(3000)),
+    "drop": ("ledge", lambda g: g.go((21, 9))),
+    "barrel": ("k2cray", lambda g: any(barrels.clear(g, e["cells"]) for e in g.exits() if not g.doors(e["cells"]))),
+    "dizzy": ("wood_stuck", lambda g: g.play_on(300)),
+    "stump": ("tracks", lambda g: (g.talk(2), g.play_on(3000))),
+    "trail": ("follow", lambda g: g.step(240)),
     "title": (None, lambda g: g.title()),
     "load": (None, lambda g: g.load_game(1)),
 }
