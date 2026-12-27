@@ -1,10 +1,11 @@
 # Breath of Fire IV Companion
 
 The launcher: it checks the player's disc, changes the game's settings, keys and controller buttons, backs up saves, moves
-memory cards, adds hacks and packs, makes the HD pictures and installs updates. It is built on the shared Companion
-Launcher library (`Companion.Launcher.*` packages) and needs the .NET 8 SDK; the Linux and Android versions need .NET 10.
+memory cards, adds hacks and packs, makes the HD pictures and installs updates. It is built on the shared
+[Companion Launcher](https://github.com/rages4calm/companion-launcher) library (`Companion.Launcher.*` packages, version 0.29.0) and needs the .NET 8 SDK; the Linux and Android versions need .NET 10.
 
-The packages come from a local folder, named in `nuget.config` and `desktop/nuget.config`.
+The packages are made from that repository with `dotnet pack` and come from a local folder, named in `nuget.config` and
+`desktop/nuget.config`.
 
 ```sh
 # from launcher/

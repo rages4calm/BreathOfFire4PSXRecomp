@@ -472,7 +472,7 @@ Your disc is only read, never copied or changed. No BIOS file is needed: the bui
 
 Most of the game's code is loaded from the disc while you play. `aot/overlays.json` lists where that code is, so the build can compile all of it ahead of time. `tools/make_code_map.py` writes that list from your disc.
 
-`python tools/package.py` then makes the player zip in `dist`. It also builds the launcher, which needs the .NET 8 SDK and the Companion Launcher packages (see [launcher/README.md](launcher/README.md)).
+`python tools/package.py` then makes the player zip in `dist`. It also builds the launcher, which needs the .NET 8 SDK and the [Companion Launcher](https://github.com/rages4calm/companion-launcher) packages (see [launcher/README.md](launcher/README.md)).
 
 `python tools/build.py --linux --mode release` builds the Linux version on Windows; it also needs a Debian 11 sysroot (`LINUX_SYSROOT`), pkgconf and wayland-scanner, and `tools/package.py --linux` packs it. `--android` builds the [Android app](docs/ANDROID.md#building-it).
 
