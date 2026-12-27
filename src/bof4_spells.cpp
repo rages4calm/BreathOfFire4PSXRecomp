@@ -184,10 +184,11 @@ void widen_tiles(const Group &g, int margin) {
 /* Clouds that pass by: the same piece twice, side by side. It goes on to both sides. */
 bool go_on(const Piece *from, const Piece *to, int margin) {
     bool any = false;
+    const uint32_t used = from->stored() ? 0xFFFF : 0xFFFFFFFF;      /* a stored picture has no colours to choose: what stands there is left over */
     std::vector<const Piece *> done;
     for (const Piece *p = from; p <= to; p++) {
         const int width = p->x[1] - p->x[0];
-        const auto same = [&](const Piece *q) { return q->page == p->page && q->y[0] == p->y[0] && q->y[2] == p->y[2] && q->x[1] - q->x[0] == width && word(*q, 2) == word(*p, 2) && !((word(*q, 8) ^ word(*p, 8)) & 0xFFFF); };
+        const auto same = [&](const Piece *q) { return q->page == p->page && q->y[0] == p->y[0] && q->y[2] == p->y[2] && q->x[1] - q->x[0] == width && !((word(*q, 2) ^ word(*p, 2)) & used) && !((word(*q, 8) ^ word(*p, 8)) & 0xFFFF); };
         if (width < 64 || std::find_if(done.begin(), done.end(), same) != done.end()) continue;
         int left = p->x[0], right = p->x[1];
         for (const Piece *q = from; q <= to; q++)
@@ -206,27 +207,6 @@ bool go_on(const Piece *from, const Piece *to, int margin) {
         for (int x = right; x < 320 + margin; x += width) put(x);
     }
     return any;
-}
-
-/* The last picture of the place, kept as a whole and shown in squares that fly apart or turn over: while one at the edge is in its
- * place, so is what the toolkit has kept beside it. A sprite of one column calls for that; upside down it takes one for every row. */
-void keep_sides(const Group &g) {
-    Room room(g.last->packet);
-    uint32_t page = ~0u;
-    for (const Piece *p = g.first; p <= g.last; p++) {
-        if (p->code != 0x2C || !p->level() || (p->x[0] != 0 && p->x[1] != 320) || p->x[1] - p->x[0] > 64) continue;
-        const uint32_t uv = word(*p, 2);
-        const int right = p->x[0] != 0, height = p->y[2] - p->y[0], rows = height > 0 ? 1 : -height;
-        if ((int)((word(*p, 4) & 0xFF) - (uv & 0xFF)) != p->x[1] - p->x[0] || (int)((word(*p, 6) >> 8 & 0xFF) - (uv >> 8 & 0xFF)) != std::abs(height)) continue;
-        if (p->page != page && !room.add({0xE1000000 | (page = p->page)})) return;
-        for (int k = 0; k < rows; k++) {
-            const int y = height > 0 ? p->y[0] : p->y[0] - 1 - k, v = height > 0 ? 0 : k + 1, column = right * (p->x[1] - p->x[0] - 1);
-            const uint32_t at = room.add({(word(*p, 0) & 0xFFFFFF) | 0x64000000, point(p->x[0] + column, y), uv + (uint32_t)(v << 8 | column), (uint32_t)std::max(height, 1) << 16 | 1});
-            if (!at) return;
-            psx_mod_tag_feedback_rect(at);
-        }
-    }
-    if (page != ~0u && page != g.last->page) room.add({0xE1000000 | g.last->page});
 }
 
 }  // namespace
@@ -252,11 +232,11 @@ void bof4_spells_send(uint32_t list, int place) {
         bool pulled = false;
         for (const Piece *p = g.first; p <= g.last; p++) {
             if (p->corners == 4 && p->level() && p->x[0] == 0 && p->x[1] == 320 && std::abs(p->y[2] - p->y[0]) >= 60) pull(*p, margin), pulled = true;
-            /* The last picture of the place, kept as a whole: the toolkit has its sides. */
-            if (stored && p->sprite() && (p->x[0] == 0 || p->x[1] == 320) && p->y[1] - p->y[0] >= 200) psx_mod_tag_feedback_rect(p->at - 4);
+            /* The last picture of the place, whole or in squares: the toolkit has its sides. */
+            if (stored && p->level() && (p->x[0] == 0 || p->x[1] == 320)) psx_mod_tag_feedback_rect(p->at - 4);
         }
-        if (pulled) continue;
-        if (stored) { if (!g.first->sprite()) keep_sides(g); continue; }
+        if (stored && !pulled && !g.first->sprite() && std::all_of(g.first, g.last + 1, [](const Piece &p) { return p.level(); })) go_on(g.first, g.last, margin);
+        if (pulled || stored) continue;
         if ((g.first->code & ~3u) == 0x24) {
             const Piece *end = behind || broken ? background(g) : nullptr;
             behind = false;

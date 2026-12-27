@@ -6,13 +6,13 @@ public sealed partial class GameAdapter
 {
     internal const string HdId = "picture.hd";
     /// <summary>What the whole game takes, with some to spare.</summary>
-    private const long HdRoom = 3L << 30;
+    private const long HdRoom = 9L << 30;
     private const string Serial = "SLUS-01324";
 
     private IEnumerable<LauncherTool> HdTools()
     {
         var page = options.Find(HdId)!.Row.Section;
-        yield return new("hd.make", "Make the HD pictures", "Reads your disc and enlarges its pictures on your graphics card. Do this once. It keeps the graphics card busy, for about 12 minutes on a fast one and longer on others, and takes a little over 2 GB. You can stop it and go on another time.", MakeHd, Section: page) { After = HdId };
+        yield return new("hd.make", "Make the HD pictures", "Reads your disc and enlarges its pictures on your graphics card. Do this once. It keeps the graphics card busy, for about 20 minutes on a fast one and longer on others, and takes about 8 GB. You can stop it and go on another time.", MakeHd, Section: page) { After = HdId };
         yield return new("hd.remove", "Delete the HD pictures", "Frees the room they take. You can make them again at any time.", context =>
         {
             var pictures = new HdPictures(CurrentFolder(context.Profile));
@@ -32,7 +32,7 @@ public sealed partial class GameAdapter
         var disc = this.disc.Look(Text(context.Values, DiscId));
         if (disc.Kind == DiscCheck.Kind.LeftToGame) return LauncherToolResult.Failure("The launcher cannot look inside a .chd. For the HD pictures, choose your disc as .cue with its .bin files on the Disc page.");
         if (disc.Kind != DiscCheck.Kind.Right || DiscImage.Open(disc.Mount!).DataTrack is not { } track) return LauncherToolResult.Failure(disc.Message);
-        if (!pictures.Exists && new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace < HdRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The HD pictures need about 3 GB while they are made.");
+        if (!pictures.Exists && new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace < HdRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The HD pictures need about 9 GB while they are made.");
         await Task.Run(() => pictures.Make(track, Serial, context.Progress, context.CancellationToken));
         return LauncherToolResult.Success("The HD pictures are ready. Switch HD pictures on to see them.");
     }
