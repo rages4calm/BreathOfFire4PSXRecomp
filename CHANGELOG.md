@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Not released yet. The first version, for Windows and Linux, and an Android app that nobody has run yet.
+The first version, for Windows and Linux, and an Android app that nobody has run yet.
 
 - Breath of Fire IV as a PC game, from your own American disc (SLUS-01324). Without a change in the settings it plays and looks as it did on the PlayStation, only with less waiting: the console's start-up screen is skipped, **Loading** is on Fast and **Transitions** on Quick. Choose **Original** in both, on the page **Comfort**, to have the old pace back.
 - **Breath of Fire IV Companion**, the launcher: choose your disc, change every option, set keys and controller, back up saves, make a problem report. Its menu sounds are the game's own, read from your disc. In English or Brazilian Portuguese.
@@ -13,7 +13,7 @@ Not released yet. The first version, for Windows and Linux, and an Android app t
 - **Sunlight and shadows, living grass and water, wind in the trees:** three switches of their own, for places under the open sky. They need a good graphics card. Not on Android.
 - **Camera:** turn it freely with the right stick, and see through walls that hide you.
 - **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, running without holding the button and twice as fast, quick transitions where a button ends battle messages and the night at an inn, skipping the opening, clearer descriptions, a bag that sorts itself, yes and back buttons the way you like them, less flashing, and filters for people who see colours differently.
-- **Auto save** when you close the game, or leave the app on Android, and straight back there at the next start. It has a place of its own beside your slots. Off until you choose it.
+- **Auto save** when you close the game, or leave the app on Android, and straight back there at the next start. It has a place of its own beside your slots, and closing at Game Over keeps the one from before. Off until you choose it.
 - **Mouse:** point and click in the menus, in shops and in battle; walk, talk and turn the camera with it. New, and only tried with a simulated mouse.
 - **Easier, if you want:** fewer random battles, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit.
 - **Guide** that reads your own game: what to do next in the story, game points, dragons, masters and chests. If you like, it reminds you after loading. It can tell you how many chests a place still has, or only where they are gone for good later. Hints for the small games, five of which can play themselves.
