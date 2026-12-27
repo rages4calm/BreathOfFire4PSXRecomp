@@ -385,6 +385,8 @@ Kwanso (map `0x23C`) by its south side: a step of the story can hang on the way 
 `SCE19` does the same twice: leaving Astana for the world (map `0x100A`, x 5, z 18 to 20) after the farewell from Elina starts
 the talk in map `0x233` and the night in the tent, and a strip in the streets of Chedo (map `0x1032`, x 57, z 10 to 15) starts
 the last scene there.
+`tools/robot/story.json` has 170 of the story's bits in the order they are set, with what a player does until then. The areas come in the
+order 0, 2, 4, 3, 1, 5, 7, 6, 8, 9, 10 to 19, 22, 23 **(ours)**.
 
 **The Imperial Castle.** Three charms open its sealed doors and lie in the bag of important things (`8011B598`): Blue `15`,
 Yellow `16`, Red `17`. The statue in map 4A1 gives the blue one after its fight; the code that hands over the yellow one is in

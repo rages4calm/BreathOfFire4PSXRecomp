@@ -58,6 +58,7 @@ void bof4_uncut_step(void);
 void bof4_store_step(void);
 void bof4_store_arrive(struct CPUState *cpu);         /* a map was loaded, before its people do anything */
 
+void bof4_guide_wait(void);                            /* says what to do next after a game was loaded */
 void bof4_guide_step(void);                            /* says when a master has something new to teach */
 void bof4_minigames_step(void);                        /* says how a small game works */
 unsigned short bof4_minigames_press(struct CPUState *cpu);   /* what a small game that plays itself wants pressed, or 0 */
