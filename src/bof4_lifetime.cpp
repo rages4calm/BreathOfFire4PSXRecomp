@@ -198,7 +198,7 @@ bool helped() {
     static bool any = false;
     if (seen == bof4_options_generation) return any;
     seen = bof4_options_generation;
-    any = !std::strcmp(bof4_option_get("game.minigames"), "auto");
+    any = !std::strcmp(bof4_option_get("game.minigames"), "auto") || bof4_option_index("comfort.shift") > 0 || bof4_option_index("comfort.masters") > 0;
     for (int i = 0; i < bof4_option_count(); ++i)
         if (const Bof4Option *o = bof4_option(i); o->own && !std::strcmp(bof4_page_label(o->page), "Cheats") && std::strcmp(bof4_option_get(o->id), o->def)) any = true;
     return any;

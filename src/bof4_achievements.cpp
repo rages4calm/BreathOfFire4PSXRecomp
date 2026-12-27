@@ -28,7 +28,7 @@ namespace {
 /* The one disc this port runs, as RetroAchievements knows it: game 11292. The sum of the program on the disc and its name. */
 constexpr const char *kDisc = "118dc6b29c2fc5644f0bcee40c39a382";
 constexpr uint32_t kBlanks = 0x80176514;
-constexpr const char *kRests = "Nothing unlocks while Party health, AP, Enemies, Max stats or Small games pay on the page Cheats is changed, or while small games play themselves. ";
+constexpr const char *kRests = "Nothing unlocks while Party health, AP, Enemies, Max stats, Small games pay or Add items and skills on the page Cheats is changed, or while small games play themselves. ";
 constexpr uint32_t kNotAnUnlock = 101000001;             /* the site's own notes to a client start here */
 
 rc_client_t *s_client = nullptr;

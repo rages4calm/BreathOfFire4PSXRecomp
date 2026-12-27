@@ -733,6 +733,19 @@ without ground the rest of that word is how many walls it has. Each square becom
 to the front and to the sides. People get their place on the screen in +4 and +6 of the record that `8014193C` draws,
 with the cursor `0x80116CC0`, and their shadow right after them.
 
+Things on a map, such as doors, chests, cranes, fans and moving water, are drawn by `80145958` **(ours)**. The list is at `0x80116D98`: +0x210
+how many, +0x10C their records. A record keeps its place at +0xC (three words, 512 to a dot of the ground) and from +0x54 on
+how it is drawn: +0 which model, +1 what kind (bit 0 it faces the screen, bit 1 it has parts that move, bit 2 those are drawn by
+`8014829C`, bit 3 every corner has a colour of its own), +3 how it sways (the table at `0x801745EC`), +0xA which of the functions at
+`0x80174520` draws it, +0xC its turn. `80146FA0` sets the view for one of them.
+
+- A stiff one (`80148EFC`; nearly all are): how many squares, then from +8 on 24 bytes each: four corners of 4 bytes (times 16), four
+  places in the texture of 2 bytes. `801497DC` finds the model by its number.
+- One with parts (`8014756C`, `8014829C`): +4 how many parts, +6 the parts (16 bytes), +8 the squares (20 bytes), +0xA the corners,
+  +0xC the corners that several parts share. Each part has a matrix of 56 bytes.
+
+Neither tells which squares were left out because they cannot be seen.
+
 Each picture ends with a copy of two dots onto themselves (`0x8017C388`), from the library. The port leaves it out while
 smooth motion is on: those dots are part of the picture on the screen.
 

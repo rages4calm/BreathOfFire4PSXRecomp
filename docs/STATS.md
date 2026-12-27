@@ -21,8 +21,8 @@ everything you ever played. "Enemies defeated" opens the list of which ones.
 - **Game time** counts the console's own picture frames, 59.94 a second, waiting for the disc included. The settings menu does
   not count, and playing faster than normal does not help: the frames are the same.
 - A run starts when a new game begins, or with "Any save", when a save is loaded. Loading a save during a run goes on with it.
-- Loading a save state or rewinding makes a run practice. So does anything changed on the page Cheats, and small games that play
-  themselves. It still times, but sets no record.
+- Loading a save state or rewinding makes a run practice. So does anything changed on the page Cheats, small games that play
+  themselves, Shift from the start and lessons from the Guide. It still times, but sets no record.
 - The built-in list is every fight of the story in any order, 31 of them, and "The end", when the credits begin. Which fights you
   meet depends on the ending, so some stay open.
 

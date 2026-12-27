@@ -13,7 +13,6 @@
 
 #include "bof4_camera.h"
 #include "bof4_options.h"
-#include "bof4_smooth.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
@@ -52,6 +51,7 @@ int widened(int side) {
     return margin > 0 ? (side * (160 + margin) + 159) / 160 : side;
 }
 
+struct Bof4Run { uint32_t tiles, where; };             /* a row of tiles, as the game lists it: the first one, how many and its place */
 std::vector<Bof4Run> s_more;                               /* those its list has no room for; made and used within one picture */
 
 void row(CPUState *cpu, int from, int to, int z) {
@@ -126,15 +126,13 @@ int straight(CPUState *cpu) {
 
 int draw_tiles(CPUState *cpu) {
     static bool within;
-    const bool one_by_one = psx_mod_draw_interpolation_active();
-    if (within || s_more.empty() && !one_by_one) return 0;
+    if (within || s_more.empty()) return 0;
     within = true;
     const uint32_t last = psx_mod_read_half(kRuns);
     std::vector<Bof4Run> runs(std::move(s_more));
     s_more.clear();
     for (uint32_t i = 0; i < last; i++) runs.push_back({psx_mod_read_word(kList + 8 * i), psx_mod_read_word(kList + 8 * i + 4)});
-    if (one_by_one) bof4_smooth_tiles(cpu, runs);
-    else for (size_t at = 0; at < runs.size(); at += kMostRuns) {
+    for (size_t at = 0; at < runs.size(); at += kMostRuns) {
         const size_t n = std::min<size_t>(kMostRuns, runs.size() - at);
         for (size_t i = 0; i < n; i++) {
             psx_mod_write_word(kList + 8 * (uint32_t)i, runs[at + i].tiles);
