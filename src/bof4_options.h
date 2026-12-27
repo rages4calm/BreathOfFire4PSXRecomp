@@ -36,6 +36,10 @@ int bof4_option_set(const char *id, const char *value);  /* 1 = saved; 2 = only 
 /* The place of the value in the option's list of choices: 0 is off for a bool. An option the hack of today clashes with is at its default. For the game's code, which
  * asks every frame: `generation` changes whenever any value does. */
 int bof4_option_index(const char *id);
+/* A line of bof4.ini that is no option and has no row anywhere: the pressed shortcuts (bof4_press.h). "" when it is not there; setting it to "" takes it out. */
+const char *bof4_note_get(const char *id);
+int bof4_note_set(const char *id, const char *value);    /* as bof4_option_set */
+
 extern volatile unsigned bof4_options_generation;
 
 /* Called every step of the game (bof4_step.cpp). */

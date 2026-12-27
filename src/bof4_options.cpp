@@ -324,6 +324,24 @@ int bof4_option_set(const char *id, const char *value) {
     std::fprintf(stderr, "bof4: could not write bof4.ini\n");
     return 2;
 }
+
+const char *bof4_note_get(const char *id) {
+    static thread_local std::string text;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    read_locked();
+    const auto it = g_unknown.find(id);
+    return (text = it == g_unknown.end() ? "" : it->second).c_str();
+}
+int bof4_note_set(const char *id, const char *value) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    read_locked();
+    if (const auto it = g_unknown.find(id); it == g_unknown.end() ? !*value : it->second == value) return 1;
+    const bool open = !g_shut || write_locked();        /* first what the file says, then this */
+    if (*value) g_unknown[id] = value; else g_unknown.erase(id);
+    if (open && write_locked()) return 1;
+    std::fprintf(stderr, "bof4: could not write bof4.ini\n");
+    return 2;
+}
 }
 
 /* After everything above is ready, and before main() reads settings.toml. */
