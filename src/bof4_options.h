@@ -70,3 +70,9 @@ int bof4_started_with(const char *word);
 #ifdef __cplusplus
 }
 #endif
+
+#ifdef __cplusplus
+#include <vector>
+struct Bof4Sky { uint32_t at, page; };                     /* a packet, sprite or square, and the page its picture is on */
+const std::vector<std::vector<Bof4Sky>> &bof4_picture_sky(void);     /* the pieces of the sky in the picture that was just made, then those of fog or snow in front */
+#endif

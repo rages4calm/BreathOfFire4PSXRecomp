@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <tuple>
+#include <unordered_set>
 #include <vector>
 
 #include "bof4_camera.h"
@@ -51,6 +52,10 @@ int widened(int side) {
     return margin > 0 ? (side * (160 + margin) + 159) / 160 : side;
 }
 
+/* The game stops drawing a square as soon as it has left the picture. The picture that smooth motion puts in between still
+ * needs it for half a step, or a black gap blinks at the edge: so one row more on every side. */
+int more(void) { return psx_mod_draw_interpolation_active() ? 1 : 0; }
+
 struct Bof4Run { uint32_t tiles, where; };             /* a row of tiles, as the game lists it: the first one, how many and its place */
 std::vector<Bof4Run> s_more;                               /* those its list has no room for; made and used within one picture */
 
@@ -79,7 +84,7 @@ double farther(void) {
 /* The rows in sight from any side, for the free camera: a rectangle on the ground, turned with the view. */
 int turned(CPUState *cpu) {
     const double yaw = psx_mod_read_half(kCamera + 0x26) * kRound, sine = std::sin(yaw), cosine = std::cos(yaw), root = std::sqrt(0.5);
-    const double reach = half(kReach) * root * farther() + 0.5, side = widened(half(kSide)) * root + 0.5;
+    const double reach = half(kReach) * root * farther() + 0.5 + more(), side = widened(half(kSide)) * root + 0.5 + more();
     const int x = half(kCentreX), z = half(kCentreZ), most = (int)(reach * std::abs(cosine) + side * std::abs(sine)) + 1;
     for (int n = 0; n <= 2 * most; n++) {
         const int i = nth(n);
@@ -102,8 +107,8 @@ int turned(CPUState *cpu) {
 int slanted(CPUState *cpu) {
     s_more.clear();
     if (bof4_camera_turn() || bof4_camera_tilt()) return turned(cpu);
-    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
-    const int reach = half(kReach), side = widened(half(kSide)), x = half(kCentreX), z = half(kCentreZ);
+    if (psx_mod_widescreen_view_x_margin() <= 0 && !more()) return 0;
+    const int reach = half(kReach) + more(), side = widened(half(kSide)) + more(), x = half(kCentreX), z = half(kCentreZ);
     const bool turned = psx_mod_read_byte(kView) & 2;
     for (int n = 0; n <= reach + side; n++) {
         const int i = nth(n);
@@ -116,8 +121,8 @@ int slanted(CPUState *cpu) {
 int straight(CPUState *cpu) {
     s_more.clear();
     if (bof4_camera_turn() || bof4_camera_tilt()) return turned(cpu);
-    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
-    int reach = (half(kReach) * 181 + 0x80) >> 8, side = (widened(half(kSide)) * 181 + 0x80) >> 8;
+    if (psx_mod_widescreen_view_x_margin() <= 0 && !more()) return 0;
+    int reach = ((half(kReach) * 181 + 0x80) >> 8) + more(), side = ((widened(half(kSide)) * 181 + 0x80) >> 8) + more();
     if (psx_mod_read_byte(kView) & 2) std::swap(reach, side);
     const int x = half(kCentreX), z = half(kCentreZ);
     for (int n = 0; n <= 2 * reach; n++) row(cpu, x - side, x + side, z + nth(n));
@@ -148,9 +153,9 @@ int draw_tiles(CPUState *cpu) {
 /* The same for the models that stand on the map; their test wants the reach at least as large as the sides. */
 int model_reach(CPUState *) {
     const bool moved = bof4_camera_turn() || bof4_camera_tilt();
-    if (psx_mod_widescreen_view_x_margin() <= 0 && !moved) return 0;
+    if (psx_mod_widescreen_view_x_margin() <= 0 && !moved && !more()) return 0;
     const bool slant = psx_mod_read_byte(kView) & 1, turned = psx_mod_read_byte(kView) & 2;
-    int reach = half(kCamera + 0x7C), side = widened(half(kCamera + 0x7E));
+    int reach = half(kCamera + 0x7C) + more(), side = widened(half(kCamera + 0x7E)) + more();
     if (moved) reach = side = (int)(std::max(reach * farther(), (double)side) * 1.42);         /* any way round */
     psx_mod_write_half(kCentreX, (uint16_t)(((half(kCamera + 0x3C) + half(kCamera + 0x98)) >> 1) - 0x40));
     psx_mod_write_half(kCentreZ, (uint16_t)(((half(kCamera + 0x40) + half(kCamera + 0x9A)) >> 1) - 0x40));
@@ -190,6 +195,7 @@ constexpr int kBackdrop = 5, kTallest = 3;                              /* it gr
 
 struct Piece { uint32_t at, page, window; int x, y, w, h; };
 std::vector<uint32_t> s_backdrop;                          /* the packets of that layer in this picture */
+std::vector<std::vector<Bof4Sky>> s_sky;                   /* the pieces of the sky as they are drawn, then those of each carpet, for smooth motion */
 uint32_t s_after[2];                                       /* how the last sprite of the sky left the drawing mode */
 
 /* The glow of some spells: tiles of 16 dots that take their picture from the screen itself, the one before this. They go on beyond
@@ -211,12 +217,32 @@ int glow(CPUState *cpu, uint32_t at, uint32_t mode) {
     return 1;
 }
 
+/* Fog, a snowstorm: one picture laid side by side over the whole screen, in front of the map. */
+struct Carpet { uint32_t layer, picture, size; bool open; std::vector<uint32_t> tiles; };
+std::vector<Carpet> s_carpets;
+
+void carpet_piece(uint32_t at, uint32_t layer, uint32_t bytes) {
+    const uint32_t code = psx_mod_read_byte(at + 7), size = psx_mod_read_word(at + 16);
+    if (code >> 2 != 0x64 >> 2 || bytes != 20 || (size & 0xFFFF) < 64 || size >> 16 < 64) {
+        for (Carpet &c : s_carpets) if (c.layer == layer) c.open = false;
+        return;
+    }
+    const uint32_t picture = psx_mod_read_word(at + 12);
+    for (Carpet &c : s_carpets)
+        if (c.open && c.layer == layer && c.picture == picture && c.size == size && at > c.tiles.back()) return c.tiles.push_back(at);
+    if (s_carpets.size() < 16) s_carpets.push_back({layer, picture, size, true, {at}});
+}
+
 int add_piece(CPUState *cpu) {
-    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
+    const bool wide = psx_mod_widescreen_view_x_margin() > 0;
+    if (!wide && !psx_mod_draw_interpolation_active()) return 0;
     const uint32_t at = psx_mod_read_word(kPacket), layer = cpu->gpr[4] & 0xFF;
     if (const uint8_t code = psx_mod_read_byte(at + 7); code == 0xE1) s_mode[layer] = psx_mod_read_word(at + 4);
-    else if (code >> 2 == 0x7C >> 2 && cpu->gpr[5] == 16) return glow(cpu, at, s_mode[layer]);
-    if (layer != kBackdrop) return 0;
+    else if (wide && code >> 2 == 0x7C >> 2 && cpu->gpr[5] == 16) return glow(cpu, at, s_mode[layer]);
+    if (layer != kBackdrop) {
+        carpet_piece(at, layer, cpu->gpr[5]);
+        return 0;
+    }
     if (!s_backdrop.empty() && at <= s_backdrop.back()) s_backdrop.clear();     /* a new picture, or the last one found no room */
     if (s_backdrop.size() < 512) s_backdrop.push_back(at);
     return 0;
@@ -267,6 +293,20 @@ void widen_row(uint32_t from, uint32_t to, int margin) {
     }
 }
 
+/* A sky of three or more pieces in one row runs round in a ring: when the first has left the picture, it comes back as the last. The
+ * game never lets it end inside the old picture. One that is seen farther left than a piece is wide is a single picture instead. */
+bool is_ring(const std::vector<Piece> &sky) {
+    static std::unordered_set<uint64_t> single;
+    uint64_t which = 0;                                    /* the same whichever comes first */
+    for (const Piece &p : sky) {
+        if (p.y != sky[0].y || p.w != sky[0].w) return false;
+        which += (((uint64_t)p.page << 32 | psx_mod_read_word(p.at + 12)) + 1) * 0x9E3779B97F4A7C15u;
+    }
+    if (sky[0].x <= -sky[0].w && single.size() < 64) single.insert(which);
+    return sky.size() >= 3 && !single.count(which);
+}
+
+/* While smooth motion is on, a sky that repeats goes on beyond the picture, for the picture half a step back. */
 void widen_sky(const std::vector<Piece> &sky, int margin) {
     const auto &first = sky.front();
     int left = first.x, right = left, top = first.y, bottom = top;
@@ -275,8 +315,10 @@ void widen_sky(const std::vector<Piece> &sky, int margin) {
         left = std::min(left, p.x), right = std::max(right, p.x + p.w), top = std::min(top, p.y), bottom = std::max(bottom, p.y + p.h);
         repeats |= &p != &first && p.y == first.y && p.page == first.page && psx_mod_read_word(p.at + 12) == psx_mod_read_word(first.at + 12);
     }
+    repeats = repeats || is_ring(sky);
+    if (more()) margin += repeats ? 64 : margin > 0;
     const int wide = right - left, high = bottom - top, all = 320 + 2 * margin;
-    if (left > 0 || right < 320 || (left <= -margin && right >= 320 + margin)) return;
+    if (margin <= 0 || left > 0 || right < 320 || (left <= -margin && right >= 320 + margin)) return;
     Room room(sky.back().at);
     if (repeats) {
         for (int by = -wide * ((left + margin + wide - 1) / wide); by <= margin + 320 - left; by += wide)
@@ -284,6 +326,7 @@ void widen_sky(const std::vector<Piece> &sky, int margin) {
                 if (by && p.x + by < 320 + margin && p.x + by + p.w > -margin &&
                     !(room.add({0xE1000000 | p.page, p.window}) &&
                       room.add({psx_mod_read_word(p.at + 4), point(p.x + by, p.y), psx_mod_read_word(p.at + 12), psx_mod_read_word(p.at + 16)}))) return;
+                else if (by && p.x + by < 320 + margin && p.x + by + p.w > -margin) s_sky[0].push_back({room.last, p.page});
         room.add({s_after[0], s_after[1]});
         return;
     }
@@ -301,8 +344,31 @@ void widen_sky(const std::vector<Piece> &sky, int margin) {
         const uint32_t u2 = std::min(u + p.w, 255u), v2 = std::min(v + p.h, 255u);
         if (y < 240 && y2 > 0 && !room.add({0x2C000000 | (psx_mod_read_word(p.at + 4) & 0x1FFFFFF), point(x, y), from, point(x2, y), p.page << 16 | v << 8 | u2,
                                             point(x, y2), v2 << 8 | u, point(x2, y2), v2 << 8 | u2})) return;
+        if (y < 240 && y2 > 0) s_sky[0].push_back({room.last, p.page});
         psx_mod_write_word(p.at, psx_mod_read_word(p.at) & 0xFFFFFF);          /* the sprite itself is passed over */
     }
+}
+
+void widen_carpet(const Carpet &c, int margin) {
+    const int w = (int)(c.size & 0xFFFF), h = (int)(c.size >> 16);
+    int left = 32767, right = -32768, top = 32767, bottom = -32768;
+    for (const uint32_t at : c.tiles) {
+        const int x = half(at + 8), y = half(at + 10);
+        left = std::min(left, x), right = std::max(right, x + w), top = std::min(top, y), bottom = std::max(bottom, y + h);
+        if ((x - half(c.tiles[0] + 8)) % w || (y - half(c.tiles[0] + 10)) % h) return;
+    }
+    if (left > 0 || right < 320 || top > 0 || bottom < 240 || (int)c.tiles.size() * w * h != (right - left) * (bottom - top)) return;
+    auto &pieces = s_sky.emplace_back();
+    for (const uint32_t at : c.tiles) pieces.push_back({at, 0});
+    const int side = margin + 64 * more(), up = 64 * more();
+    Room room(c.tiles.back());
+    const auto low = [&](int from, int step, int to) { return from - step * std::max(0, (from - to + step - 1) / step); };
+    for (int y = low(top, h, -up); y < 240 + up; y += h)
+        for (int x = low(left, w, -side); x < 320 + side; x += w)
+            if (x < left || x >= right || y < top || y >= bottom) {
+                if (!room.add({psx_mod_read_word(c.tiles[0] + 4), point(x, y), c.picture, c.size})) return;
+                pieces.push_back({room.last, 0});
+            }
 }
 
 /* A fight begins: the last picture turns away into one colour, each made from the one before. That works for the old picture only,
@@ -342,14 +408,17 @@ struct Register {
 void bof4_picture_send(void) {
     if (++s_sent - s_drawn < 4 && (s_turning || psx_mod_read_half(kMode) == GOING)) s_drawn = s_sent - 1;      /* on the way to the next map */
     const int margin = psx_mod_widescreen_view_x_margin();
-    if (margin > 0 && map_on_screen() && !s_backdrop.empty()) {
+    s_sky.assign(1, {});
+    if (map_on_screen() && (margin > 0 || more())) for (const Carpet &c : s_carpets) widen_carpet(c, margin);
+    s_carpets.clear();
+    if (map_on_screen() && !s_backdrop.empty()) {
         std::vector<Piece> sky;
         uint32_t mode[2] = {0xE1000000, 0xE2000000}, from = 0, to = 0;         /* and the row of tiles it is in */
         const auto beside = [](uint32_t a, uint32_t b) {
             return psx_mod_read_word(a + 16) == psx_mod_read_word(b + 8) && psx_mod_read_word(a + 32) == psx_mod_read_word(b + 24);
         };
         const auto row_ends = [&] {
-            if (from != to) widen_row(from, to, margin);
+            if (margin > 0 && from != to) widen_row(from, to, margin);
             from = to = 0;
         };
         for (const uint32_t at : s_backdrop) {
@@ -360,11 +429,16 @@ void bof4_picture_send(void) {
                 if (const uint32_t window = psx_mod_read_word(at + 8); window >> 24 == 0xE2) mode[1] = window;
                 else if (psx_mod_read_byte(at + 3) > 1 && !window) mode[1] = 0xE2000000;
             } else if (code == 0x28 || code == 0x2C || code == 0x38 || code == 0x3C) {
-                widen_quad(at, code, margin);
+                if (margin > 0) widen_quad(at, code, margin);
                 if (code == 0x2C) from = from ? from : at, to = at;
             } else if (code == 0x64) {
+                if (!(mode[0] & 0x1FF) && !psx_mod_read_word(at + 12)) {       /* the opening's sky has an empty piece behind the last */
+                    psx_mod_write_word(at, psx_mod_read_word(at) & 0xFFFFFF);
+                    continue;
+                }
                 sky.push_back({at, mode[0] & 0x1FF, mode[1], half(at + 8), half(at + 10), half(at + 16), half(at + 18)});
                 s_after[0] = mode[0], s_after[1] = mode[1];
+                s_sky[0].push_back({at, mode[0] & 0x1FF});
             }
         }
         row_ends();
@@ -372,6 +446,8 @@ void bof4_picture_send(void) {
     }
     s_backdrop.clear();
 }
+
+const std::vector<std::vector<Bof4Sky>> &bof4_picture_sky(void) { return s_sky; }
 
 void bof4_picture_step(void) {
     static unsigned seen = ~0u;
@@ -382,7 +458,7 @@ void bof4_picture_step(void) {
     const char *shape = bof4_option_get("picture.shape");
     if (!std::strcmp(shape, now)) return;
     std::strncpy(now, shape, sizeof now - 1);
-    if (!std::strcmp(shape, "window")) psx_mod_set_adaptive_display_aspect(32, 9);
-    else if (!std::strcmp(shape, "4:3")) psx_mod_set_fixed_display_aspect(4, 3);
+    if (!std::strcmp(shape, "window")) psx_mod_set_adaptive_display_aspect(48, 9);
+    else if (!std::strcmp(shape, "4:3") || !std::strcmp(shape, "stretch")) psx_mod_set_fixed_display_aspect(4, 3);
     else psx_mod_set_fixed_display_aspect((uint32_t)std::atoi(shape), 9);
 }

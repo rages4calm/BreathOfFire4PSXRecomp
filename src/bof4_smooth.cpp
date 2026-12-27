@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "bof4_options.h"
@@ -38,6 +39,8 @@ constexpr uint32_t kFace = 52;                         /* a square of a map or m
 enum : uint64_t { SQUARE = 1ull << 60, GUESSED = 2ull << 60, PART = 3ull << 60 };
 
 uint32_t s_picture = 2;
+std::unordered_set<uint32_t> s_named;                  /* the packets of this picture that have a name */
+constexpr int kFar = 48;                               /* a person or a guessed face that went farther in one picture is somewhere else, not on its way */
 
 int half(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
 
@@ -47,9 +50,43 @@ uint64_t s_square;                                     /* and its name */
 
 uint64_t mix(uint64_t h, uint32_t v) { return (h ^ v) * 0x9E3779B97F4A7C15ull ^ h >> 29; }
 
+void name_faces(uint32_t first, uint32_t end, uint64_t name) {
+    psx_mod_draw_owner_range(first, end, name, 0);
+    for (uint32_t at = first; at < end; at += kFace) s_named.insert(at);
+}
+
+/* The ground right in front of the camera goes far from one picture to the next, up to hundreds of dots. That is no reason to stop
+ * following it. A cut is: the ground in sight jumps, and did not move nearly as fast before. */
+struct Spot { int x, y; };
+std::unordered_map<uint64_t, Spot> s_ground, s_ground_before;
+int s_pace;                                            /* how far the ground went last time, the middle one of all squares */
+
+bool camera_cut() {
+    static std::vector<int> ways;
+    ways.clear();
+    for (const auto &[name, now] : s_ground) {
+        const auto it = s_ground_before.find(name);
+        if (it == s_ground_before.end()) continue;
+        const auto sight = [](const Spot &s) { return s.x > -120 && s.x < 440 && s.y > -20 && s.y < 260; };
+        if (sight(now) || sight(it->second)) ways.push_back(std::max(std::abs(now.x - it->second.x), std::abs(now.y - it->second.y)));
+    }
+    const bool none = ways.empty() && !s_ground.empty() && !s_ground_before.empty();
+    int pace = 0;
+    if (!ways.empty()) {
+        std::nth_element(ways.begin(), ways.begin() + (long)(ways.size() / 2), ways.end());
+        pace = ways[ways.size() / 2];
+    }
+    const bool cut = none || (pace > kFar && pace > 2 * s_pace + kFar / 2);
+    s_pace = pace;
+    s_ground_before.swap(s_ground);
+    s_ground.clear();
+    return cut;
+}
+
 void square_done() {
     const uint32_t end = psx_mod_read_word(kMapPacket);
-    if (s_square && end > s_first && end - s_first <= 8 * kFace) psx_mod_draw_owner_range(s_first, end, s_square, 0);
+    if (s_square && s_drawer != kModel && end > s_first) s_ground[s_square] = {half(s_first + 8), half(s_first + 10)};
+    if (s_square && end > s_first && end - s_first <= 8 * kFace) name_faces(s_first, end, s_square);
     s_first = end;
     s_square = 0;
 }
@@ -122,6 +159,7 @@ void faces(uint64_t who, uint32_t first, uint32_t end) {
         return v[v.size() / 2];
     };
     const int mx = middle(dx), my = middle(dy);
+    if (std::max(std::abs(mx), std::abs(my)) > 4 * kFar) was.clear();
     for (Face &f : now) {
         Face *best = nullptr;
         int near = 4 * 24;                             /* the sums are of four corners */
@@ -130,7 +168,7 @@ void faces(uint64_t who, uint32_t first, uint32_t end) {
                 if (const int d = std::abs(f.x - o.x - mx) + std::abs(f.y - o.y - my); d < near) near = d, best = &o;
         f.name = best ? best->name : ++s_names;
         if (best) best->name = 0;                      /* taken */
-        psx_mod_draw_owner_range(f.at, f.at + kFace, GUESSED | f.name, 0);
+        name_faces(f.at, f.at + kFace, GUESSED | f.name);
     }
     old.picture = s_picture;
     old.faces.swap(now);
@@ -201,12 +239,36 @@ bool exact_squares(uint32_t who, uint32_t first, uint32_t end) {
         names.push_back(all[best].name);
         next = best + 1;                               /* they come in the order of the model */
     }
-    for (size_t i = 0; i < names.size(); i++) psx_mod_draw_owner_range(first + kFace * (uint32_t)i, first + kFace * (uint32_t)(i + 1), names[i], 0);
+    for (size_t i = 0; i < names.size(); i++) name_faces(first + kFace * (uint32_t)i, first + kFace * (uint32_t)(i + 1), names[i]);
     return true;
 }
 
-uint32_t s_thing, s_thing_first;
+uint32_t s_thing, s_thing_first;                       /* the thing at work, by its name below; where its squares begin */
+
+/* A record is not a name: where many things come and go, such as the slopes of the sandflier's race, the game puts others into the
+ * same records. A thing that stands still is known by its model and its place, one that moves by its record. */
+struct Known { uint32_t picture, model, x, y, z, name; };
+std::unordered_map<uint32_t, Known> s_known, s_known_now;      /* by record, in the picture before and in this one */
+uint32_t s_thing_names;
+
+uint32_t who_is(uint32_t record) {
+    const uint32_t kind = psx_mod_read_byte(record + 0x54), own = kind == 255 ? psx_mod_read_word(record + 0x80) : 0;
+    Known now{s_picture, kind << 24 ^ own, psx_mod_read_word(record + 0xC), psx_mod_read_word(record + 0x10), psx_mod_read_word(record + 0x14), 0};
+    const auto same = [&](const Known &k) { return k.picture + 1 == s_picture && k.model == now.model && k.x == now.x && k.y == now.y && k.z == now.z; };
+    const auto own_record = s_known.find(record);
+    if (own_record != s_known.end() && same(own_record->second)) now.name = own_record->second.name;
+    for (auto it = s_known.begin(); !now.name && it != s_known.end(); ++it) if (same(it->second)) now.name = it->second.name;
+    if (!now.name && own_record != s_known.end() && own_record->second.picture + 1 == s_picture && own_record->second.model == now.model) {
+        const Known &k = own_record->second;
+        const auto near = [](uint32_t a, uint32_t b) { return std::abs((int64_t)(int32_t)a - (int32_t)b) < 0x10000; };       /* half a square of the ground */
+        if (near(k.x, now.x) && near(k.y, now.y) && near(k.z, now.z)) now.name = k.name;
+    }
+    if (!now.name) now.name = ++s_thing_names;
+    s_known_now[record] = now;
+    return now.name;
+}
 bool s_things;
+uint32_t s_record;
 
 /* Most things are one stiff piece: a list of squares of 24 bytes (four corners of 4 bytes, then their places in the texture),
  * drawn by a function that leaves out what cannot be seen and keeps no number either. What it drew is a part of that list, in
@@ -262,7 +324,7 @@ bool stiff_squares(uint32_t who, uint32_t first, uint32_t end, const uint32_t *t
     for (uint32_t i = drawn, j = squares; i; j--) {
         if (cost[i * wide + j] == cost[i * wide + j - 1]) continue;
         i--;                                           /* number i was drawn as square j - 1 */
-        psx_mod_draw_owner_range(first + kFace * i, first + kFace * (i + 1), PART | mix(mix(0x61, who), j - 1) >> 4, 0);
+        name_faces(first + kFace * i, first + kFace * (i + 1), PART | mix(mix(0x61, who), j - 1) >> 4);
     }
     return true;
 }
@@ -279,7 +341,8 @@ void thing_done() {
 int thing(CPUState *cpu) {
     if (!s_things) return 0;
     thing_done();
-    s_thing = cpu->gpr[4];
+    s_record = cpu->gpr[4];
+    s_thing = who_is(s_record);
     return 0;
 }
 
@@ -290,7 +353,7 @@ int stiff(CPUState *cpu) {
     for (int i = 0; i < 8; i++) turn[i] = cpu->gte_ctrl[i];
     func_override_call_original(cpu);
     const uint32_t end = psx_mod_read_word(kMapPacket);
-    if (first == s_thing_first && who == s_thing && stiff_squares(who, first, end, turn)) s_thing_first = end;
+    if (first == s_thing_first && who == s_record && stiff_squares(s_thing, first, end, turn)) s_thing_first = end;
     return 1;
 }
 
@@ -303,6 +366,8 @@ int things(CPUState *cpu) {
     func_override_call_original(cpu);
     thing_done();
     s_things = false;
+    s_known.swap(s_known_now);
+    s_known_now.clear();
     return 1;
 }
 
@@ -362,16 +427,98 @@ int sprite(CPUState *cpu) {
     if (exact) exact_corners(s_exact, record, first, end);
     Place &p = s_places[who];
     if (p.picture != s_picture) {
-        p.known = s_picture - p.picture == 1;
+        p.known = s_picture - p.picture == 1 && std::max(std::abs(x - p.x), std::abs(y - p.y)) <= kFar * 65536;
         p.dx = p.known ? x - p.x : 0;
         p.dy = p.known ? y - p.y : 0;
         p.x = x;
         p.y = y;
         p.picture = s_picture;
     }
-    if (end > first && end - first < 0x4000 && psx_mod_draw_interpolation_active()) psx_mod_draw_owner_moved(first, end, p.dx, p.dy);
+    if (end > first && end - first < 0x4000 && psx_mod_draw_interpolation_active()) {
+        psx_mod_draw_owner_moved(first, end, p.dx, p.dy);
+        for (uint32_t at = first; at < end; at += 40) s_named.insert(at);
+    }
     bof4_walls_person(record, first, end);
     return 1;
+}
+
+/* --- the sky ---------------------------------------------------------------------------------------------------------- */
+
+/* It moves as one piece, and so does fog or snow in front of a map. How far: the way that takes the most of its pieces to one with the
+ * same picture; where a sky repeats, several ways do, and it is the one most like last time. */
+void sky() {
+    struct Part { uint64_t picture; int x, y; };
+    struct Sheet { std::vector<Part> parts; int x = 0, y = 0; };
+    static std::vector<Sheet> before;
+    std::vector<Sheet> all;
+    for (const auto &pieces : bof4_picture_sky()) {
+        Sheet now;
+        for (const Bof4Sky &p : pieces) now.parts.push_back({(uint64_t)p.page << 32 | psx_mod_read_word(p.at + 12), half(p.at + 8), half(p.at + 10)});
+        const Sheet was = all.size() < before.size() ? before[all.size()] : Sheet{};
+        std::unordered_map<uint32_t, int> ways;        /* and how many pieces go it */
+        if (now.parts.size() <= 128 && was.parts.size() <= 128)
+            for (const Part &n : now.parts) for (const Part &b : was.parts) if (n.picture == b.picture) ways[(uint32_t)(n.x - b.x) << 16 | (uint16_t)(n.y - b.y)]++;
+        int most = 0, near = kFar * 2;
+        for (const auto &[way, count] : ways) most = std::max(most, count);
+        for (const auto &[way, count] : ways) {
+            const int dx = (int16_t)(way >> 16), dy = (int16_t)way, off = std::abs(dx - was.x) + std::abs(dy - was.y);
+            if (count * 2 >= most && off < near) near = off, now.x = dx, now.y = dy;
+        }
+        if (near < kFar * 2)
+            for (const Bof4Sky &p : pieces) s_named.insert(p.at), psx_mod_draw_owner_moved(p.at, p.at + 4 + 4 * psx_mod_read_byte(p.at + 3), now.x * 65536, now.y * 65536);
+        all.push_back(std::move(now));
+    }
+    before.swap(all);
+}
+
+/* --- the rest --------------------------------------------------------------------------------------------------------- */
+
+/* Light, smoke, windows, a big monster and whatever else a map or a fight draws with code of its own. What is of one kind and shows the same picture
+ * is written in the same order every time. So the first is the first and the second the second, as long as there are as many as
+ * before and none went far. */
+
+void rest(uint32_t list) {
+    struct Loose { uint32_t at, end; int corners, x[4], y[4]; };
+    using Kinds = std::unordered_map<uint64_t, std::vector<Loose>>;
+    static Kinds before;
+    Kinds now;
+    for (int i = 0; i < 20000; i++) {
+        const uint32_t at = 0x80000000u | (list & 0xFFFFFC), tag = psx_mod_read_word(at), length = tag >> 24;
+        const uint32_t code = length ? psx_mod_read_byte(at + 7) : 0;
+        /* A stove in a shop of Sarai has a face with no picture of its own: it shows what lies where the finished pictures are.
+         * It is hidden behind the others, and no picture can be drawn in between while something reads one. So it goes. */
+        if ((code & ~1u) == 0x3C && !(psx_mod_read_half(at + 26) & 0x19F)) {
+            const uint32_t place = psx_mod_read_word(at + 8);
+            for (uint32_t c = 1; c < 4; c++) psx_mod_write_word(at + 8 + 12 * c, place);
+            psx_mod_write_half(at + 26, 5);
+        }
+        if (code >= 0x20 && code < 0x80 && code >> 5 != 2 && !s_named.count(at)) {
+            const bool shape = code < 0x40, picture = code & 4;
+            const uint32_t step = shape ? 4 + (picture ? 4 : 0) + (code & 0x10 ? 4 : 0) : 0;
+            Loose one{at, at + 4 + 4 * length, shape ? 3 + (int)(code >> 3 & 1) : 1, {}, {}};
+            uint64_t kind = mix(0x62, code & ~1u);
+            for (int c = 0; c < one.corners; c++) {
+                const uint32_t corner = at + 8 + step * (uint32_t)c;
+                one.x[c] = half(corner), one.y[c] = half(corner + 2);
+                if (picture) kind = mix(kind, c < 2 || !shape ? psx_mod_read_word(corner + 4) : psx_mod_read_half(corner + 4));
+            }
+            if (4 + 4 * length <= 56) now[kind].push_back(one);       /* longer: several in one packet */
+        }
+        if ((tag & 0xFFFFFF) == 0xFFFFFF) break;
+        list = tag;
+    }
+    for (auto &[kind, all] : now) {
+        std::sort(all.begin(), all.end(), [](const Loose &a, const Loose &b) { return a.at < b.at; });       /* as they were written */
+        const auto it = before.find(kind);
+        if (it == before.end() || it->second.size() != all.size()) continue;
+        bool near = true;
+        for (size_t i = 0; i < all.size() && near; i++)
+            for (int c = 0; c < all[i].corners; c++)
+                near &= std::abs(all[i].x[c] - it->second[i].x[c]) <= kFar && std::abs(all[i].y[c] - it->second[i].y[c]) <= kFar;
+        if (near) for (size_t i = 0; i < all.size(); i++) psx_mod_draw_owner_range(all[i].at, all[i].end, GUESSED | mix(kind, (uint32_t)i) >> 4, 0);
+    }
+    before.swap(now);
+    s_named.clear();
 }
 
 /* --- the picture ------------------------------------------------------------------------------------------------------ */
@@ -394,11 +541,17 @@ int send(CPUState *cpu) {
     if (!psx_mod_draw_interpolation_active()) return 0;
     static uint32_t place = 0;
     const uint32_t now = (uint32_t)psx_mod_read_half(kMode) << 16 | psx_mod_read_half(kMap);
-    if (now != place) {
-        psx_mod_draw_interpolation_cut();              /* another map, or a battle begins */
+    sky();
+    rest(cpu->gpr[4]);
+    psx_mod_draw_interpolation_config(4096, 0, 0);
+    const bool cut = camera_cut();
+    if (now != place || cut) {
+        s_known.clear();
+        psx_mod_draw_interpolation_cut();              /* another map, a battle begins, or the camera is somewhere else at once */
         s_groups.clear();
         s_places.clear();
     }
+    if (s_groups.size() > 512) std::erase_if(s_groups, [](const auto &g) { return g.second.picture + 1 < s_picture; });
     place = now;
     ++s_picture;
     return 0;

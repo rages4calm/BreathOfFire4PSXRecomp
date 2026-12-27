@@ -754,6 +754,19 @@ of water, always 320 wide; some put a sky together from sprites, once or side by
 turns, `0x80024000` and `0x8002D000`, and `0x80116CF4` + 4 for each layer points to the last one so far. In wide pictures the
 port makes the first kind wider and repeats or enlarges the sky, before the list is drawn **(ours)**.
 
+The sky of the opening and of the sandflier trip is a ring of three pieces of 256 dots: the first one is always less than a piece
+left of the picture, and once it is out on the left it comes back on the right. A fourth sprite behind them has no picture and no
+colours. A snowstorm or fog in front of a map is one picture of 128 by 128 laid side by side, once moving and once at rest, 384 wide.
+
+Water that runs is a copy within video memory in the picture's own list: the next step of the pattern, 16 words wide, onto the place
+the map takes it from. In Fou-Lu's village that copy is 64 rows high from row 480 on, so half of it goes on at row 0 **(ours)**.
+
+What smooth motion has to know **(ours)**: the records of things are reused, so the same record can be another slope a moment later
+(on the sandflier, all of them); what stays is the model and the place. The faces of a model and the squares of a map can be told
+apart by their number in the model or by their cell and the square's number in it. The camera needs a cut when the middle of the
+ground goes more than 48 dots and more than twice as far as before. A stove in a shop of Sarai has a face with page 0 and thus
+shows a piece of the finished picture; the others hide it.
+
 Some pictures are made from the picture before. `8018FEC4` draws the turn into a fight: two quads that show the last picture
 again, turned a little more each time and in one colour (`8011DED9`: bit 1 the enemies are first, red; bit 0 the party is,
 green; otherwise blue). Seven spells (files `MAGIC002`, `032`, `043`, `083`, `205`, `209`, and one more in `SCE00`) lay 24

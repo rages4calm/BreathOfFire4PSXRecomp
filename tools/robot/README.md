@@ -18,7 +18,7 @@ remote control and reads the game's own memory, so it knows where it is and what
 | `menu.py` | Opens the settings menu with keys, checks that nothing in it overlaps at any size of window, and that a changed option is written to its file |
 | `options.py` | Starts the game once for each choice of each picture option in the same scene and compares: does it do something, and is "off" exactly the original? |
 | `comfort.py` | Random battles, experience and money: every setting of these options against the same moment as shipped |
-| `smooth.py` | Smooth motion: is the picture drawn in between really half way? |
+| `eyes.py` | Watches the game move: walks about in every saved state and holds each picture against the one before and after it. Finds what flickers, tears or jerks, which no still picture shows |
 | `tour.py` | Visits every map of the disc and takes a picture, to see that a picture option works everywhere |
 | `atlas.py` | Reads from the disc which map leads where |
 | `chests.py` | Reads every chest from the disc: number, place, contents. Checks the list in the Guide |
