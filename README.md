@@ -181,8 +181,8 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 | **Services** | [RetroAchievements](docs/RETROACHIEVEMENTS.md) (Casual) · updates with one button · save backups · memory cards from emulators |
 
 <!-- BEING BUILT. When one of these is in, move its line to the place named here and take it out of this list; when the last one is gone, delete the paragraph.
-     Map: to "Help". What to do next: to "Help", in the line about the Guide. New trees and plants: to "New and sharper graphics" (docs/GRAPHICS.md has its own mark). -->
-**Being built, not in yet:** a **map** of every place in the in-game settings · **what to do next** in the guide · [**new trees and plants**](docs/GRAPHICS.md#new-trees-and-plants)
+     Map: to "Help". What to do next: to "Help", in the line about the Guide. -->
+**Being built, not in yet:** a **map** of every place in the in-game settings · **what to do next** in the guide
 
 ### Picture
 

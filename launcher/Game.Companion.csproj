@@ -32,5 +32,6 @@
     <EmbeddedResource Include="../game.toml" LogicalName="game.toml" />
     <EmbeddedResource Include="../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="scene.jpg" LogicalName="scene.jpg" />
+    <EmbeddedResource Include="hd/plants/*.*" LogicalName="plants/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

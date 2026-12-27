@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 internal static partial class HdSource
 {
     /// <summary>Comes with the game's start and stays: chests, signs and other things every place shares.</summary>
-    private const string Shared = "BIN/SYSTEM/INIT.EMI";
+    internal const string Shared = "BIN/SYSTEM/INIT.EMI";
 
     /// <summary>What there is to do, the party first: a run that is stopped early then has what is seen most.</summary>
     public static IEnumerable<string> Units(HdDisc disc)
@@ -34,7 +34,7 @@ internal static partial class HdSource
     private static void Colour(ushort c, byte[] to, int at) { for (var k = 0; k < 3; k++) { var v = (c >> (5 * k)) & 31; to[at + k] = (byte)((v << 3) | (v >> 2)); } }
 
     /// <summary>What a place puts into the console's picture memory, and its colours: 16 rows for the place, then 16 for who stands in it.</summary>
-    private sealed class Area
+    internal sealed class Area
     {
         public readonly ushort[] Memory = new ushort[1024 * 512], Colours = new ushort[32 * 256];
         public readonly byte[]? Map, Figures, Cast;

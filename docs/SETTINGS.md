@@ -36,7 +36,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Texture filter | **Original pixels** · Smooth · Smooth, ground only · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
 | HD pictures | **Off** · On | People, monsters, places, faces, menus and letters with four times the detail, made from your own disc. They have to be made once, in the Companion: Picture, Make the HD pictures. Turned on while you play, they show from the next place you enter. A picture pack you chose is used instead. |
 | Sunlight and shadows | **Off** · On | Under the open sky houses, trees and people throw real shadows, and corners are darker. Needs Steady 3D and a good graphics card. |
-| New trees and plants | **Off** · On | Trees, bushes, ferns and flowers made anew from leaves and bark modelled for this port, in the colours of the originals. They have to be made once, in the Companion: Picture, Make the new plants. Works with and without HD pictures. |
+| New trees and plants | **Off** · On | Trees, bushes, ferns and flowers made anew from leaves and bark modelled for this port, in the colours of the originals. They have to be made once, in the Companion: Picture, Make the new plants. Turned on while you play, they show from the next place you enter. Works with and without HD pictures. |
 | Living grass and water | **Off** · On | Under the open sky blades of grass stand up and bend in the wind, water moves, and bare ground has grain. Needs Steady 3D and a good graphics card. |
 | Wind in the trees | **Off** · On | Under the open sky the treetops sway a little. Needs Steady 3D. |
 | Dithering | **Original** · Fine · Off | The fine dot pattern the PlayStation used to hide colour steps. |

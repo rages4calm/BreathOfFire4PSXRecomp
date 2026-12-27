@@ -18,6 +18,7 @@ to about 250 of them mean nothing by themselves. Needs numpy and opencv-python.
 """
 import argparse
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -115,6 +116,21 @@ def seam(f):
     return round(100 * float(np.percentile(seen, 80)))
 
 
+def enter(g):
+    """To another place and back: the game loads its pictures anew."""
+    here = g.state()
+    if g.u16(bof4.GAME_MODE) == 5:
+        return
+    away = (1181, here["section"], 49.5, 9.5) if here["map"] == 1068 else (1068, 0, 13.5, 18.5)
+    for to in away, (here["map"], here["section"], here["x"], here["z"]):
+        g.warp(*to)
+        for _ in range(40):
+            g.step(20)
+            if g.state()["map"] == to[0]:
+                break
+        g.step(100)
+
+
 def film(g, moves, reel):
     """What is on the screen while these buttons are held, one picture for each step of the console."""
     out, last, asked, was = [], None, False, 0
@@ -169,6 +185,8 @@ def main():
     ap.add_argument("--exe", type=Path, default=options.ROOT / "build" / "debug" / "BreathOfFire4PSXRecomp.exe")
     ap.add_argument("--set", action="append", default=[], metavar="ID=VALUE", help="another option than smooth motion at 16:9")
     ap.add_argument("--part", default="0/1", help="0/2 and 1/2 share the work between two of these")
+    ap.add_argument("--link", action="append", default=[], type=Path, metavar="FOLDER", help="hd-pictures or plants that are made already: a link to it goes into the game folder")
+    ap.add_argument("--enter", action="store_true", help="leave each place and come back first: only then do HD pictures and new plants show after loading a state")
     ap.add_argument("places", nargs="*")
     a = ap.parse_args()
     part, parts = map(int, a.part.split("/"))
@@ -180,6 +198,12 @@ def main():
     own = out / f"game{part}"                            # two of these must not write to the same folder
     options.write(own / "data", {**SMOOTH, **dict(pair.split("=", 1) for pair in a.set)})
     (own / "states").mkdir(parents=True, exist_ok=True)
+    for folder in a.link:
+        if not (own / "data" / folder.name).exists():
+            if sys.platform == "win32":
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(own / "data" / folder.name), str(folder.resolve())], check=True, capture_output=True)
+            else:
+                (own / "data" / folder.name).symlink_to(folder.resolve())
     bad = 0
     for place in places[part::parts]:
         if place in done and not a.places:
@@ -187,12 +211,15 @@ def main():
         (own / "states" / "go.pst").write_bytes((a.work / "states" / f"{place}.pst").read_bytes())
         with bof4.Game(a.exe, a.disc, own, "go") as g:
             g.peace = True
+            if a.enter:
+                enter(g)
             g.cmd("turbo", enabled=0)                    # in a hurry it draws nothing in between
             g.step(210)
             fight = g.u16(bof4.GAME_MODE) == 5
             f = film(g, FIGHT if fight else WALK, own / "reel.png")
             why = {k: v for k, v in g.cmd("draw_list").get("native", {}).items() if v > 1}
-        r = {"place": place, "fight": fight, **look(f), "why": why}
+            new = g.cmd("hd_textures").get("matched_draws", 0) if a.link else None
+        r = {"place": place, "fight": fight, **look(f), "why": why, **({} if new is None else {"new": new})}
         with results.open("a") as to:
             to.write(json.dumps(r) + "\n")
         if r["worst"] > FEW:

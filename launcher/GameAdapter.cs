@@ -351,8 +351,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
             ["android-arm64"] = "breathoffire4-{version}-android-arm64.apk" },
         OperatingSystem.IsWindows() ? "Breath of Fire IV Companion.exe" : "Breath of Fire IV Companion");
     public string UpdateDataDirectory => Path.Combine(DataRoot, GameId);
-    /// <summary>An update links the HD pictures into the new version instead of copying their eight gigabytes. Files here are only ever replaced, never written in place.</summary>
-    public IReadOnlyList<string> LinkedFolders => ["hd-pictures/replacements"];
+    /// <summary>An update links the HD pictures and the new plants into the new version instead of copying their gigabytes. Files here are only ever replaced, never written in place.</summary>
+    public IReadOnlyList<string> LinkedFolders => ["hd-pictures/replacements", "plants/replacements"];
     // No MigrateInstall hook: files the old package did not ship (settings.toml, bof4.ini, input.ini, keybinds.ini, saves\ ...)
     // are carried to the new version by the library. The release must not ship any file players change.
 

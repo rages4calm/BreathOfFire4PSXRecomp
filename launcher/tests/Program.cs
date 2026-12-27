@@ -660,7 +660,7 @@ try
         var context = new LauncherToolContext(profile, adapter.ReadSettings(profile).Values, null, null, default);
         LauncherTool Tool(string id) => adapter.Tools.Single(tool => tool.Id == id);
         var card = Path.Combine(folder, "saves", "card1.mcd");
-        Check(adapter.Tools.Count == 13 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
+        Check(adapter.Tools.Count == 15 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
         Directory.CreateDirectory(Path.GetDirectoryName(card)!);
         var old = PlayStationMemoryCard.Blank().ToBytes();
         old[5 * 8192] = 7;   // something to recognise it by
@@ -763,7 +763,7 @@ try
         {
             ["settings.toml"] = "settings_format = 2\n", ["bof4.ini"] = "[play]\nspeed = 2\n", ["input.ini"] = "[mapping]\ncross = b\n", ["controller-mappings.txt"] = "# made up\n", ["keybinds.ini"] = "[player1]\ncross = J\n",
             ["saves/card1.mcd"] = "card one", ["saves/card2.mcd"] = "card two", ["saves/openbios/state_1.pst"] = "a state",
-            ["hd-pictures/replacements/one.png"] = "a picture", ["hd-pictures/made.txt"] = "one\n",
+            ["hd-pictures/replacements/one.png"] = "a picture", ["hd-pictures/made.txt"] = "one\n", ["plants/replacements/leaf.png"] = "a plant", ["plants/made.txt"] = "1\n",
         };
         foreach (var (name, text) in player)
         {
@@ -793,6 +793,8 @@ try
         File.AppendAllText(Path.Combine(old, "hd-pictures/made.txt"), "!");
         Check(File.ReadAllText(Path.Combine(next, "hd-pictures/replacements/one.png")).EndsWith('!'), "an update links the HD pictures");
         Check(!File.ReadAllText(Path.Combine(next, "hd-pictures/made.txt")).EndsWith('!'), "an update copies the list of HD pictures");
+        File.AppendAllText(Path.Combine(old, "plants/replacements/leaf.png"), "!");
+        Check(File.ReadAllText(Path.Combine(next, "plants/replacements/leaf.png")).EndsWith('!'), "an update links the new plants");
         Check(GameAdapter.FindGameFolder(null, old, next) == next, "the new launcher runs the new game");
     }
 
@@ -892,6 +894,19 @@ try
         Check(!(await Hd("hd.make")).Succeeded && !Directory.Exists(Path.Combine(folder, "hd-pictures")), "without a disc nothing is begun");
         Directory.CreateDirectory(Path.Combine(folder, "hd-pictures", "replacements"));
         Check((await Hd("hd.remove")).Succeeded && !Directory.Exists(Path.Combine(folder, "hd-pictures")), "the pictures are deleted");
+        // New plants: painted here on a made-up one. Where they are in the game needs a real disc.
+        Check((await Hd("plants.remove")).Message == "There are no new plants." && !(await Hd("plants.make")).Succeeded && !Directory.Exists(Path.Combine(folder, "plants")), "without a disc no plants are begun");
+        Directory.CreateDirectory(Path.Combine(folder, "plants", "replacements"));
+        Check((await Hd("plants.remove")).Succeeded && !Directory.Exists(Path.Combine(folder, "plants")), "the plants are deleted");
+        var art = new HdPlantPainter.Art(HdPlants.Shipped("leaves.png"), HdPlants.Shipped("bark.png"));
+        byte[] Bush(int side) => Enumerable.Range(0, side * side * 4).Select(i => (i / 4 % side - side / 2, i / 4 / side - side / 2) is var (x, y) && x * x + y * y > 100 ? (byte)0 : (i % 4) switch { 0 => (byte)(40 + i / 4 / side), 1 => (byte)(120 + i / 4 / side), 2 => (byte)30, _ => (byte)255 }).ToArray();
+        foreach (var kind in new[] { "broad", "long", "round", "maple", "fern", "palm", "three", "blade", "mix" })
+        {
+            var painted = HdPlantPainter.Foliage(art, Bush(48), 32, 32, kind, 0, 0);
+            var solid = Enumerable.Range(0, painted.Length / 4).Where(i => painted[i * 4 + 3] == 255).ToArray();
+            Check(painted.Length == 256 * 256 * 4 && solid.Length > 314 * 64 / 3 && solid.Length < 314 * 64 * 1.6 && Math.Abs(solid.Average(i => painted[i * 4 + 1]) - 144) < 22 && solid.All(i => (i % 256 / 8 - 16) * (i % 256 / 8 - 16) + (i / 2048 - 16) * (i / 2048 - 16) < 170), $"a bush of {kind} leaves keeps its colour and its shape: {solid.Length} {solid.Average(i => painted[i * 4 + 1]):f0}");
+            Check(painted.AsSpan().SequenceEqual(HdPlantPainter.Foliage(art, Bush(48), 32, 32, kind, 0, 0)), $"{kind} comes out the same twice");
+        }
     }
     Console.WriteLine($"All {checks} checks passed.");
     return 0;

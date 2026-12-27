@@ -84,7 +84,7 @@
     {"id": "picture.light", "phone": false, "page": "picture", "label": "Sunlight and shadows", "kind": "bool", "store": "game", "default": "false", "when": {"video.geometry_correction": ["true"]},
       "help": "Under the open sky houses, trees and people throw real shadows, and corners are darker. Needs Steady 3D and a good graphics card." },
     {"id": "picture.plants", "phone": false, "page": "picture", "label": "New trees and plants", "kind": "bool", "store": "game", "default": "false",
-      "help": "Trees, bushes, ferns and flowers made anew from leaves and bark modelled for this port, in the colours of the originals. They have to be made once, in the Companion: Picture, Make the new plants. Works with and without HD pictures." },
+      "help": "Trees, bushes, ferns and flowers made anew from leaves and bark modelled for this port, in the colours of the originals. They have to be made once, in the Companion: Picture, Make the new plants. Turned on while you play, they show from the next place you enter. Works with and without HD pictures." },
     {"id": "picture.ground", "phone": false, "page": "picture", "label": "Living grass and water", "kind": "bool", "store": "game", "default": "false", "when": {"video.geometry_correction": ["true"]},
       "help": "Under the open sky blades of grass stand up and bend in the wind, water moves, and bare ground has grain. Needs Steady 3D and a good graphics card." },
     {"id": "picture.wind", "phone": false, "page": "picture", "label": "Wind in the trees", "kind": "bool", "store": "game", "default": "false", "when": {"video.geometry_correction": ["true"]},

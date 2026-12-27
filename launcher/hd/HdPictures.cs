@@ -97,7 +97,7 @@ public sealed class HdPictures
     }
 
     /// <summary>Half of the processor: the computer stays usable meanwhile.</summary>
-    private static int Threads => Math.Max(1, Environment.ProcessorCount / 2);
+    internal static int Threads => Math.Max(1, Environment.ProcessorCount / 2);
 
     /// <summary>Many small pictures share a sheet: started for each one, the upscaler would take four times as long.</summary>
     private byte[][] Enlarge((byte[] Rgb, int Width, int Height)[] pictures, string work, CancellationToken stop)
@@ -186,7 +186,7 @@ public sealed class HdPictures
     /// The name of a piece with nothing in it (2048 times 0). Every set of colours has one, and a page is full of them: the toolkit looks at
     /// 4096 pictures for one drawn piece and then gives up. There is nothing to enlarge, so they are left out.
     /// </summary>
-    private const string Blank = "-211d551610b7f84a-";
+    internal const string Blank = "-211d551610b7f84a-";
 
     /// <param name="dots">Which dots are enlarged in this picture, a bit each; without it all are. The others are only filled in.</param>
     /// <param name="twin">The same picture under another name too. A hard link where the disk can do that, so it takes no room twice.</param>
@@ -228,7 +228,7 @@ public sealed class HdPictures
                     {
                         var to = Path.Combine(replacements, twin!);
                         File.Delete(to);
-                        if (!(OperatingSystem.IsWindows() ? CreateHardLink(to, path, IntPtr.Zero) : link(path, to) == 0)) File.Copy(path, to);
+                        Twin(path, to);
                         other.Done = entry.Done;
                         linked = true;
                     }
@@ -236,6 +236,9 @@ public sealed class HdPictures
         }
         if (!linked) Save(twin!, picture, width, height, dots);
     }
+
+    /// <summary>The same picture under a second name: a hard link where the disk can do that, so it takes no room twice.</summary>
+    internal static void Twin(string from, string to) { if (!(OperatingSystem.IsWindows() ? CreateHardLink(to, from, IntPtr.Zero) : link(from, to) == 0)) File.Copy(from, to); }
 
     [DllImport("kernel32", CharSet = CharSet.Unicode, EntryPoint = "CreateHardLinkW")] private static extern bool CreateHardLink(string to, string from, IntPtr none);
     [DllImport("libc")] private static extern int link([MarshalAs(UnmanagedType.LPUTF8Str)] string from, [MarshalAs(UnmanagedType.LPUTF8Str)] string to);

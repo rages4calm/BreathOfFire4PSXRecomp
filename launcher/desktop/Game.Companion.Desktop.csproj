@@ -24,6 +24,7 @@
     <EmbeddedResource Include="../../game.toml" LogicalName="game.toml" />
     <EmbeddedResource Include="../../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />
+    <EmbeddedResource Include="../hd/plants/*.*" LogicalName="plants/%(Filename)%(Extension)" />
     <PackageReference Include="Companion.Launcher.Core" Version="[0.29.0]" />
     <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.29.0]" />
     <PackageReference Include="Companion.Launcher.Input" Version="[0.29.0]" />
