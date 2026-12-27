@@ -28,6 +28,7 @@
 #include "mod_plugins.h"
 #include "psx_menu_host.h"
 #include "psx_sdl.h"
+#include "window_size.h"
 #if defined(PSX_SDL3)
 #include <SDL3/SDL_opengl.h>
 #else
@@ -1077,6 +1078,33 @@ int on_picture(void *, int fb_w, int fb_h, PsxMenuPicture *out) {
     return 1;
 }
 
+/* The window takes the shape of the picture: the toolkit opens it in the old television's, which would leave bars above and
+ * below a wide one. A window the player has pulled to another shape stays as it is, and so does one that fills the screen. */
+void shape_window() {
+#if !defined(__ANDROID__)
+    static int num = 4, den = 3;                       /* the last picture's */
+    int n = 0, d = 0;
+    if (!m.window || !m.host || std::sscanf(bof4_option_get("picture.shape"), "%d:%d", &n, &d) != 2 || n <= 0 || d <= 0 || n * den == d * num) return;
+    if (SDL_GetWindowFlags(m.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) return;      /* when it is a window again */
+    int x = 0, y = 0, w = 0, h = 0, title = 0;
+    SDL_GetWindowPosition(m.window, &x, &y);
+    SDL_GetWindowSize(m.window, &w, &h);
+    const bool pulled = std::abs(w * den - h * num) > num + den;
+    num = n, den = d;
+    if (pulled) return;
+    char width[16] = "";
+    const int old_w = w, asked = m.host->setting_get("video.window_width", width, sizeof width) ? std::atoi(width) : 0;
+    SDL_Rect room{};
+    if (SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(m.window), &room)) return;
+    SDL_GetWindowBordersSize(m.window, &title, nullptr, nullptr, nullptr);
+    w = asked > 0 ? asked : (h * n + d - 1) / d;       /* the size the player chose is a width; without one it stays as high as it is */
+    x += (old_w - w) / 2;
+    psx_window_place(&x, &y, &w, &h, n, d, title, room.x, room.y, room.w, room.h);
+    SDL_SetWindowPosition(m.window, x, y);
+    SDL_SetWindowSize(m.window, w, h);
+#endif
+}
+
 int on_attach(void *, void *window, void *gl, const PsxMenuHost *host) {
     if (gl && !load_gl()) {
         std::fprintf(stdout, "psxrecomp: in-game menu not started: %s\n", s_no_menu);
@@ -1087,6 +1115,7 @@ int on_attach(void *, void *window, void *gl, const PsxMenuHost *host) {
     m.window = static_cast<SDL_Window *>(window);
     m.host = host;
     m.dirty = m.ready = true;
+    shape_window();
     return 1;
 }
 void on_detach(void *) {
@@ -1189,6 +1218,7 @@ const PsxMenuProvider kProvider = {PSX_MENU_ABI_VERSION, "bof4", nullptr, on_att
 }  // namespace
 
 int bof4_menu_is_open() { return m.open; }
+void bof4_menu_step(void) { shape_window(); }
 int bof4_menu_on_saves() { return m.on_saves; }
 int bof4_menu_is_ready() { return m.ready; }
 const char *bof4_menu_missing() { return s_no_menu; }

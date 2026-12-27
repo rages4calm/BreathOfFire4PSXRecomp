@@ -44,6 +44,7 @@ void bof4_loading_step(void);
 int bof4_loading_blanks(void);                         /* a map is loading fast: how many blanks of the screen the game waits for, or -1 */
 void bof4_pictures_step(void);                         /* which picture pack is on */
 void bof4_picture_step(void);
+void bof4_menu_step(void);
 void bof4_picture_send(void);                              /* the picture is made: its painted backdrop is widened before it is drawn */
 void bof4_buttons_step(struct CPUState *cpu);
 void bof4_camera_step(void);
