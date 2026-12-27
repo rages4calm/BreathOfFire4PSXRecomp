@@ -2,6 +2,7 @@ using System.Text.Json;
 using Companion.Launcher.Core;
 using Companion.Launcher.Input;
 using Companion.Launcher.Updates;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>
 /// Breath of Fire IV on the Companion launcher. The launcher's own choices (disc, game folder) are kept in its
@@ -52,6 +53,12 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         return (root, FindGameFolder(gameFolder, saved));
     }
 
+    private static string? SavedDisc(string root)
+    {
+        try { return Text(new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(root, GameId, Original), "settings.json")).Read().Values, DiscId); }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
     /// <summary>The --game folder if given; else the folder this launcher sits in, or one above it, that holds the game;
     /// else the saved one. The launcher's own copy comes first so that after an update (a new version folder beside the
     /// old one) it runs the new game, not the copy it was pointed at before.</summary>
@@ -87,26 +94,38 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
             [HackPage] = "Play the game with someone's hack or in another language. You bring the file; the launcher makes it ready from your own disc.",
             [NativeConfig.KeysPage] = "The keys that stand in for the PlayStation buttons. A controller has its own page.",
         };
-        return new(GameId, "Breath of Fire\u00A0IV", "PlayStation recomp port", rows, Branding: Look.Theme) { SectionIntros = intros };
+        return new(GameId, "Breath of Fire\u00A0IV", "PlayStation recomp port", rows, Branding: Look.Theme(root) with { Sounds = HostPlatform.Mobile ? null : MenuSounds.Ensure(root, SavedDisc(root)) }) { SectionIntros = intros, Languages = Translations() };
+    }
+
+    /// <summary>The launcher's texts in other languages: launcher/languages, one file each, inside the program.</summary>
+    private static UiLanguage[] Translations()
+    {
+        var here = typeof(GameAdapter).Assembly;
+        return here.GetManifestResourceNames().Where(name => name.StartsWith("languages/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(name =>
+        {
+            using var file = here.GetManifestResourceStream(name)!;
+            return UiLanguage.Read(file);
+        }).ToArray();
     }
 
     /// <summary>Every id and value here must be in options.json; the tests check it.</summary>
     internal static readonly IReadOnlyDictionary<string, JsonElement> EnhancedValues = new Dictionary<string, JsonElement>
     {
         ["video.internal_resolution"] = OptionValue.From(HostPlatform.Mobile ? "2x" : "4x"), ["video.antialiasing_mode"] = OptionValue.From("fxaa"),
-        ["video.geometry_correction"] = OptionValue.From(true),
+        ["video.geometry_correction"] = OptionValue.From(true), ["video.perspective_texturing"] = OptionValue.From(true),
+        ["screen.gaps"] = OptionValue.From(true),
     };
     /// <summary>These ship shorter than on the PlayStation. The default of every other option is the original.</summary>
     internal static readonly IReadOnlyDictionary<string, JsonElement> Waits = new Dictionary<string, JsonElement>
     {
-        ["video.fast_boot"] = OptionValue.From(false),
+        ["comfort.loading"] = OptionValue.From("original"), ["comfort.transitions"] = OptionValue.From("original"), ["video.fast_boot"] = OptionValue.From(false),
     };
     private static bool IsButton(string id) => id.StartsWith("hotkeys.", StringComparison.Ordinal) && id.EndsWith("_pad", StringComparison.Ordinal);
     public IReadOnlyList<OptionPreset> Presets => new[]
     {
         new OptionPreset("original", "Original", "Every option as on the PlayStation, the waiting too. Keys and controllers stay as they are.",
             options.All.Where(entry => HostPlatform.Offers(entry.Row, options) && !IsButton(entry.Id)).ToDictionary(entry => entry.Id, entry => Waits.TryGetValue(entry.Id, out var original) ? original : entry.Row.DefaultValue)),
-        new OptionPreset("enhanced", "Enhanced", "A sharper 3D world with smooth edges, that does not wobble. Everything else stays as you set it.", EnhancedValues),
+        new OptionPreset("enhanced", "Enhanced", "A sharper 3D world with smooth edges, that does not wobble or bend. Everything else stays as you set it.", EnhancedValues),
     };
 
     // ---------------------------------------------------------------- settings
@@ -139,7 +158,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
             {
-                readProblem = "The game's settings cannot be read, so they are shown at their defaults. " + error.Message;
+                readProblem = Tr("The game's settings cannot be read, so they are shown at their defaults. ") + error.Message;
                 native = "unreadable";
             }
         foreach (var option in Definition.Options) values.TryAdd(option.Id, option.DefaultValue.Clone());
@@ -149,9 +168,9 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public override IReadOnlyList<string> ValidateCustom(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values)
     {
         var errors = new List<string>(NativeConfig.Problems(values));
-        if (!Path.IsPathFullyQualified(Text(values, FolderId) ?? "")) errors.Add($"Game folder: enter the full path of the folder holding {GameProcess.ExeName}.");
-        else if (MoveGame.Note is not null && Text(values, FolderId) is { } folder && Directory.Exists(folder) && !HoldsGame(folder)) errors.Add("Game folder: the game is not in " + folder + ". To put it there, press Move the game and choose that folder.");
-        if (Text(values, DiscId) is { Length: > 0 } path && !Path.IsPathFullyQualified(path)) errors.Add("Your disc: enter the full path of the .cue, .bin or .chd file.");
+        if (!Path.IsPathFullyQualified(Text(values, FolderId) ?? "")) errors.Add(TrF($"Game folder: enter the full path of the folder holding {GameProcess.ExeName}."));
+        else if (MoveGame.Note is not null && Text(values, FolderId) is { } folder && Directory.Exists(folder) && !HoldsGame(folder)) errors.Add(TrF($"Game folder: the game is not in {folder}. To put it there, press Move the game and choose that folder."));
+        if (Text(values, DiscId) is { Length: > 0 } path && !Path.IsPathFullyQualified(path)) errors.Add(Tr("Your disc: enter the full path of the .cue, .bin or .chd file."));
         return errors;
     }
 
@@ -197,9 +216,9 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     private void RequireWritable(string folder, string doing)
     {
-        if (!HoldsGame(folder)) throw new InvalidOperationException($"There is no {GameProcess.ExeName} in {(folder.Length == 0 ? "the game folder" : folder)}. Set the Game folder on the Disc page first.");
+        if (!HoldsGame(folder)) throw new InvalidOperationException(TrF($"There is no {GameProcess.ExeName} in {(folder.Length == 0 ? Tr("the game folder") : folder)}. Set the Game folder on the Disc page first."));
         if (readProblem is not null) throw new InvalidOperationException(readProblem);
-        if (GameProcess.IsRunning(folder)) throw new InvalidOperationException($"Close the game before {doing}. The game saves its own files when it closes, which would undo this.");
+        if (GameProcess.IsRunning(folder)) throw new InvalidOperationException(TrF($"Close the game before {Tr(doing)}. The game saves its own files when it closes, which would undo this."));
     }
 
     /// <summary>Writes every file, then <paramref name="last"/>. If any step fails, the files already written are put back.</summary>
@@ -237,7 +256,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (InRoom(values)) { answer.Disable(AchievementsId, "Achievements are off in an Archipelago room."); answer.Disable("randomizer.enabled", "The room decides what lies where: turn Archipelago off first."); }
         foreach (var (id, note) in notes) answer.Note(id, note);
         if (Text(values, DiscId) is { Length: > 0 } path) answer.Note(DiscId, disc.Look(path).Message);
-        if (Cheating(values)) answer.Note(AchievementsId, "Nothing unlocks while Party health, AP, Enemies, Max stats or Small games pay on the page Cheats is changed, or while small games play themselves.");
+        if (Cheating(values)) answer.Note(AchievementsId, "Nothing unlocks while Party health, AP, Enemies, Max stats, Small games pay or Add items and skills on the page Cheats is changed, or while small games play themselves.");
         CheckHackOptions(answer, values);
         return answer;
     }
@@ -255,7 +274,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public async Task RunCheckAsync(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
     {
         if (disc.Look(Text(values, DiscId)).Track is { } track)
-            await disc.CheckAsync(track, progress is null ? null : new Forward(progress, "Checking your disc…"), cancellationToken).ConfigureAwait(false);
+            await disc.CheckAsync(track, progress is null ? null : new Forward(progress, Tr("Checking your disc…")), cancellationToken).ConfigureAwait(false);
         MakeHack(values, disc.Look(Text(values, DiscId)), progress, cancellationToken);
     }
 
@@ -270,7 +289,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (!HoldsGame(Text(values, FolderId))) return new(false, "Choose the game folder to begin.") { Choose = verdict.Playable ? new[] { FolderId } : new[] { FolderId, DiscId } };
         if (!verdict.Playable) return new(false, verdict.Message) { Choose = verdict.Kind == DiscCheck.Kind.NotChecked ? Array.Empty<string>() : new[] { DiscId } };
         if (HackNotReady(values, verdict) is { } reason) return new(false, reason);
-        var message = Playing(values) is { } entry ? $"You are playing {entry.Name}. {verdict.Message}" : verdict.Message;
+        var message = Playing(values) is { } entry ? TrF($"You are playing {entry.Name}.") + " " + GameText(verdict.Message) : GameText(verdict.Message);
         return new(true, readProblem is null ? message : message + " " + readProblem);
     }
 
@@ -299,7 +318,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         try { using var file = new FileStream(Path.Combine(folder, WriteTest), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new InvalidOperationException($"The game cannot write in its folder, so nothing would be saved. Move the whole folder to a place of your own, such as Documents: {folder}", error);
+            throw new InvalidOperationException(TrF($"The game cannot write in its folder, so nothing would be saved. Move the whole folder to a place of your own, such as Documents: {folder}"), error);
         }
     }
 

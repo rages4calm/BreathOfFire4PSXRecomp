@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Companion.Launcher.Core;
 using Companion.Launcher.RetroAchievements;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>The RetroAchievements page: signing in, and what is unlocked. The game reads the token this leaves beside it.</summary>
 public sealed partial class GameAdapter : IRetroAchievementsGame
@@ -21,7 +22,7 @@ public sealed partial class GameAdapter : IRetroAchievementsGame
         Playing(values) is null && !Shuffled(values) && !InRoom(values) ? new("Breath of Fire IV", SetId, SetHash) : null;
 
     public string? BlockedReason(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values) =>
-        Playing(values) is { } entry ? $"Achievements are only for the original English game. You are playing {entry.Name}."
+        Playing(values) is { } entry ? TrF($"Achievements are only for the original English game. You are playing {entry.Name}.")
             : Shuffled(values) ? "Achievements are off with the randomizer. Turn it off on its page to earn them."
             : InRoom(values) ? "Achievements are off in an Archipelago room. Turn Archipelago off on its page to earn them." : null;
 
@@ -30,7 +31,7 @@ public sealed partial class GameAdapter : IRetroAchievementsGame
 
     /// <summary>Nothing unlocks while one of these is on, as in src/bof4_achievements.cpp. The sign-in stays usable: they can be changed in the game.</summary>
     private static bool Cheating(IReadOnlyDictionary<string, JsonElement> values) =>
-        new[] { ("cheats.health", "original"), ("cheats.ap", "original"), ("cheats.enemies", "original"), ("cheats.points", "original"), ("cheats.stats", "false") }
+        new[] { ("cheats.health", "original"), ("cheats.ap", "original"), ("cheats.enemies", "original"), ("cheats.points", "original"), ("cheats.stats", "false"), ("cheats.give", "false") }
             .Any(row => values.TryGetValue(row.Item1, out var value) && GameOptions.TextOf(value) != row.Item2)
         || values.TryGetValue("game.minigames", out var games) && GameOptions.TextOf(games) == "auto";
 }

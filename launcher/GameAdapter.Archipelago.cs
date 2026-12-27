@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Companion.Launcher.Core;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>The Archipelago page's tools (ArchipelagoTools does the work; this adds the window's pickers). Each tool returns
 /// its result, which the launcher shows on the tool's own card (green or red) and in the status line.
@@ -61,7 +62,7 @@ public sealed partial class GameAdapter
         var chosen = await FileQuestions.Folder(context.Owner, "Archipelago was not found in the usual places. Choose the folder it is installed in, or Cancel if it is not installed.");
         if (chosen is null) return (null, null);
         if (!ArchipelagoTools.IsArchipelagoFolder(chosen))
-            return (null, chosen + " is not an Archipelago install: it has no ArchipelagoLauncher, ArchipelagoGenerate or custom_worlds folder. Press this again and choose the folder holding ArchipelagoLauncher.");
+            return (null, TrF($"{chosen} is not an Archipelago install: it has no ArchipelagoLauncher, ArchipelagoGenerate or custom_worlds folder. Press this again and choose the folder holding ArchipelagoLauncher."));
         RememberArchipelago(chosen);
         return (chosen, null);
     }
@@ -85,8 +86,7 @@ public sealed partial class GameAdapter
         var (ap, problem) = await ArchipelagoFolderAsync(context);
         var outcome = problem is not null ? new ArchipelagoTools.Outcome(false, problem)
             : ap is null
-            ? new ArchipelagoTools.Outcome(false, "Archipelago was not found on this computer. " + ArchipelagoTools.DownloadHint + " Install it, then press this again. "
-                + "Only the computer that generates the room needs it: if a friend generates, send them " + ArchipelagoTools.WorldSource(game) + ".")
+            ? new ArchipelagoTools.Outcome(false, TrF($"Archipelago was not found on this computer. {Tr(ArchipelagoTools.DownloadHint)} Install it, then press this again. Only the computer that generates the room needs it: if a friend generates, send them {ArchipelagoTools.WorldSource(game)}."))
             : await Task.Run(() => ArchipelagoTools.InstallWorld(game, ap), context.CancellationToken);
         return Result(outcome);
     }
@@ -111,7 +111,7 @@ public sealed partial class GameAdapter
         var intoPlayers = path is not null;
         if (path is null)
         {
-            if (context.Owner is null) return Result(new(false, "Archipelago was not found, so there is no Players folder to save into. " + ArchipelagoTools.DownloadHint));
+            if (context.Owner is null) return Result(new(false, TrF($"Archipelago was not found, so there is no Players folder to save into. {Tr(ArchipelagoTools.DownloadHint)}")));
             path = await FileQuestions.Save(context.Owner, "Save your Archipelago player YAML", "Archipelago player files", "yaml", ArchipelagoTools.YamlFileName(slot));
             if (path is null) throw new OperationCanceledException();
             intoPlayers = FindArchipelago() is { } ap && SamePath(Path.GetDirectoryName(path), Path.Combine(ap, "Players"));
@@ -119,11 +119,11 @@ public sealed partial class GameAdapter
         try { ArchipelagoTools.WriteYaml(path, YamlFor(context.Values)); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return Result(new(false, $"Could not save {path}: {error.Message}"));
+            return Result(new(false, TrF($"Could not save {path}: {error.Message}")));
         }
         return Result(new(true, intoPlayers
-            ? $"Saved {path}. Next: in the Archipelago Launcher choose Generate. It makes one room from every YAML in its Players folder, so move out any you do not want in this game. Then host the result (Host in the Archipelago Launcher, or upload it on archipelago.gg) and fill in Server and Slot name here."
-            : $"Saved {path}. Next: send it to whoever generates the room, or put it in Archipelago's Players folder and choose Generate in the Archipelago Launcher."));
+            ? TrF($"Saved {path}. Next: in the Archipelago Launcher choose Generate. It makes one room from every YAML in its Players folder, so move out any you do not want in this game. Then host the result (Host in the Archipelago Launcher, or upload it on archipelago.gg) and fill in Server and Slot name here.")
+            : TrF($"Saved {path}. Next: send it to whoever generates the room, or put it in Archipelago's Players folder and choose Generate in the Archipelago Launcher.")));
     }
 
     /// <summary>The password the test sends: the row's new text, or the stored one when the row only says one is saved.</summary>
@@ -139,13 +139,13 @@ public sealed partial class GameAdapter
         try { password = TestPassword(context.Values, ToolGameFolder(context)); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or FormatException or InvalidDataException)
         {
-            return Result(new(false, "Could not read the saved password (" + error.Message + "). Type the room's password in the Password row again."));
+            return Result(new(false, TrF($"Could not read the saved password ({error.Message}). Type the room's password in the Password row again.")));
         }
-        context.Progress?.Report(new OperationProgress("Connecting to " + Chosen(context.Values, "archipelago.server").Trim() + "..."));
+        context.Progress?.Report(new OperationProgress(TrF($"Connecting to {Chosen(context.Values, "archipelago.server").Trim()}...")));
         var outcome = await ArchipelagoTools.TestConnectionAsync(Chosen(context.Values, "archipelago.server"), Chosen(context.Values, "archipelago.slot"),
             password, ArchipelagoTools.ConnectTimeout, context.CancellationToken);
         if (outcome.Ok && !InRoom(context.Values))
-            outcome = outcome with { Message = outcome.Message + " Archipelago is Off: turn it On on this page, then press Play." };
+            outcome = outcome with { Message = outcome.Message + " " + Tr("Archipelago is Off: turn it On on this page, then press Play.") };
         return Result(outcome);
     }
 
@@ -168,20 +168,20 @@ public sealed partial class GameAdapter
 
         var steps = new List<(bool Done, string Text)>
         {
-            (slotProblem is null, "1. Slot name: " + (slotProblem is null ? slot + "." : slotProblem)),
-            (ap is not null, "2. Archipelago: " + (ap is null ? "not found on this computer. " + ArchipelagoTools.DownloadHint : "found in " + ap + ".")),
-            (worldCurrent, "3. Breath of Fire IV in Archipelago: " + (installed is null ? "install Archipelago first."
-                : worldCurrent ? "installed and up to date."
-                : File.Exists(installed) ? "an older copy is installed. Press " + ApInstallTitle + "."
-                : "not installed yet. Press " + ApInstallTitle + ".")),
-            (yamlSaved, "4. Player YAML: " + (yamlSaved ? "saved in Archipelago's Players folder. Generate in the Archipelago Launcher and host the room (Host, or upload it on archipelago.gg)."
-                : "press " + ApYamlTitle + ", then Generate in the Archipelago Launcher and host the room.")),
-            (false, "5. Room: enter the Server the room page shows (now " + Chosen(values, "archipelago.server").Trim() + "), then press " + ApTestTitle + "."),
-            (on, "6. Archipelago is " + (on ? "On: press Play to join the room." : "Off: turn it On on this page, then press Play.")),
+            (slotProblem is null, TrF($"1. Slot name: {(slotProblem is null ? slot + "." : slotProblem)}")),
+            (ap is not null, ap is null ? TrF($"2. Archipelago: not found on this computer. {Tr(ArchipelagoTools.DownloadHint)}") : TrF($"2. Archipelago: found in {ap}.")),
+            (worldCurrent, installed is null ? Tr("3. Breath of Fire IV in Archipelago: install Archipelago first.")
+                : worldCurrent ? Tr("3. Breath of Fire IV in Archipelago: installed and up to date.")
+                : File.Exists(installed) ? TrF($"3. Breath of Fire IV in Archipelago: an older copy is installed. Press {GameText(ApInstallTitle)}.")
+                : TrF($"3. Breath of Fire IV in Archipelago: not installed yet. Press {GameText(ApInstallTitle)}.")),
+            (yamlSaved, yamlSaved ? Tr("4. Player YAML: saved in Archipelago's Players folder. Generate in the Archipelago Launcher and host the room (Host, or upload it on archipelago.gg).")
+                : TrF($"4. Player YAML: press {GameText(ApYamlTitle)}, then Generate in the Archipelago Launcher and host the room.")),
+            (false, TrF($"5. Room: enter the Server the room page shows (now {Chosen(values, "archipelago.server").Trim()}), then press {GameText(ApTestTitle)}.")),
+            (on, on ? Tr("6. Archipelago is On: press Play to join the room.") : Tr("6. Archipelago is Off: turn it On on this page, then press Play.")),
         };
         var next = steps.FirstOrDefault(step => !step.Done).Text ?? steps[^1].Text;
-        return "Next: " + next[3..] + "\n\n"
-            + "Joining a room someone else generates? Send them your player YAML (" + ApYamlTitle + ") and this game's world, " + source + "; then only steps 1, 5 and 6 are yours.\n\n"
+        return TrF($"Next: {next[3..]}") + "\n\n"
+            + TrF($"Joining a room someone else generates? Send them your player YAML ({GameText(ApYamlTitle)}) and this game's world, {source}; then only steps 1, 5 and 6 are yours.") + "\n\n"
             + string.Join("\n", steps.Select(step => step.Text));
     }
 }
