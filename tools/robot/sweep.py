@@ -118,9 +118,15 @@ def main():
             if time.time() - start > a.minutes * 60:
                 break
             shutil.copy2(path, work / "states/place.pst")
-            fresh()
-            game.step(10)
-            game.play_on(1500)
+            try:
+                fresh()
+                game.step(10)
+                game.play_on(1500)
+            except (Stuck, OSError) as error:           # such as a place saved in the middle of a fight that attacks alone do not win
+                with report.open("a") as f:
+                    f.write(json.dumps(dict(state=state, what="begin", ok=False, bad=str(error)[:200])) + "\n")
+                print(f"[{time.time() - start:5.0f}s] {state}: does not come to a place where one can walk", flush=True)
+                continue
             s = game.state()
             found = tries(game) if s["free"] else []
             lines = [dict(state=state, map=s["map"], section=s["section"], what="arrive", ok=trouble(game) is None, free=s["free"])]
