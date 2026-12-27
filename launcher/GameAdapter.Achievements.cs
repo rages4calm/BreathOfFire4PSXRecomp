@@ -30,7 +30,7 @@ public sealed partial class GameAdapter : IRetroAchievementsGame
 
     /// <summary>Nothing unlocks while one of these is on, as in src/bof4_achievements.cpp. The sign-in stays usable: they can be changed in the game.</summary>
     private static bool Cheating(IReadOnlyDictionary<string, JsonElement> values) =>
-        new[] { ("cheats.health", "original"), ("cheats.ap", "original"), ("cheats.enemies", "original"), ("cheats.points", "original"), ("cheats.stats", "false") }
+        new[] { ("cheats.health", "original"), ("cheats.ap", "original"), ("cheats.enemies", "original"), ("cheats.points", "original"), ("cheats.stats", "false"), ("cheats.give", "false") }
             .Any(row => values.TryGetValue(row.Item1, out var value) && GameOptions.TextOf(value) != row.Item2)
         || values.TryGetValue("game.minigames", out var games) && GameOptions.TextOf(games) == "auto";
 }

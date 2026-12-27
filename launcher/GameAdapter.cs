@@ -94,19 +94,20 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     internal static readonly IReadOnlyDictionary<string, JsonElement> EnhancedValues = new Dictionary<string, JsonElement>
     {
         ["video.internal_resolution"] = OptionValue.From(HostPlatform.Mobile ? "2x" : "4x"), ["video.antialiasing_mode"] = OptionValue.From("fxaa"),
-        ["video.geometry_correction"] = OptionValue.From(true),
+        ["video.geometry_correction"] = OptionValue.From(true), ["video.perspective_texturing"] = OptionValue.From(true),
+        ["screen.gaps"] = OptionValue.From(true),
     };
     /// <summary>These ship shorter than on the PlayStation. The default of every other option is the original.</summary>
     internal static readonly IReadOnlyDictionary<string, JsonElement> Waits = new Dictionary<string, JsonElement>
     {
-        ["video.fast_boot"] = OptionValue.From(false),
+        ["comfort.loading"] = OptionValue.From("original"), ["comfort.transitions"] = OptionValue.From("original"), ["video.fast_boot"] = OptionValue.From(false),
     };
     private static bool IsButton(string id) => id.StartsWith("hotkeys.", StringComparison.Ordinal) && id.EndsWith("_pad", StringComparison.Ordinal);
     public IReadOnlyList<OptionPreset> Presets => new[]
     {
         new OptionPreset("original", "Original", "Every option as on the PlayStation, the waiting too. Keys and controllers stay as they are.",
             options.All.Where(entry => HostPlatform.Offers(entry.Row, options) && !IsButton(entry.Id)).ToDictionary(entry => entry.Id, entry => Waits.TryGetValue(entry.Id, out var original) ? original : entry.Row.DefaultValue)),
-        new OptionPreset("enhanced", "Enhanced", "A sharper 3D world with smooth edges, that does not wobble. Everything else stays as you set it.", EnhancedValues),
+        new OptionPreset("enhanced", "Enhanced", "A sharper 3D world with smooth edges, that does not wobble or bend. Everything else stays as you set it.", EnhancedValues),
     };
 
     // ---------------------------------------------------------------- settings
@@ -237,7 +238,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (InRoom(values)) { answer.Disable(AchievementsId, "Achievements are off in an Archipelago room."); answer.Disable("randomizer.enabled", "The room decides what lies where: turn Archipelago off first."); }
         foreach (var (id, note) in notes) answer.Note(id, note);
         if (Text(values, DiscId) is { Length: > 0 } path) answer.Note(DiscId, disc.Look(path).Message);
-        if (Cheating(values)) answer.Note(AchievementsId, "Nothing unlocks while Party health, AP, Enemies, Max stats or Small games pay on the page Cheats is changed, or while small games play themselves.");
+        if (Cheating(values)) answer.Note(AchievementsId, "Nothing unlocks while Party health, AP, Enemies, Max stats, Small games pay or Add items and skills on the page Cheats is changed, or while small games play themselves.");
         CheckHackOptions(answer, values);
         return answer;
     }

@@ -376,6 +376,9 @@ try
         Check(adapter.CheckOptions(profile, controller.Snapshot.Values).Notes.TryGetValue("retroachievements.enabled", out var rests) && rests.Contains("Cheats"), "says that achievements rest with cheats");
         controller.Commit("cheats.ap", OptionValue.From("original"));
         Check(!adapter.CheckOptions(profile, controller.Snapshot.Values).Notes.ContainsKey("retroachievements.enabled"), "and not without them");
+        controller.Commit("cheats.give", OptionValue.From(true));
+        Check(adapter.CheckOptions(profile, controller.Snapshot.Values).Notes.ContainsKey("retroachievements.enabled"), "also with Add items and skills");
+        controller.Commit("cheats.give", OptionValue.From(false));
         adapter.CredentialStore(profile).Save(new("Tester", "made-up"));
         Check(File.ReadAllLines(Path.Combine(folder, "retroachievements.token")) is ["Tester", "made-up", ..], "the sign-in is left where the game reads it");
         adapter.CredentialStore(profile).Clear();
