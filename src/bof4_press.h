@@ -58,6 +58,13 @@ inline int bof4_press_number(const Bof4Presses &all) {
     return pull ? (all.size() == 2 && back ? pull : 0) : mask ? 1000 + (int)mask : 0;
 }
 
+/* The other way round, for the choices of the list that the game listens for itself. */
+inline Bof4Presses bof4_press_of(int number) {
+    if (number == 109 || number == 111) return {{Bof4Press::PAD, 4, ""}, {Bof4Press::PULL, (number - 101) / 2, ""}};
+    Bof4Presses all;
+    for (int b = 0; number > 1000 && b < 26; ++b) if ((number - 1000) >> b & 1) all.push_back({Bof4Press::PAD, b, ""});
+    return all;
+}
 inline std::string bof4_press_text(const Bof4Presses &all) {
     static const char *const kKinds[] = {"pad", "pull", "joy", "key"};
     std::string s;

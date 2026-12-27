@@ -758,6 +758,7 @@ try
         {
             ["settings.toml"] = "settings_format = 2\n", ["bof4.ini"] = "[play]\nspeed = 2\n", ["input.ini"] = "[mapping]\ncross = b\n", ["controller-mappings.txt"] = "# made up\n", ["keybinds.ini"] = "[player1]\ncross = J\n",
             ["saves/card1.mcd"] = "card one", ["saves/card2.mcd"] = "card two", ["saves/openbios/state_1.pst"] = "a state",
+            ["hd-pictures/replacements/one.png"] = "a picture", ["hd-pictures/made.txt"] = "one\n",
         };
         foreach (var (name, text) in player)
         {
@@ -768,12 +769,12 @@ try
         var release = Path.Combine(root, "release", "breathoffire4-0.2.0");
         Fill(release, "0.2.0");
         var adapter = Adapter(old, "update-data");
-        foreach (var system in new[] { "windows-x64", "linux-x64" })
+        foreach (var system in new[] { "windows-x64", "linux-x64", "android-arm64" })
         {
-            var name = $"breathoffire4-0.2.0-{system}.zip";
+            var name = $"breathoffire4-0.2.0-{system}" + (system.StartsWith("android") ? ".apk" : ".zip");
             var feed = JsonSerializer.Serialize(new[] { new { tag_name = "v0.2.0", name = "0.2.0", body = "", draft = false, prerelease = false, html_url = "https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/tag/v0.2.0",
                 assets = new[] { new { name, size = 1000, browser_download_url = $"https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/download/v0.2.0/{name}", state = "uploaded" } } } });
-            Check(UpdateFeed.PickLatest(feed, adapter.UpdateSource, system)?.Version.ToString() == "0.2.0", "a release is found by its zip name: " + name);
+            Check(UpdateFeed.PickLatest(feed, adapter.UpdateSource, system)?.Version.ToString() == "0.2.0", "a release is found by its file name: " + name);
         }
         const string Asset = "breathoffire4-0.2.0-windows-x64.zip";
         var zip = Path.Combine(root, Asset);
@@ -782,6 +783,11 @@ try
         var next = UpdateInstaller.Install(new InstallAt(adapter, old, "0.1.0", Path.Combine(root, "update-data")), update, zip, Path.Combine(parent, ".companion-update-test"), new UpdateInstallOptions { ShortcutDirectories = Array.Empty<string>() }).NewDirectory;
         Check(next != old && File.ReadAllText(Path.Combine(next, GameProcess.ExeName)).EndsWith("0.2.0"), "the new game is in place: " + next);
         foreach (var (name, text) in player) Check(File.ReadAllText(Path.Combine(next, name)) == text, "survives an update: " + name);
+        // The HD pictures are the same files in both, so that an update does not need eight gigabytes more. The list of what is made is not.
+        File.AppendAllText(Path.Combine(old, "hd-pictures/replacements/one.png"), "!");
+        File.AppendAllText(Path.Combine(old, "hd-pictures/made.txt"), "!");
+        Check(File.ReadAllText(Path.Combine(next, "hd-pictures/replacements/one.png")).EndsWith('!'), "an update links the HD pictures");
+        Check(!File.ReadAllText(Path.Combine(next, "hd-pictures/made.txt")).EndsWith('!'), "an update copies the list of HD pictures");
         Check(GameAdapter.FindGameFolder(null, old, next) == next, "the new launcher runs the new game");
     }
 
@@ -890,4 +896,5 @@ sealed class InstallAt(GameAdapter game, string folder, string version, string d
     public string UpdateDataDirectory => data;
     public string CurrentVersion => version;
     public string InstallDirectory => folder;
+    public IReadOnlyList<string> LinkedFolders => game.LinkedFolders;
 }

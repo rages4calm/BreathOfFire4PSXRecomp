@@ -27,10 +27,12 @@
 #include "bof4_touch.h"
 #include "bof4_voice.h"
 #include "host_keymap.h"
+#include "host_osd.h"
 #include "mod_plugins.h"
 #include "psx_keybinds.h"
 #include "psx_menu_host.h"
 #include "psx_sdl.h"
+#include "savestate.h"
 #include "window_size.h"
 #if defined(PSX_SDL3)
 #include <SDL3/SDL_opengl.h>
@@ -164,8 +166,9 @@ int choice_of(const Bof4Option &o, const std::string &value) {
     return -1;
 }
 /* ---- the shortcuts of the controller: a choice of the list, or what was pressed (bof4_press.h) ---- */
-enum { SAVES, FAST, REWIND, kShortcuts };
-constexpr const char *kShortcut[kShortcuts][2] = {{"hotkeys.save_state_menu_pad", "shortcuts.save_states"}, {"hotkeys.fast_forward_pad", "shortcuts.fast_forward"}, {"hotkeys.rewind_pad", "shortcuts.rewind"}};
+enum { SAVES, FAST, REWIND, QUICK_SAVE, QUICK_LOAD, kShortcuts };        /* the toolkit knows the first three and listens for their lists */
+constexpr const char *kShortcut[kShortcuts][2] = {{"hotkeys.save_state_menu_pad", "shortcuts.save_states"}, {"hotkeys.fast_forward_pad", "shortcuts.fast_forward"}, {"hotkeys.rewind_pad", "shortcuts.rewind"},
+    {"hotkeys.quick_save_pad", "shortcuts.quick_save"}, {"hotkeys.quick_load_pad", "shortcuts.quick_load"}};
 int shortcut_of(const Bof4Option *o) {
     for (int s = 0; o && s < kShortcuts; ++s) if (!std::strcmp(o->id, kShortcut[s][0])) return s;
     return -1;
@@ -616,12 +619,20 @@ void act_typing(Act a) {
     else if (a == LEFT || a == BACK) typed_erase();
 }
 
+int s_page = 0, s_row = 0, s_top = 0;                  /* the page of settings that was open last: it opens again */
 void show(bool open) {
     if (open == m.open) return;
+    if (!open && m.page <= bof4_page_count()) {        /* the saves, the guide and the others leave it as it was */
+        s_page = m.page; s_row = m.page && !m.list ? m.row : 0; s_top = m.page && !m.list ? m.top : 0;
+    }
     if (!open && m.typing) type_in(0);
     if (!open) bof4_mouse_spent();
     m.note.clear(); m.question.clear(); m.held = NONE; m.pressing = m.on_press = -1; m.stick_x = m.stick_y = 0; m.finger = false;
-    if (open) { m.page = m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
+    if (open) {
+        m.page = s_page; m.row = m.top = m.list = 0; m.thumb_slot = -1; build();
+        m.row = std::clamp(s_row, 0, std::max(0, (int)m.rows.size() - 1)); m.top = std::min(s_top, m.row);
+        if (m.row) build();
+    }
     m.open = open;
     m.host->set_paused(open ? 1 : 0);
 }
@@ -648,6 +659,7 @@ void listen() {
     for (int s = 0; s < kShortcuts; ++s) {
         if (value_of(shortcut(s)) != "0") bof4_note_set(kShortcut[s][1], "");       /* the launcher of an older version has chosen since */
         s_own[s].need = bof4_press_read(pressed_line(s));
+        if (s >= QUICK_SAVE && s_own[s].need.empty()) s_own[s].need = bof4_press_of(std::atoi(value_of(shortcut(s)).c_str()));
         s_own[s].on = all_down(s_own[s].need);
     }
 }
@@ -980,6 +992,13 @@ int press_event(const SDL_Event *e, const Bof4Press *p, bool down) {
     return p || e->type == SDL_KEYDOWN || e->type == SDL_KEYUP || e->type == SDL_TEXTINPUT || e->type == PAD_DOWN || e->type == PAD_UP || e->type == PAD_MOVE
         || e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONUP || e->type == SDL_MOUSEWHEEL;
 }
+/* The same quick save as F5 and Shift+F5. */
+void quick(bool save) {
+    if (!m.host->state_available()) host_osd_push("Save states are unavailable in this game mode", 1800);
+    else if (!save && !savestate_slot_exists(SAVESTATE_QUICK_SLOT)) host_osd_push("No quick save exists", 1200);
+    else if (save) savestate_request_save(SAVESTATE_QUICK_SLOT);
+    else savestate_request_load(SAVESTATE_QUICK_SLOT);
+}
 /* The pressed shortcuts at work. True when one opened the saves. */
 bool shortcuts_step() {
     bool opened = false;
@@ -992,6 +1011,7 @@ bool shortcuts_step() {
         if (was || !now || m.open || opened || psx_savestate_menu_is_open() || psx_rewind_is_open()) continue;
         if (s == SAVES) { m.pad = true; show(true); go_page(slots_page()); opened = true; }
         else if (s == REWIND) m.rewind = true;
+        else if (s >= QUICK_SAVE) quick(s == QUICK_SAVE);
         else if (value_of(*bof4_option_find("hotkeys.fast_forward_mode")) == "toggle") replay_host_set_fast_forward(!replay_host_fast_forward());
         else { s_fast = true; replay_host_set_fast_forward(1); }
     }
@@ -1441,8 +1461,8 @@ void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if 
 
 #if !defined(PSX_NO_DEBUG_TOOLS)
 /* Tests only. "check W H DOTS UPRIGHT" draws every line of every page for that screen and answers which texts touch each other or leave
- * the panel; "paint W H DOTS UPRIGHT PAGE ROW FILE" writes one as RGBA; "tap X Y" is a finger on the last one; "caption W H FILE" does
- * that with the captions. DOTS is how many dots make one of Android's points; 0 is a computer. */
+ * the panel; "paint W H DOTS UPRIGHT PAGE ROW FILE" writes one as RGBA; "tap X Y" is a finger on the last one; "pad BUTTON DOWN" is a
+ * button of a controller; "caption W H FILE" does that with the captions. DOTS is how many dots make one of Android's points; 0 is a computer. */
 std::string judge(const std::vector<Said> &all) {
     std::string found;
     for (size_t i = 0; i < all.size(); ++i) {
@@ -1466,6 +1486,15 @@ int command(const char *args, char *reply, int cap) {
         std::snprintf(reply, (size_t)cap, "page %d list %d row %d top %d of %d, note %s, question %s", m.page, m.list, m.row, m.top, (int)m.rows.size(), m.note.c_str(), m.question.c_str());
         return 0;
     }
+#if defined(PSX_SDL3)
+    if (!std::strcmp(what, "pad") && std::sscanf(args, "%*s %d %d", &w, &h) == 2) {
+        SDL_Event e{};
+        e.type = h ? PAD_DOWN : PAD_UP; e.gbutton.button = (Uint8)w; e.gbutton.down = h != 0;
+        const int taken = take_event(&e);
+        std::snprintf(reply, (size_t)cap, "taken %d, open %d page %d row %d", taken, (int)m.open, m.page, m.row);
+        return 0;
+    }
+#endif
     if (std::sscanf(args, "caption %d %d %259s", &w, &h, file) == 3) {
         PsxMenuPicture p{};
         bool redrawn;
