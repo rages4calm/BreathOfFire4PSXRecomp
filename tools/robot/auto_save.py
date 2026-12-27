@@ -4,11 +4,13 @@ out of the way when it should?
     python tools/robot/auto_save.py --disc "YOUR DISC.cue" --state A_SAVED_STATE.pst --work EMPTY_FOLDER
 
 Worth trying with a state in the middle of a talk too: nobody walks there, and it must be saved all the same.
+With --fight A_STATE_IN_A_FIGHT.pst it also loses that fight: GAME OVER must not take the place of the auto save.
 """
 import os
 import argparse
 import ctypes
 import shutil
+import struct
 import sys
 import time
 from pathlib import Path
@@ -44,6 +46,7 @@ def main():
     p.add_argument("--disc", type=Path, required=True)
     p.add_argument("--state", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--fight", type=Path)
     p.add_argument("--exe", type=Path, default=ROOT / "build" / "debug" / "BreathOfFire4PSXRecomp.exe")
     a = p.parse_args()
     data = a.work / "data"
@@ -147,6 +150,28 @@ def main():
         g.cmd("mod_cmd", name="bof4.auto", args="away")
         play(g, 2)
         must("waited -1" not in g.cmd("mod_cmd", name="bof4.auto", args="")["reply"], "a phone's app that is left has saved: " + g.cmd("mod_cmd", name="bof4.auto", args="back")["reply"])
+    if a.fight:
+        before = [(f, f.stat().st_mtime_ns) for f in files()]
+        shutil.copy2(a.fight, a.work / "states" / "fight.pst")
+        os.environ["PSX_X_STATE_ALLOW_PROFILE_MISMATCH"] = "1"
+        with bof4.Game(a.exe, a.disc, a.work) as g:
+            g.step(700)
+            g.load("fight")
+            for _ in range(500):
+                for i in range(6):
+                    at = bof4.FIGHTERS + i * 0x1A4
+                    if g.u8(at) & 1 and g.u32(at + 0xB0) > 1:
+                        g.write(at + 0xB0, struct.pack("<I", 1))
+                for e in g.enemies():
+                    g.write(bof4.ENEMIES + e["slot"] * 0x1C8 + 0xB0, struct.pack("<I", e["max"]))
+                g.tap("CROSS", 3, 7)
+                if g.u8(bof4.BATTLE) == 6 and g.u8(bof4.BATTLE + 2) == 2:
+                    break
+            g.step(300)
+            must(g.u16(MODE) == 5 and g.u8(bof4.BATTLE) == 6, "the fight is lost")
+            play(g)
+            leave(g)
+        must([(f, f.stat().st_mtime_ns) for f in files()] == before, "closing at GAME OVER keeps the auto save from before")
     print("all good" if not bad else f"{len(bad)} bad")
     return bool(bad)
 

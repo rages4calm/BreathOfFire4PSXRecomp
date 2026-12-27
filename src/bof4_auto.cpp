@@ -33,7 +33,8 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr uint32_t kMode = 0x80114850, kFile = 0x8011C998, kLogo = 571, kTitle = 572;      /* the file read last: the logo or the title, nobody plays */
-enum { FIELD = 2, BATTLE = 5 };
+constexpr uint32_t kBattle = 0x8011DED4;               /* what the fight is doing, and at +2 how far that is */
+enum { FIELD = 2, BATTLE = 5, LOST = 6, WORDS = 2 };
 enum { OFF, SAVE, RESUME };                            /* the choices of the option */
 enum { IDLE, ASKED, SAVING, LOADING };
 constexpr const char *kSkip = "game.auto_skip";        /* in bof4.ini after "Restart the game": once, the title */
@@ -201,6 +202,7 @@ void bof4_auto_step() {
     if (first) { first = false; start(); }
     if (static bool written = false; written != s_away) { written = s_away; if (written) bof4_map_close(); }        /* a phone may end the app without another word */
     if (!mode || file == kLogo || file == kTitle) s_playing = false;
+    else if (mode == BATTLE && psx_mod_read_byte(kBattle) == LOST && psx_mod_read_byte(kBattle + 2) >= WORDS) s_playing = false;    /* GAME OVER: the auto save from before is worth more */
     else if (mode > 1) s_playing = true;           /* a talk, a menu or a shop too: a loaded moment may begin in one. 1 only sets up a map */
     if (s_do == SAVING || s_do == LOADING) end();
     if (s_do == ASKED && (!s_playing || (!savestate_pending() && !begin(SAVING)))) forget();
