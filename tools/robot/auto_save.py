@@ -2,6 +2,8 @@
 out of the way when it should?
 
     python tools/robot/auto_save.py --disc "YOUR DISC.cue" --state A_SAVED_STATE.pst --work EMPTY_FOLDER
+
+Worth trying with a state in the middle of a talk too: nobody walks there, and it must be saved all the same.
 """
 import os
 import argparse
@@ -103,12 +105,16 @@ def main():
     with bof4.Game(a.exe, a.disc, a.work) as g:
         g.step(700)
         must(moment(g) == want, f"the next start is where it was: {moment(g)}, was {want}")
+        old = max(f.stat().st_mtime_ns for f in files())
+        play(g)
+        leave(g)
+    must(max(f.stat().st_mtime_ns for f in files()) > old, "closing at once after going back writes a new auto save")
 
     before = [(f, f.stat().st_mtime_ns) for f in files()]
     choose("save")
     with bof4.Game(a.exe, a.disc, a.work) as g:
         g.step(700)
-        must(g.u16(MODE) not in (2, 5), "Save on exit alone starts with the title")
+        must(g.u16(MODE) not in (2, 4, 5), "Save on exit alone starts with the title")
         play(g)
         leave(g)
     must([(f, f.stat().st_mtime_ns) for f in files()] == before, "leaving at the title keeps the auto save")
@@ -122,7 +128,7 @@ def main():
         cards[0].write_bytes(spoiled)
         with bof4.Game(a.exe, a.disc, a.work) as g:
             g.step(700)
-            must(g.u16(MODE) not in (2, 5), "a card that changed since: it starts normally")
+            must(g.u16(MODE) not in (2, 4, 5), "a card that changed since: it starts normally")
         cards[0].write_bytes(whole)
     else:
         must(False, "no memory card found to change")
@@ -132,7 +138,7 @@ def main():
     state.write_bytes(whole[: len(whole) // 2])
     with bof4.Game(a.exe, a.disc, a.work) as g:
         g.step(700)
-        must(g.process.poll() is None and g.u16(MODE) not in (2, 5), "half a file: it starts normally")
+        must(g.process.poll() is None and g.u16(MODE) not in (2, 4, 5), "half a file: it starts normally")
     state.write_bytes(whole)
 
     with bof4.Game(a.exe, a.disc, a.work) as g:

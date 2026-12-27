@@ -201,7 +201,7 @@ void bof4_auto_step() {
     if (first) { first = false; start(); }
     if (static bool written = false; written != s_away) { written = s_away; if (written) bof4_map_close(); }        /* a phone may end the app without another word */
     if (!mode || file == kLogo || file == kTitle) s_playing = false;
-    else if (mode == FIELD || mode == BATTLE) s_playing = true;
+    else if (mode > 1) s_playing = true;           /* a talk, a menu or a shop too: a loaded moment may begin in one. 1 only sets up a map */
     if (s_do == SAVING || s_do == LOADING) end();
     if (s_do == ASKED && (!s_playing || (!savestate_pending() && !begin(SAVING)))) forget();
     if (!s_practice) return;
