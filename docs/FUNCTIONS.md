@@ -150,7 +150,8 @@ their scripts at once; they wait for each other through one shared step number.
 |---|---|---|
 | `0D` | 3 | says this text of the map |
 | `46`, `0C` | 1 | waits for the text to be read |
-| `17`, `19 n`, `18 n`, `16 n n` | 1, 2, 2, 3 | the step number: one more; set it; wait for it |
+| `17`, `19 n`, `18 n` | 1, 2, 2 | the step number (`8011B7A4`): one more; set it; wait until it is exactly n |
+| `16 n n` | 3 | waits until the camera's way (command `03`) has exactly n steps left (`8011A92A`) |
 | `C0 n`, `C5 n n`, `C1`, `C2`, `C3` | 2, 3, 1, 1, 1 | waits so many ticks; one; seven; fifteen |
 | `0E n` | 2 | goes on n bytes from here |
 | `38` ... `3A n`; `38` ... `3B` | 1, 2, 1 | does this n times; for ever |
@@ -158,7 +159,8 @@ their scripts at once; they wait for each other through one shared step number.
 | `08`, `09` | 3 | this movement of the body |
 | `0F n` | 2 | calls function n of the map's own list |
 | `D0` to `D5`, `D6` | 3, 6 | turns to face something |
-| `03`, `11`, `20` to `23`, `2D` | 15, 7, 1 or 2, 10 | walks |
+| `03` | 15 | the camera goes there: place, angles, how near, in how many steps (`801E16D0` moves it) |
+| `11`, `20` to `23`, `2D` | 7, 1 or 2, 10 | walks |
 | `40 n n` | 3 | plays this sound |
 | `5B`, `47` | 9 | goes to another map; asks for it to be loaded |
 | `89` | 2 | goes to the world map |
@@ -168,6 +170,9 @@ their scripts at once; they wait for each other through one shared step number.
 | `F3 0E a b`, `F0 0E a b` | 4 | what follows is only for as long as story bit a.b is not set; once it is. Then `FC`: otherwise, `FD`: end |
 | `F0 0A n` | 3 | only when character n leads |
 | `02`, `C4`, `C6` to `CF` | 1 | the object is gone; the script ends |
+
+The step number is compared for equality (`801DCEBC`). Whoever comes to an `18 n` after somebody else has counted on from n waits for ever. In the game
+as sold the people who talk take long enough; with faster text they don't, so then `src/bof4_comfort.cpp` lets a script go on that came late.
 
 To see a scene without playing up to it, go to its map and give the command that starts it, `49 n` or the map's own `0F n`:
 write it to free memory, for example `0x801F8200`, and point the script of any person there to it.
