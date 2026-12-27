@@ -13,6 +13,7 @@
  *   items were taken stands there, so it is right after any load; an older save gets back what came after it. */
 #include "bof4_ap.h"
 #include "bof4_ap_net.h"
+#include "bof4_give.h"
 #include "bof4_options.h"
 #include "bof4_rando.h"
 #include "cpu_state.h"
@@ -48,7 +49,7 @@ enum { MONEY = 0x400, KEYS = 0x600, ONE_MORE = 0x1000, MONEY_UNIT = 20 };
 enum { FIELD = 2, BATTLE = 5 };
 
 constexpr uint32_t kMode = 0x80114850, kField = 0x80114870, kMap = 0x8011C944, kFrozen = 0x801172AA, kOrder = 0x8011B6B4;
-constexpr uint32_t kMoneyAt = 0x8011AD80, kClock = 0x8011AD90, kBags = 0x8011AD98, kKeyBag = 0x8011B598, kSeen = 0x8011B5DC, kAmounts = 0x8011A914;
+constexpr uint32_t kMoneyAt = 0x8011AD80, kClock = 0x8011AD90, kKeyBag = 0x8011B598, kAmounts = 0x8011A914;
 constexpr uint32_t kChestBits = 0x8011B63C, kHiddenBits = 0x8011B65C, kStory = 0x8011B7D0;
 constexpr uint32_t kBattle = 0x8011DED4, kParty = 0x801C79B8, kMember = 0x1A4, kHp = 0xB0;
 constexpr uint32_t kName = 0x8001DF00;                  /* ours: the name of what lies in the place that is being opened */
@@ -326,27 +327,6 @@ bool walking() {
     if (r16(kMode) != FIELD || r8(kField) || r16(kFrozen) & 0x40 || here != map) { map = here; still = 0; return false; }
     return ++still >= 20;
 }
-/* The other bag lies right behind the one in use. Written here, because the game itself only knows the one in use. False: it is full. */
-bool into_bag(bool foulu, int kind, int which, int many) {
-    const bool other = foulu != (r8(kOrder) == kFouLu);
-    const uint32_t bag = kBags + 0x200u * (uint32_t)kind + (other ? 0x100 : 0);
-    uint32_t free = 0;
-    for (uint32_t at = bag; at < bag + 0x100; at += 2) {
-        if (r8(at) == which) {
-            if (r8(at + 1) >= 99) return false;
-            w8(at + 1, std::min<uint32_t>(99, r8(at + 1) + (uint32_t)many));
-            return true;
-        }
-        if (!r8(at) && !free) free = at;
-    }
-    if (!free) return false;
-    w8(free, (uint32_t)which);
-    w8(free + 1, (uint32_t)many);
-    if (!other) w8(kAmounts + (uint32_t)kind, r8(kAmounts + (uint32_t)kind) + 1u);
-    const uint32_t seen = kSeen + 16u * (uint32_t)kind + 4u * (uint32_t)(which >> 5);
-    w32(seen, r32(seen) | 1u << (which & 31));
-    return true;
-}
 /* Reached before any server answered, in a room that leaves the story items alone: the game's own. */
 bool make_good() {
     if (Bof4ApNetLocationInRoom(BASE) < 0) return false;
@@ -372,7 +352,7 @@ void deliver() {
     const int id = ours(it.item) ? (int)(it.item - BASE) : 0, one = id % ONE_MORE, many = id / ONE_MORE + 1;
     const bool foulu = it.player == s_me && r8(kOrder) == kFouLu;
     if (one > 0 && one < MONEY) {
-        if (!into_bag(foulu, one >> 8, one & 0xFF, many)) {
+        if (!bof4_bag_add(foulu, one >> 8, one & 0xFF, many)) {
             if (full != index) say(8000, "%s is full. Make room for %s", foulu ? "Fou-Lu's bag" : "Your bag", name.c_str());
             full = index;
             wait = 60;

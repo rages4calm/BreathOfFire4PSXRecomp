@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "bof4_chests.h"
+#include "bof4_give.h"
 #include "bof4_options.h"
 #include "bof4_rando.h"
 #include "host_osd.h"
@@ -24,9 +25,10 @@ constexpr uint32_t kSpecies = 0x8011B61C, kFights = 0x8011B67C, kHits = 0x8011B6
 constexpr uint32_t kBall = 0x8011B6E4, kHelpers = 0x8011B72C, kCombo = 0x8011B734, kBlow = 0x8011B760, kPoints = 0x8011B764;
 constexpr uint32_t kStory = 0x8011B7D0, kRyu = 0x8011B8D8, kFou = 0x8011B8FC, kFish = 0x8011B95C, kRaces = 0x8011B9AC, kFaeries = 0x8011B9FC;
 constexpr uint32_t kNames = 0x80021800;                        /* names by kind and number: see 80193704 */
-constexpr int kField = 2, kSkill = 4, kAccessory = 3;
+constexpr uint32_t kParty = 0x8011AD88, kSkills = 0x8011B5C8, kLearned = 0x2E;         /* who walks along; a bit for each skill from 84 on; where a character keeps eight of them */
+constexpr int kField = 2, kSkill = 4, kAccessory = 3, kFirstSkill = 84;
 
-enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING, CHESTS };
+enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING, CHESTS, LESSON = 100 };       /* LESSON and the master: who learns it */
 
 int byte(uint32_t at) { return psx_mod_read_byte(at); }
 int half(uint32_t at) { return psx_mod_read_half(at); }
@@ -154,9 +156,17 @@ int have(int master) {
     default: return byte(kBall);
     }
 }
+int gift(int master, int at) { const Master &m = kMasters[master - 1]; return m.kind == kSkill ? bof4_rando_lesson(m.gives[at]) : m.gives[at]; }
+/* The next lesson, -1: there is none. As the game does it, one is left out when the party knows it already. */
+int lesson(int master) {
+    const Master &m = kMasters[master - 1];
+    for (int at = byte(kStage + (uint32_t)master); at < 4 && m.gives[at]; ++at)
+        if (m.kind != kSkill || !bit(kSkills, gift(master, at) - kFirstSkill)) return at;
+    return -1;
+}
 int next(int master) {                  /* what the next lesson asks for, 0: there is none */
-    const int at = byte(kStage + (uint32_t)master);
-    return at > 3 ? 0 : kMasters[master - 1].need[at];
+    const int at = lesson(master);
+    return at < 0 ? 0 : kMasters[master - 1].need[at];
 }
 std::string shown(int master, int n) { return master == 12 ? ball(n) : number(n); }
 std::string pupils(int master) {
@@ -164,6 +174,62 @@ std::string pupils(int master) {
     for (uint32_t i = 0; i < 7; ++i)
         if (byte(kGame + kRecord * i + 0x84) == master) s += (s.empty() ? "" : ", ") + read(kGame + kRecord * i);
     return s;
+}
+
+bool ready(int master) {
+    const int want = next(master);
+    return want && have(master) >= want && bit(kMet, master) && !pupils(master).empty();
+}
+
+/* ---- lessons without the walk (comfort.masters): what the master's talk and the screen after it do ---- */
+bool from_here() { return bof4_option_index("comfort.masters") > 0; }
+int places(uint32_t who) {              /* free ones among the eight for skills that were learned */
+    int n = 0;
+    for (uint32_t i = 0; i < 8; ++i) n += !byte(kGame + kRecord * who + kLearned + i);
+    return n;
+}
+std::vector<Bof4GuideRow> learners(int master) {
+    std::vector<Bof4GuideRow> rows;
+    if (master < 1 || master > kMasterCount || !ready(master)) return rows;
+    const Master &m = kMasters[master - 1];
+    const std::string what = name(m.kind, gift(master, lesson(master)));
+    const bool now = bof4_give_ready();
+    const char *later = "Works while the party walks around, not in fights, scenes or shops.";
+    if (m.kind != kSkill) { rows.push_back({"Take " + what, "", now ? std::string(m.name) + " gives it to you for what you have done." : later, now, -16 * master}); return rows; }
+    bool any = false;
+    for (uint32_t i = 0; i < 6; ++i) {
+        const uint32_t who = byte(kParty + i);
+        if (who > 6 || !byte(kGame + kRecord * who)) continue;
+        const int free = places(who);
+        any |= free > 0;
+        rows.push_back({read(kGame + kRecord * who), std::to_string(8 - free) + " of 8", !free ? "Knows eight things already. The master can put a new one in place of an old one." : now ? "Learns " + what + "." : later, now && free, -(16 * master + 1 + (int)who)});
+    }
+    if (!any) rows.push_back({"Nobody yet", "", now ? "The party knows " + what + " then. Who uses it is chosen under Skills at a camp, for one Aurum." : later, now, -16 * master});
+    return rows;
+}
+std::string learn(int master, int who) {               /* who: -1 nobody */
+    if (master < 1 || master > kMasterCount || !from_here() || !ready(master) || !bof4_give_ready()) return "Not now.";
+    const Master &m = kMasters[master - 1];
+    const int at = lesson(master), what = gift(master, at);
+    std::string said = name(m.kind, what);
+    if (m.kind != kSkill) {
+        if (!bof4_bag_add(false, m.kind, what, 1)) return "The bag is full.";
+        said += " is in your bag now.";
+    } else {
+        const uint32_t skill = (uint32_t)(what - kFirstSkill), known = kSkills + skill / 8;
+        if (who >= 0) {
+            uint32_t place = kGame + kRecord * (uint32_t)who + kLearned;
+            const uint32_t end = place + 8;
+            while (place < end && byte(place)) ++place;
+            if (place == end) return "No place is free.";
+            psx_mod_write_byte(place, (uint8_t)what);
+            said = read(kGame + kRecord * (uint32_t)who) + " learned " + said + ".";
+        } else said = "The party knows " + said + " now.";
+        psx_mod_write_byte(known, (uint8_t)(byte(known) | 1u << skill % 8));
+    }
+    psx_mod_write_byte(kStage + (uint32_t)master, (uint8_t)(at + 1));
+    if (lesson(master) < 0) psx_mod_write_byte(kStage + (uint32_t)master, 0xFF);
+    return said;
 }
 
 std::vector<Bof4GuideRow> masters() {
@@ -175,12 +241,15 @@ std::vector<Bof4GuideRow> masters() {
         std::string help = m.where, value;
         help += bit(kMet, n) ? who.empty() ? " Nobody studies there." : " " + who + (who.find(',') == std::string::npos ? " studies" : " study") + " there." : std::string(" ") + m.asks;
         help += std::string(" Asks for ") + m.what + ":";
-        for (int i = 0; i < 4 && m.need[i]; ++i) help += (i ? ", " : " ") + shown(n, m.need[i]) + " (" + name(m.kind, m.kind == kSkill ? bof4_rando_lesson(m.gives[i]) : m.gives[i]) + ")";
+        for (int i = 0; i < 4 && m.need[i]; ++i) help += (i ? ", " : " ") + shown(n, m.need[i]) + " (" + name(m.kind, gift(n, i)) + ")";
         help += ".";
+        const bool here = from_here() && ready(n);
+        if (here) help += " Press to learn it now.";
         if (!want) value = "all learned";
+        else if (here) value = "learn now";
         else if (n == 12) value = std::string(ball(now)) + (now >= want ? ", go there" : "");
-        else value = now >= want && bit(kMet, n) && !who.empty() ? "go there" : number(now) + " of " + number(want);
-        rows.push_back({m.name, value, help});
+        else value = ready(n) ? "go there" : number(now) + " of " + number(want);
+        rows.push_back({m.name, value, help, true, here ? LESSON + n : 0});
     }
     return rows;
 }
@@ -302,21 +371,23 @@ struct Register {
 
 }  // namespace
 
-bool bof4_guide_on() { return bof4_option_index("game.guide") > 0; }
+bool bof4_guide_on() { return bof4_option_index("game.guide") > 0 || from_here(); }
+int bof4_guide_before(int list) { return list > LESSON ? MASTERS : FIRST; }
+std::string bof4_guide_do(int what) { return learn(-what / 16, -what % 16 - 1); }
 
 void bof4_guide_step() {
     if (s_seen != bof4_options_generation) { s_seen = bof4_options_generation; s_on = bof4_option_index("game.guide") == 2; }
     if (!s_on || ++s_clock % 60) return;
     if (half(kMode) != kField || !running()) return;
-    uint32_t ready = 0;
+    uint32_t news = 0;
     for (int n = 1; n <= kMasterCount; ++n)
-        if (const int want = next(n); want && have(n) >= want && bit(kMet, n) && !pupils(n).empty()) ready |= 1u << n;
+        if (ready(n)) news |= 1u << n;
     const int marks = earned();
     if (s_ready != ~0u)                                        /* what was ready when the game was loaded is no news */
         for (int n = 1; n <= kMasterCount; ++n)
-            if ((ready & ~s_ready) >> n & 1) host_osd_push((std::string(kMasters[n - 1].name) + " has something new to teach.").c_str(), 6000);
+            if ((news & ~s_ready) >> n & 1) host_osd_push((std::string(kMasters[n - 1].name) + " has something new to teach.").c_str(), 6000);
     if (s_marks >= 0 && marks > s_marks) host_osd_push((number(kMarks[marks - 1]) + " game points: one more dragon can grow.").c_str(), 6000);
-    s_ready = ready;
+    s_ready = news;
     s_marks = marks;
 }
 
@@ -330,7 +401,7 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     case GAMES: return games();
     case CLOSING: return closing();
     case CHESTS: return chests();
-    default: break;
+    default: if (list > LESSON) return learners(list - LESSON); break;
     }
     int forms = 0, help = 0, met = 0;
     for (const Dragon &d : kDragons) forms += byte(d.at) != 0;

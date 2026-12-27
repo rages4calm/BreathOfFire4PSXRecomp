@@ -57,7 +57,7 @@ bool resting() {
     if (seen != bof4_options_generation) {
         seen = bof4_options_generation;
         rests = !std::strcmp(bof4_option_get("game.minigames"), "auto");
-        for (const char *id : {"cheats.health", "cheats.ap", "cheats.enemies", "cheats.stats", "cheats.points"}) rests = rests || bof4_option_index(id) != 0;
+        for (const char *id : {"cheats.health", "cheats.ap", "cheats.enemies", "cheats.stats", "cheats.points", "cheats.give"}) rests = rests || bof4_option_index(id) != 0;
     }
     return rests;
 }

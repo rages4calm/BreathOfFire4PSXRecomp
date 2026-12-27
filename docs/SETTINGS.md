@@ -57,6 +57,8 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Loading | **Original** · Fast | Fast leaves out the wait for the disc drive, so the start, doors, menus and battles come sooner. Speech and movies keep their time. The game counts on while it waits, so random battles can come at other steps. |
 | Transitions | **Original** · Quick | Quick makes the dark at doors and around the menu shorter. Scenes of the story keep their time. |
 | Descriptions | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
+| Masters' lessons | **Visit them** · From the Guide | From the Guide: when you have what a master asks for and somebody studies there, the page Guide of this menu gives you the lesson without the walk. You have to have met the master. |
+| Shift | **As in the game** · From the start | The game's own way to travel at once: SELECT on the world map, then a place where the party has been. It is taught late, in Shyde. From the start: it is open from the beginning, for places you have been to since this is on, as far as the open roads lead. |
 | Chests left | **Say nothing** · Tell me | Says how many chests are still shut when you walk into a place. The Guide has the count for every place. |
 | Opening | **Play** · Skip | Skip goes straight to the title. Any button also ends the opening movie while it plays. |
 | Running | **Hold the button** · Always | Always runs without holding the button; holding it walks instead. |
@@ -112,8 +114,10 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Enemies | **Original** · Fall at one hit | Any hit of yours that hurts an enemy finishes it, bosses too. The few that the story keeps standing stay as they are. |
 | Used items | **Used up** · Stay in the bag | Whether an item is gone once it is used, in battle, in the menu and at the camp. What you sell, trade, plant or fish with is always gone. |
 | What enemies leave behind | **By chance** · Always | Always: a beaten enemy leaves everything it carries. |
+| Steal and Pilfer | **By chance** · Always | Always: the two skills never miss when an enemy has something that can be taken. Some enemies carry nothing. |
 | Max stats | **Off** · On | In battle everyone has 999 power, defense, agility and wisdom. HP and AP stay, and the menu keeps showing the real numbers. Nothing of it goes into your save. |
 | Small games pay | **What you earn** · Always the most | The most game points, however well you do. Game points let Ryu's dragons grow. You still have to play to the end, and what else you win stays as it is. |
+| Add items and skills | **Off** · On | While you play, this page of the in-game settings gets lists of every item, weapon, armor, accessory and learnable skill. Choose one and you have it. What you add stays in your save. No achievements meanwhile. |
 
 ## Uncut
 

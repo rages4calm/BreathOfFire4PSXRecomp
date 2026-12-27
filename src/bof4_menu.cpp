@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "bof4_achievements.h"
+#include "bof4_give.h"
 #include "bof4_guide.h"
 #include "bof4_lifetime.h"
 #include "bof4_mouse.h"
@@ -58,7 +59,7 @@ struct Row {
     std::string help;
     bool live = true;
 };
-enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT };
+enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_BACK, DO_GIVE = 1000 };    /* DO_GIVE and the kind: a list of things to add */
 
 struct Menu {
     std::mutex mutex;
@@ -114,10 +115,12 @@ int jukebox_page() { return slots_page() - 1; }
 int stats_page() { return bof4_stats_page_on() ? jukebox_page() - 1 : -1; }
 int guide_page() { return bof4_guide_on() ? jukebox_page() - 1 - bof4_stats_page_on() : -1; }
 const char *page_label(int p) { return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == guide_page() ? "Guide" : p == stats_page() ? "Stats" : p == jukebox_page() ? "Jukebox" : bof4_page_label(p - 1); }
-int achievements_page() {
-    for (int p = 0; p < bof4_page_count(); ++p) if (!std::strcmp(bof4_page_label(p), "RetroAchievements")) return p + 1;
+int page_called(const char *label) {
+    for (int p = 0; p < bof4_page_count(); ++p) if (!std::strcmp(bof4_page_label(p), label)) return p + 1;
     return -1;
 }
+int achievements_page() { return page_called("RetroAchievements"); }
+int cheats_page() { return page_called("Cheats"); }
 
 /* ---- values ---- */
 std::string value_of(const Bof4Option &o) {
@@ -189,7 +192,7 @@ void build() {
         }
     } else if (m.page == guide_page() || m.page == stats_page()) {
         const bool guide = m.page == guide_page();
-        if (m.list) { Row r; r.kind = Row::GUIDE; r.label = guide ? "Back to the guide" : "Back to the numbers"; m.rows.push_back(r); }
+        if (m.list) { Row r; r.kind = Row::GUIDE; r.label = !guide ? "Back to the numbers" : bof4_guide_before(m.list) ? "Back" : "Back to the guide"; m.rows.push_back(r); }
         for (const Bof4GuideRow &g : guide ? bof4_guide_rows(m.list) : bof4_stats_rows(m.list)) {
             Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live; r.middle = g.middle;
             m.rows.push_back(r);
@@ -204,6 +207,14 @@ void build() {
                    : i ? "Plays when you go back to the game, and goes on in the next places until you stop it here. Fights, scenes and small games keep their own."
                    : "Stops the jukebox.";
             m.rows.push_back(r);
+        }
+    } else if (m.page == cheats_page() && m.list) {
+        action(DO_BACK, "Back", "");
+        const int kind = m.list - DO_GIVE;
+        const bool skill = kind == kGiveKinds - 1;
+        for (const Bof4Gift &g : bof4_gifts(kind)) {
+            action(g.number, g.name.c_str(), skill ? "The party knows it from then on. Who uses it is chosen under Skills at a camp, for one Aurum." : "Puts one into the bag.");
+            if (g.has) m.rows.back().value = skill ? "known" : std::to_string(g.has);
         }
     } else {
         for (int i = 0; i < bof4_option_count(); ++i) {
@@ -225,7 +236,10 @@ void build() {
             }
             m.rows.push_back(r);
         }
-        if (m.page && !std::strcmp(bof4_page_label(m.page - 1), "Archipelago"))
+        if (m.page == cheats_page() && bof4_give_on())
+            for (int kind = 0; kind < kGiveKinds; ++kind)
+                action(DO_GIVE + kind, bof4_give_label(kind), bof4_give_ready() ? "Opens the list." : "Works while the party walks around, not in fights, scenes or shops.", bof4_give_ready());
+        if (m.page == page_called("Archipelago"))
             for (const Bof4GuideRow &g : bof4_ap_rows()) { Row r; r.kind = Row::GUIDE; r.label = g.label; r.value = g.value; r.help = g.help; m.rows.push_back(r); }
         if (m.page == achievements_page()) {
             if (m.list) { Row r; r.kind = Row::GUIDE; r.label = "Back"; m.rows.push_back(r); }
@@ -540,9 +554,11 @@ void show(bool open) {
     m.host->set_paused(open ? 1 : 0);
 }
 void go_page(int page) { m.page = (page + page_count()) % page_count(); m.row = m.top = m.list = 0; m.note.clear(); m.thumb_slot = -1; build(); }
+int list_before() { return m.page == guide_page() ? bof4_guide_before(m.list) : 0; }
 void open_list(int list) {
     const int from = m.list;
     m.list = list; m.row = m.top = 0; m.note.clear(); build();
+    if (list && m.page == guide_page() && bof4_guide_before(from) == list) m.row = std::min(from % 100, (int)m.rows.size() - 1);       /* the master it was about */
     if (!list) for (int i = 0; i < (int)m.rows.size(); ++i) if (m.rows[i].number == from) m.row = i;      /* back where it was opened */
 }
 
@@ -587,7 +603,7 @@ void act(Act a) {
     case DOWN: if (count) { m.row = (m.row + 1) % count; m.note.clear(); } break;
     case PREV: go_page(m.page - 1); break;
     case NEXT: go_page(m.page + 1); break;
-    case BACK: if (m.list) open_list(0); else if (m.page == 0) show(false); else go_page(0); break;
+    case BACK: if (m.list) open_list(list_before()); else if (m.page == 0) show(false); else go_page(0); break;
     case TOGGLE: show(false); break;
     case LEFT: case RIGHT:
         if (count && m.rows[m.row].kind == Row::OPTION) change(m.rows[m.row], a == LEFT ? -1 : 1);
@@ -597,7 +613,8 @@ void act(Act a) {
         if (!count) break;
         const Row r = m.rows[m.row];
         if (r.kind == Row::OPTION) change(r, 1);
-        else if (r.kind == Row::GUIDE) { if (m.list && !m.row) open_list(0); else if (r.number > 0) open_list(r.number);
+        else if (r.kind == Row::GUIDE) { if (m.list && !m.row) open_list(list_before()); else if (r.number > 0) open_list(r.number);
+                                        else if (r.number && m.page == guide_page()) { if (r.live) { const std::string done = bof4_guide_do(r.number); open_list(list_before()); m.note = done; } }
                                         else if (r.number && r.live) { if (bof4_achievements_signed_in()) ask("Sign out of RetroAchievements?", ASK_SIGN_OUT); else type_in(1); } }
         else if (r.kind == Row::SONG) {
             if (!r.live) break;
@@ -609,6 +626,15 @@ void act(Act a) {
             if (std::string no; r.live && !(no = refused(r.number)).empty()) m.note = no;
             else if (r.live) ask("Load slot " + std::to_string(r.number + 1) + "? What you did since your last save is lost.", ASK_LOAD, r.number);
             else if (m.host->state_save(r.number)) show(false);
+        } else if (m.page == cheats_page()) {
+            if (!r.live) break;
+            if (r.number == DO_BACK && !m.row) open_list(0);
+            else if (!m.list) open_list(r.number);
+            else {
+                const std::string done = bof4_give(m.list - DO_GIVE, r.number);
+                build();
+                m.note = done;
+            }
         } else if (r.number == DO_CLOSE) show(false);
         else if (r.number == DO_SLOTS) go_page(slots_page());
         else if (r.number == DO_RESTART) ask("Restart the game? What you have not saved is lost.", DO_RESTART);

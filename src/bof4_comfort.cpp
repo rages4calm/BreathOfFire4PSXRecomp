@@ -1,5 +1,5 @@
 /* The game made easier or quicker, one switch for each part: random battles, experience, money, the pace of battles and of
- * people's talk, what it tells about an enemy, where the menu saves, the order in the bag.
+ * people's talk, what it tells about an enemy, where the menu saves, the order in the bag, and Shift, the game's own magic for travelling.
  *
  * Which bytes hold these numbers is from the documentation of bof4-recomp. */
 #include <algorithm>
@@ -37,6 +37,11 @@ constexpr uint32_t kPrint = 0x80140A78, kNumber = 0x80141104, kFormat = 0x801AA6
 constexpr uint32_t kPlace = 0x801D91F0;                /* (map): 1 = the world map; 2 = a place that has its own way to rest */
 constexpr uint32_t kSaveLine = 0x801EB292, kSaveChosen = 0x801AA40C, kSaveDrawn = 0x801AB668;        /* the main menu asks that twice: may Save be chosen, is it grey */
 
+constexpr uint32_t kKnowsShift = 0x801F0D1C, kShiftList = 0x801F0D64, kDots = 0x800F96D0, kDotsWide = 0x800F9998;     /* on the world map: is Shift known; the list of places to go to; draws the places, those where the party has been in red */
+constexpr uint32_t kShiftTo = 0x801F16A0, kBeen = 0x8011B750;    /* (the cursor): the place under it where the party has been, or 0xFF; a bit for each */
+constexpr uint32_t kNowhere = 0x801172AE, kShift = 0x8011B893;   /* bit 1: no Shift here; bit 0: Shyde has taught it */
+constexpr uint32_t kSpots = 0x800FAE9C, kSpot = 20, kRoads = 0x800FA8A8, kRoad = 12, kLists = 0x800FB788, kHere = 0x8011B728, kStory = 0x8011B7D0;    /* the world map: its places, its roads, what shows them; the place the party is at */
+
 /* The place of an option's value in its list, asked again only when something changed. */
 struct Choice {
     const char *id;
@@ -51,7 +56,7 @@ struct Choice {
     }
 };
 Choice s_battles{"comfort.encounters"}, s_exp{"comfort.exp"}, s_zenny{"comfort.zenny"}, s_pace{"comfort.battle_speed"}, s_text{"comfort.text_speed"},
-    s_enemy{"comfort.enemy_hp"}, s_save{"comfort.save"}, s_fallen{"comfort.share"}, s_bag{"comfort.bag"}, s_run{"comfort.run"};
+    s_enemy{"comfort.enemy_hp"}, s_save{"comfort.save"}, s_fallen{"comfort.share"}, s_bag{"comfort.bag"}, s_run{"comfort.run"}, s_shift{"comfort.shift"};
 
 /* Fewer battles: only every second or fourth step of the leader counts. More: a step counts two or four times. */
 int count_step(CPUState *cpu) {
@@ -224,10 +229,53 @@ void sort_bag() {
     }
 }
 
+/* Shift from the start. The game teaches it late, in Shyde, and keeps note of the places from then on; with this it keeps note
+ * from the first day. Until Shyde one gets only where the open roads lead, so nobody is where the story does not expect them. */
+int knows_shift(CPUState *cpu) {
+    if (!s_shift.now()) return 0;
+    cpu->gpr[2] = !(psx_mod_read_byte(kNowhere) & 2);
+    return 1;
+}
+bool shown(uint32_t code, uint32_t bit) {              /* is this place or road open: a bit of the story, or a list of (area, bit, what it should be) */
+    const auto told = [](uint32_t area, uint32_t n) { return psx_mod_read_byte(kStory + 4 * area + n / 8) >> n % 8 & 1; };
+    if (code == 0xFF) return true;
+    if (!(code & 0x80)) return told(code, bit);
+    for (uint32_t at = psx_mod_read_word(kLists + 4 * bit); psx_mod_read_byte(at); at += 3)
+        if (told(psx_mod_read_byte(at), psx_mod_read_byte(at + 1)) != (psx_mod_read_byte(at + 2) & 1)) return false;
+    return true;
+}
+int near_only(CPUState *cpu) {        /* for whatever looks at where the party has been: only what the open roads lead to */
+    if (!s_shift.now() || psx_mod_read_byte(kShift) & 1) return 0;
+    constexpr uint32_t kMany = 108, kBytes = (kMany + 7) / 8;
+    bool seen[kMany] = {};
+    uint32_t line[kMany], n = 0;
+    if (const uint32_t from = (psx_mod_read_word(kHere) - kSpots) / kSpot; from < kMany) seen[line[n++] = from] = true;
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint32_t spot = kSpots + kSpot * line[i];
+        for (uint32_t way = 0; way < 4; ++way) {
+            const uint32_t road = psx_mod_read_byte(spot + 4 + way), next = psx_mod_read_byte(spot + 8 + way);
+            if (road == 0xFF || next >= kMany || seen[next]) continue;
+            const uint32_t is = kRoads + kRoad * road, there = kSpots + kSpot * next;
+            if (shown(psx_mod_read_byte(is + 8), psx_mod_read_byte(is + 9)) && shown(psx_mod_read_byte(there + 2), psx_mod_read_byte(there + 3))) seen[line[n++] = next] = true;
+        }
+    }
+    uint8_t been[kBytes];
+    for (uint32_t i = 0; i < kBytes; ++i) {
+        uint8_t reach = 0;
+        for (uint32_t k = 8 * i; k < 8 * i + 8 && k < kMany; ++k) reach |= seen[k] << k % 8;
+        psx_mod_write_byte(kBeen + i, (been[i] = psx_mod_read_byte(kBeen + i)) & reach);
+    }
+    func_override_call_original(cpu);
+    for (uint32_t i = 0; i < kBytes; ++i) psx_mod_write_byte(kBeen + i, been[i]);
+    return 1;
+}
+
 /* The first words of each: this code is loaded from the disc when it is needed, and other code can stand in its place. */
 constexpr uint32_t kDashIs[] = {0x3C028011, 0x944372AA, 0x27BDFFE8, 0xAFB00010}, kCountStepIs[] = {0x3C028011, 0x944272AA, 0x27BDFFE8, 0xAFB00010}, kShareIs[] = {0x00003021, 0x3C028012, 0x2444DED4, 0x90830008},
                    kWonIs[] = {0x27BDFFE0, 0xAFBF001C, 0xAFB20018, 0xAFB10014}, kClockIs[] = {0x3C028012, 0x2445A94C, 0x8CA70444, 0x240203E7},
                    kEnemyBarIs[] = {0x27BDFFD8, 0xAFB20020, 0x3C128012, 0x8E47DE24},
+                   kKnowsShiftIs[] = {0x3C028011, 0x904272AE, 0x27BDFFE8, 0x30420002}, kShiftToIs[] = {0x27BDFFE8, 0x34038000, 0xAFBF0014, 0xAFB00010},
+                   kShiftListIs[] = {0x27BDFFD0, 0xAFB3001C, 0x00809821, 0x3C028010}, kDotsIs[] = {0x27BDFFD8, 0xAFB40020, 0x0080A021, 0xAFBF0024}, kDotsWideIs[] = {0x27BDFFB0, 0xAFB60040, 0x0080B021, 0x26C4000C},
                    kPlaceIs[] = {0x27BDFFD8, 0x24020805, 0xA7A20000, 0x3402FFFF};
 
 int begins(CPUState *) {
@@ -249,6 +297,11 @@ struct Register {
         func_override_add("bof4.comfort.letters", kLetters, letters, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.enemy", kEnemyBar, enemy_bar, kEnemyBarIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.save", kPlace, place, kPlaceIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.comfort.shift", kKnowsShift, knows_shift, kKnowsShiftIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.comfort.shift_to", kShiftTo, near_only, kShiftToIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.comfort.shift_list", kShiftList, near_only, kShiftListIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.comfort.dots", kDots, near_only, kDotsIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.comfort.dots_wide", kDotsWide, near_only, kDotsWideIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.share", kShare, share, kShareIs, 4, FO_CREDIT_SELF);
     }
 } s_register;

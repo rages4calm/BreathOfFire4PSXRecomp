@@ -357,6 +357,8 @@ to section 2 of the same map, the hold.
 |---|---|---|
 | `800F8844` | is this place or road shown yet? | world, meeting |
 | `801F0860`, `801F0D1C` | the place the party stands at; is Shift known? | world, meeting |
+| `801F16A0`, `801F0D64` | the big map: the place under the cursor where the party has been, 0xFF when it has not; the list of all of them **(ours)** | the big map |
+| `800F96D0`, `800F9998` | draws the places, red where the party has been: near by; on the big map **(ours)** | world |
 | `801F37FC` | the "?" over the leader's head on a road | meeting only |
 | `801F8A6C` | what the "?" leads to | meeting |
 
@@ -364,6 +366,8 @@ The roads are drawn when the world map is loaded; a story bit that opens one cha
 A place is 20 bytes: where it is (2), the story bit that shows it (area, bit; from 0x80 on a list of bits at `800FB788`),
 its four roads (4), where each arrow leads (4), then kind and name. Kind 5 are the forks and clearings called "?", and one
 can go into those too: the way into the jungle south of Lyp is one **(ours)**.
+Roads are 12 bytes at `800FA8A8`, with the bit that opens them at +8. Where the party has been is a bit for each place from
+`8011B750`, and the game notes it only once Shift is known: bit 0 of `8011B893`, set in Shyde. Bit 1 of `801172AE` forbids Shift **(ours)**.
 The files `SCENARIO/SCE00` to `SCE29` hold what belongs to the story as a whole rather than to one map, one file for each
 story area. They are at `801F8800` while their area is being played. `SCE15` opens the roads around the jungle by the side
 the party leaves map `830` and `450` from. `SCE18` begins the evening at the camp (map `0x102E`) when the party leaves the place south of
@@ -570,6 +574,7 @@ Phases 0, 4 and 6 (`801AA9D0`, `801AB520`, `801CC804`) have not been seen runnin
 | `801C37E8`, `801C38A8` | the health bars | battle |
 | `801C2924` | the bar beside an enemy that is being chosen, or a ? when +0x11D of its block is 0; during a combo the damage so far, below it **(ours)** | battle |
 | `801D24E0` | end of a round: commands and guards are cleared | foulu |
+| `801DBBB4` | Steal and Pilfer at one enemy: takes the first thing it carries (+0x124). Two factors, by the skill (`801E5288`) and by who is faster (`801E527C`), times the odds of the thing (`801E526C`: 0, 2, 4, 16, 32, 64, 128, 256), against 2048 **(ours)** | stealing |
 
 An enemy's own block (`0x801C6EC0`, 0x1C8 bytes each) has its agility at +0xE2: with much of it, it parries again and
 again. +0xE6 is how well it takes a blade, a shot, magic and a dragon's attack, +0xEA the eight elements: 0 and 1 weak,
@@ -653,9 +658,20 @@ The seven that help once in battle are two bits each at `8011B72C`: owned, and r
 are Sand, Mud, Grass, Wind, Sea, Rock, Tree, and their spells are the skills 67 to 73.
 
 The masters share one piece of code, `800F886C`, which twelve maps bring along. For each master there are 24 bytes at
-`800F9684`. How far a lesson has got is a byte at `8011B6A1` + master, counted from 1, 0xFF when all are done; who has been met is a bit
+`800F9684`. How far a lesson has got is a byte at `8011B6A1` + master, counted from 0, 0xFF when all are done; who has been met is a bit
 from `8011B6A0`. The four lessons of a master are pairs of kind and number from +0xC of the 24 bytes. `80193704` gives a name by kind and number (3 accessories, 4 skills), out of the table at `80021800`.
 `80191828` and `801917D4` test and set a bit.
+
+`800F88C4` (master) asks whether a lesson is due: 1 yes, 0 no, 0xFF nothing left. It leaves out what the party knows already, writes how far that is, and
+asks the master's own test, at +8 of the 24 bytes. While one is taught, `8011B7B4` is the master, `8011B7B5` the step and `8011B7B6` the skill;
+the master screen puts it into one of the eight places of whoever is chosen. Things go into the bag with `80194AE8`.
+
+### Skills **(ours)**
+
+A skill is 12 bytes at `8019ADD0`; the low half of byte 2 says from which level it is learned. What the party knows is a bit each from
+`8011B5C8`, for the skills 84 to 159, and each character keeps eight of them at +0x2E of their record. `80194DA8` (record, skill, 0) teaches
+one: into the first free place, or only into the bits when there is none. `80194F0C` (skill, 0) is -1 when nobody knows it. At a camp a known
+skill is handed to somebody else for one Aurum.
 
 ## Music **(ours)**
 
@@ -675,6 +691,7 @@ from `8011B6A0`. The four lessons of a master are pairs of kind and number from 
 | `8019092C` | a battle begins: pause the place's song, start song 0 of the same file |
 | `8013E320`, `8013E54C`, `8013E614`, `8013E6E8`, `8013E894`, `8013E978` | the layer below, by bank << 8 and song: start, stop, pause, go on, volume, fade |
 | `801596B4`, `8015AAEC`, `8015E344` | Sony's library: SsSepPlay, SsSepSetVol, the start of one note |
+| `8015CEB4` | just before a channel of the sound chip starts; which one is at `8017D9C0`. The 24 channels are 56 bytes each at `8017D178`: +16 the song it belongs to, 0x21 for a sound effect |
 
 | Where | What |
 |---|---|

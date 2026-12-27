@@ -25,6 +25,7 @@ constexpr uint32_t kGive = 0x80194AE8;                 /* puts something into th
 constexpr uint32_t kUsedInMenu = 0x801B3510, kUsedAtCamp = 0x801AB110;     /* where it is asked to take out what was just used */
 constexpr uint32_t kChosen = 0x801D53CC, kItem = 0x13A, kPlace = 0x188;    /* an item was chosen in battle and leaves the bag at once; what it was, and its place in the bag, to give it back when the choice is taken back */
 constexpr uint32_t kLeaves = 0x801B7284, kCarries = 0x124;       /* (enemy, first or second thing): does it leave that behind; the things, +2 the chance, 7 is always */
+constexpr uint32_t kSteal = 0x801DBBB4, kStealOdds = 0x801E526C;     /* Steal and Pilfer at one enemy; the odds for the chances 0 to 7, against 2048 after a factor of 5 or more */
 constexpr uint32_t kTakeOff = 0x801D8ECC, kHit = 0x8011E130;     /* takes damage off somebody: +0xC whom, +0x10 the blow, whose +0xC is how much */
 constexpr uint32_t kInvincible = 1000000;              /* the HP of those whom the story keeps standing; the game takes nothing off them */
 
@@ -40,7 +41,7 @@ struct Choice {
         return at;
     }
 };
-Choice s_health{"cheats.health"}, s_ap{"cheats.ap"}, s_enemies{"cheats.enemies"}, s_items{"cheats.items"}, s_drops{"cheats.drops"}, s_stats{"cheats.stats"};
+Choice s_health{"cheats.health"}, s_ap{"cheats.ap"}, s_enemies{"cheats.enemies"}, s_items{"cheats.items"}, s_drops{"cheats.drops"}, s_stats{"cheats.stats"}, s_steal{"cheats.steal"};
 enum { AFTER_BATTLES = 1, NOBODY_FALLS = 2 };
 
 bool in_battle() { return psx_mod_read_half(kMode) == 5; }
@@ -114,6 +115,19 @@ int leaves(CPUState *cpu) {
     return 1;
 }
 
+/* What has no chance at all stays where it is. */
+int steal(CPUState *cpu) {
+    if (!s_steal.now()) return 0;
+    uint16_t was[8];
+    for (uint32_t i = 1; i < 8; i++) {
+        was[i] = psx_mod_read_half(kStealOdds + 2 * i);
+        psx_mod_write_half(kStealOdds + 2 * i, 2048);
+    }
+    func_override_call_original(cpu);
+    for (uint32_t i = 1; i < 8; i++) psx_mod_write_half(kStealOdds + 2 * i, was[i]);
+    return 1;
+}
+
 void fill(uint32_t now, uint32_t most, uint32_t top) {
     const uint32_t full = psx_mod_read_word(most);
     if (full && full <= top && psx_mod_read_word(now) < full) psx_mod_write_word(now, full);
@@ -121,7 +135,7 @@ void fill(uint32_t now, uint32_t most, uint32_t top) {
 
 constexpr uint32_t kTakeOffIs[] = {0x3C058012, 0x24A4E130, 0x8C82000C, 0x3C03000F}, kGiveIs[] = {0x27BDFFD0, 0xAFB3001C, 0x00A09821, 0xAFB00010},
                    kChosenIs[] = {0x3C028014, 0x9042816E, 0x27BDFFE0, 0xAFB10014}, kLeavesIs[] = {0x27BDFFE0, 0x30A500FF, 0x00052880, 0x24A50124},
-                   kWritesBackIs[] = {0x27BDFFF8, 0x3C028012, 0x2443DED4, 0xAFB00000};
+                   kStealIs[] = {0x27BDFFD8, 0xAFBF0020, 0xAFB3001C, 0xAFB20018}, kWritesBackIs[] = {0x27BDFFF8, 0x3C028012, 0x2443DED4, 0xAFB00000};
 
 struct Register {
     Register() {
@@ -130,6 +144,7 @@ struct Register {
         func_override_add_guarded("bof4.cheats.used", kGive, give, kGiveIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.cheats.chosen", kChosen, chosen, kChosenIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.cheats.leaves", kLeaves, leaves, kLeavesIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.cheats.steal", kSteal, steal, kStealIs, 4, FO_CREDIT_SELF);
     }
 } s_register;
 
