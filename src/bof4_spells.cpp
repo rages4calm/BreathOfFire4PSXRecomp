@@ -147,11 +147,29 @@ std::vector<uint32_t> breaking_ground(const std::vector<Piece> &all) {
     return colours;
 }
 
-/* The background these pieces begin with, if they do: its last piece. Those of a figure may follow right after. */
+/* A shade in a place of the spell's own that belongs to the old picture's edge: a strip from edge to edge, however low (the haze over a
+ * sea), or one side of it from top to bottom, wherever the piece ends (the light a beam throws). */
+bool at_the_edge(const Piece &p) {
+    if (p.sprite() || !(p.code & 0x10)) return false;
+    if (p.level() && p.x[0] == 0 && p.x[1] == 320) return true;
+    for (const int side : {0, 320}) {
+        int top = 32767, bottom = -32768;
+        for (int c = 0; c < p.corners; c++) if (p.x[c] == side) top = std::min(top, p.y[c]), bottom = std::max(bottom, p.y[c]);
+        if (top <= 0 && bottom >= 240) return true;
+    }
+    return false;
+}
+
+/* The background these pieces begin with, if they do: its last piece. Those of a figure may follow right after. A second picture that lies
+ * exactly on a piece (the clouds of a planet) belongs to it. */
 const Piece *background(const Group &g) {
     const Piece *end = nullptr;
     Group part(g.first, g.first);
     for (const Piece *p = g.first; p <= g.last && p->level() && p->colours() == g.first->colours(); p++) {
+        if (p != g.first && p->corners == p[-1].corners && std::equal(p->x, p->x + p->corners, p[-1].x) && std::equal(p->y, p->y + p->corners, p[-1].y)) {
+            if (end == p - 1) end = p;
+            continue;
+        }
         if (p != g.first) part.add(*p);
         if (part.across() && std::abs(part.area / ((double)(part.right - part.left) * (part.bottom - part.top)) - 1) < 0.002) end = p;
     }
@@ -270,6 +288,7 @@ void bof4_spells_send(uint32_t list, int place) {
             /* A single one in one colour over the whole picture the toolkit has widened already. */
             const bool done = g.count() == 1 && !(g.first->code & 0x10) && g.top <= 0 && g.bottom >= 240;
             if (!g.first->sprite() && g.left == 0 && g.right == 320 && g.across() && !done) for (const Piece *p = g.first; p <= g.last; p++) pull(*p, margin);
+            else if (!place) for (const Piece *p = g.first; p <= g.last; p++) if (at_the_edge(*p)) pull(*p, margin);
             continue;
         }
         const bool stored = g.first->stored();
