@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Companion.Launcher.Core;
 
 /// <summary>What went wrong last, for a player to send along (the Tools page). Nothing is sent by the launcher itself.</summary>
@@ -27,6 +28,9 @@ public static class ProblemReport
         return file;
     }
 
+    /// <summary>Rows that say where or as whom someone plays.</summary>
+    private static readonly string[] PrivateRows = { "server", "slot", "password", "token", "user" };
+
     /// <summary>Without the names of the player's folders, which often hold their own name.</summary>
     private static string Anonymous(string text, string gameFolder)
     {
@@ -34,6 +38,32 @@ public static class ProblemReport
             if (folder.TrimEnd('/', '\\') is { Length: > 3 } path)
                 foreach (var form in new[] { path, path.Replace('\\', '/'), path.Replace("\\", "\\\\") }) text = text.Replace(form, name, StringComparison.OrdinalIgnoreCase);
         return text;
+    }
+
+    /// <summary>Without the room of an Archipelago game, and without the player's name in it: the game's log names both.</summary>
+    private static string WithoutRoom(string text, string gameFolder)
+    {
+        text = Regex.Replace(text, @"(?<=Joining room |\bap[\\/])[^\s""\\/]+", "[room]");
+        string[] lines;
+        try { lines = File.ReadAllLines(Path.Combine(gameFolder, "bof4.ini")); }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { return text; }
+        string Row(string key) => lines.Where(line => line.IndexOf('=') is > 0 and var at && line[..at].Trim() == key).Select(line => line[(line.IndexOf('=') + 1)..].Trim()).LastOrDefault() ?? "";
+        if (Host(Row("server")) is { Length: > 0 } host)
+            text = Regex.Replace(text, @"(?<!\w)\[?" + Regex.Escape(host) + @"\]?(:\d+| port \d+)?(?![\w-])", "[server]", RegexOptions.IgnoreCase);
+        if (Row("slot") is not { Length: > 0 } slot) return text;
+        // The save folder is called after the room and the player (bof4_ap.cpp), and a message can name it without the "ap/" before it. In the run report a new line is a backslash and an n.
+        var inFolders = string.Concat(Encoding.UTF8.GetBytes(slot).Select(letter => char.IsAsciiLetterOrDigit((char)letter) || letter is (byte)'-' or (byte)'_' ? (char)letter : '_').Take(60));
+        text = Regex.Replace(text, @"(?<=\\n|(?<![\w\\-]))\w+-" + Regex.Escape(inFolders) + @"(?![\w-])", "[room]");
+        // Only the lines about the room name the player. A name can be any word, or a number, and the rest of the report has to stay readable.
+        return Regex.Replace(text, @"(?<!\w)" + Regex.Escape(slot) + @"(?!\w)(?<=\[ap\] .*)", "[slot]");
+    }
+
+    /// <summary>The address in a Server row: without ws:// or wss://, the port and a path. An IPv6 address has colons of its own.</summary>
+    private static string Host(string server)
+    {
+        var text = Regex.Replace(server, @"^\w+://|/.*$", "");
+        if (text.StartsWith('[') && text.IndexOf(']') is > 0 and var end) return text[1..end];
+        return text.Count(letter => letter == ':') == 1 ? text[..text.IndexOf(':')] : text;
     }
 
     public static string Text(string gameFolder, string version, string? device)
@@ -47,7 +77,7 @@ public static class ProblemReport
         Add("How the last run ended", Path.Combine(gameFolder, "psx_last_run_report.json"));
         if (HostPlatform.GameLog?.Invoke() is { Length: > 0 } log) text.Append($"\n--- System log ---\n{(log.Length > LogHead + LogTail ? log[..LogHead] + "\n[...]\n" + log[^LogTail..] : log)}\n");
         foreach (var name in new[] { "bof4.ini", "settings.toml" }) Add("Settings, " + name, Path.Combine(gameFolder, name));
-        return Anonymous(text.ToString(), gameFolder);
+        return WithoutRoom(Anonymous(text.ToString(), gameFolder), gameFolder);
 
         void Add(string title, string file)
         {
@@ -56,7 +86,7 @@ public static class ProblemReport
             {
                 // The game may be running and still writing it.
                 using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-                var all = reader.ReadToEnd();
+                var all = string.Join('\n', reader.ReadToEnd().Split('\n').Where(line => !(line.IndexOf('=') is > 0 and var at && PrivateRows.Contains(line[..at].Trim()))));
                 text.Append($"\n--- {title} ---\n{(all.Length > LogHead + LogTail ? all[..LogHead] + "\n[...]\n" + all[^LogTail..] : all)}\n");
             }
             catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { }

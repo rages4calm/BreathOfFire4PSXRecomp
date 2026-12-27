@@ -108,9 +108,9 @@ internal static class Program
             Press("play");
             Check(launches.Plans.Single() is { Executable: var program } plan && program == HostPlatform.GameRoute && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir") && plan.Arguments[plan.Arguments.Count - 1].EndsWith("game.log"), "Play starts the game with it");
 
-            foreach (var id in new[] { GameAdapter.FolderId, "video.fullscreen", "video.window_width", "game.mouse", "voice.name", "keys.up" })
+            foreach (var id in new[] { GameAdapter.FolderId, "video.fullscreen", "video.window_width", "game.mouse", "voice.name", "keys.up", ArchipelagoTools.StoryItemsId })
                 Check(controller.Definition.Options.All(option => option.Id != id), id + " is not shown on a phone");
-            Check(adapter.Tools.All(tool => tool.Id != "packs.open") && adapter.Tools.Any(tool => tool.Id == "report"), "nor the tool a phone cannot use");
+            Check(adapter.Tools.All(tool => tool.Id is not ("packs.open" or "ap-install" or "ap-yaml" or "ap-next")) && adapter.Tools.Any(tool => tool.Id == "report") && adapter.Tools.Any(tool => tool.Id == "ap-test"), "nor the tools a phone cannot use");
             foreach (var section in controller.Definition.Options.Select(option => option.Section).Distinct().Where(section => section != "RetroAchievements")) { view.Navigate("section:" + section); Look(section.ToLowerInvariant().Replace(' ', '-').Replace("/", "-")); checks++; }
             foreach (var page in new[] { "play", "saves", "retroachievements", "tools" }) { view.Navigate(page); Look("page-" + page); checks++; }
 

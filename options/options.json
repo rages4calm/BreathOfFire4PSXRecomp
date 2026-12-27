@@ -10,6 +10,8 @@
     {"id": "cheats", "label": "Cheats", "about": "An easier game. As shipped, all of it is off, and it can be switched back at any time."},
     {"id": "uncut", "label": "Uncut", "about": "What was left out of the English version, back in its place."},
     {"id": "randomizer", "label": "Randomizer", "about": "Shuffles where things are, for a new game. Every seed can be finished: nothing the story asks for is moved. A change starts working with the next start of the game, and each seed keeps saves of its own."},
+    {"id": "archipelago", "label": "Archipelago",
+      "about": "Play in one world with others and their games: what you find may be theirs, and what you need may be with them. Each room keeps saves of its own."},
     {"id": "packs", "label": "Packs", "about": "Pictures and music made by other players, in place of the game's own. No pack comes with the game."},
     {"id": "retroachievements", "label": "RetroAchievements", "about": "Earn the achievements for Breath of Fire IV on retroachievements.org while you play, in Casual mode. New, and not yet proven with a real unlock."}
   ],
@@ -266,6 +268,15 @@
       "help": "Towns, dungeons and the world map play each other's songs. Battles and scenes keep their own.", "when": {"randomizer.enabled": ["true"]} },
     {"id": "randomizer.spoiler", "page": "randomizer", "label": "Spoiler file", "kind": "bool", "store": "game", "default": "false", "clash": "hack",
       "help": "Writes what lies where into spoiler.txt in the save folder of the seed.", "when": {"randomizer.enabled": ["true"]} },
+
+    {"id": "archipelago.enabled", "page": "archipelago", "label": "Archipelago", "kind": "bool", "store": "game", "default": "false", "clash": "hack",
+      "help": "The room decides what lies in chests, in hiding places and where seven things of the story were, and keeps saves of its own. The randomizer and achievements are off meanwhile." },
+    {"id": "archipelago.server", "page": "archipelago", "label": "Server", "kind": "text", "store": "game", "default": "archipelago.gg:38281", "clash": "hack",
+      "help": "Address and port as your room's page shows them, for example archipelago.gg:12345.", "when": {"archipelago.enabled": ["true"]} },
+    {"id": "archipelago.slot", "page": "archipelago", "label": "Slot name", "kind": "text", "store": "game", "default": "", "clash": "hack",
+      "help": "Your player name in the room, exactly as in your YAML file.", "when": {"archipelago.enabled": ["true"]} },
+    {"id": "archipelago.deathlink", "page": "archipelago", "label": "DeathLink", "kind": "bool", "store": "game", "default": "false", "clash": "hack",
+      "help": "When your party falls in battle, everybody with DeathLink falls, and the other way round. The room's own choice counts when you connect.", "when": {"archipelago.enabled": ["true"]} },
 
     {"id": "retroachievements.enabled", "page": "retroachievements", "label": "Use RetroAchievements", "kind": "bool", "store": "game", "default": "true", "clash": "any",
       "help": "Unlocks achievements while you play, once you are signed in. Without a sign-in the game never contacts the site. Casual only: save states and rewind rule out Hardcore." }

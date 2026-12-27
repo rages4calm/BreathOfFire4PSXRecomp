@@ -20,6 +20,7 @@
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_playtest.h"
+#include "bof4_ap.h"
 #include "bof4_rando.h"
 #include "bof4_touch.h"
 #include "bof4_voice.h"
@@ -151,7 +152,7 @@ void set_value(const Bof4Option &o, const std::string &value) {
     if (o.own) {
         const int done = bof4_option_set(o.id, value.c_str());
         if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
-        if (!std::strcmp(o.id, "sound.delay")) { m.restart = true; m.note = "Starts working after a restart."; }
+        if (!std::strcmp(o.id, "archipelago.enabled") || !std::strcmp(o.id, "sound.delay")) { m.restart = true; m.note = "Starts working after a restart."; }
         if (done == 2) m.note = "Not saved: bof4.ini is in use or write-protected.";
         return;
     }
@@ -219,9 +220,12 @@ void build() {
             if (!o->count) {                            /* the seed: written in the launcher, drawn anew here */
                 r.value = value.empty() ? "a new one" : value.size() > 24 ? value.substr(0, 22) + ".." : value;
                 r.help = "Left or right makes up a new one. The same seed with the same choices is the same game for everybody. The launcher takes a seed of a friend.";
+                if (std::strcmp(o->id, "randomizer.seed")) { r.live = false; r.help = "Set in the launcher."; if (value.empty()) r.value = "not set"; }
             }
             m.rows.push_back(r);
         }
+        if (m.page && !std::strcmp(bof4_page_label(m.page - 1), "Archipelago"))
+            for (const Bof4GuideRow &g : bof4_ap_rows()) { Row r; r.kind = Row::GUIDE; r.label = g.label; r.value = g.value; r.help = g.help; m.rows.push_back(r); }
         if (m.page == achievements_page()) {
             if (m.list) { Row r; r.kind = Row::GUIDE; r.label = "Back"; m.rows.push_back(r); }
             for (const Bof4GuideRow &g : bof4_achievement_rows(m.list)) {

@@ -66,7 +66,7 @@ def play(g, frames=20000):
             g.step(4)
             continue
         g.step(4, *g.arrows(path[0]), g.button(4))
-    return True
+    return g.frame != began                  # not our turn yet: whoever asked must let time pass
 
 
 def _quarry(g):

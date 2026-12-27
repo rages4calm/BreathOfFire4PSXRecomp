@@ -46,7 +46,7 @@ try
             Check(row.Label == option.GetProperty("label").GetString() && row.Section == pages[option.GetProperty("page").GetString()!] && row.Help == option.GetProperty("help").GetString()
                 && GameOptions.TextOf(row.DefaultValue) == option.GetProperty("default").GetString(), "row " + row.Id);
         }
-        Check(options.All.Count == listed.Count && adapter.Definition.Options.Count == listed.Count + 5 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder, the hacks, a new pack and the keys");
+        Check(options.All.Count == listed.Count && adapter.Definition.Options.Count == listed.Count + 8 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder, the hacks, a new pack, the room's password and YAML, and the keys");
         foreach (var preset in adapter.Presets)
             foreach (var (id, value) in preset.Values)
                 Check(options.Find(id) is { } entry && OptionValidation.ValidateValue(entry.Row, value) is null, $"preset {preset.Id}: {id} is in options.json with this value");
@@ -334,7 +334,7 @@ try
         File.WriteAllText(list, listed.Replace("\"unknown\"", "\"hack\"").Replace("\"Own\": null", "\"Own\": \"game.buttons\""));
         var known = new LauncherController(Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)));
         rows = Adapter(folder, "hack-data", game: MadeUpDisc.GameToml(plain)).CheckOptions(profile, known.Snapshot.Values);
-        Check(rows.Options["game.buttons"].Contains("brings this itself") && !rows.Options.ContainsKey("comfort.descriptions") && rows.Notes[GameAdapter.PlayId].Contains("Off while you play it: Yes and back buttons, Randomizer, Use RetroAchievements."), "a known hack: " + rows.Notes[GameAdapter.PlayId]);
+        Check(rows.Options["game.buttons"].Contains("brings this itself") && !rows.Options.ContainsKey("comfort.descriptions") && rows.Notes[GameAdapter.PlayId].Contains("Off while you play it: Yes and back buttons, Randomizer, Archipelago, Use RetroAchievements."), "a known hack: " + rows.Notes[GameAdapter.PlayId]);
         File.WriteAllText(list, listed);
         // A copy of the disc in one file, for the translations with a program of their own.
         var copy = Path.Combine(root, "copy.bin");
@@ -489,6 +489,98 @@ try
         Check(File.ReadAllText(settings).Contains("p1_deadzone = 13107\n") && Now() == 0.4, "and saving a button keeps it");
     }
 
+    // ---- Archipelago
+    {
+        var folder = NewGame("ap");
+        var adapter = Adapter(folder, "ap-data");
+        var controller = new LauncherController(adapter);
+        string Settings() => File.ReadAllText(Path.Combine(folder, "settings.toml"));
+        var key = Path.Combine(folder, NativeConfig.RoomFile);
+        controller.Commit("archipelago.enabled", OptionValue.From(true));
+        controller.Commit("archipelago.server", OptionValue.From(" localhost:38282 "));
+        controller.Commit(GameAdapter.PasswordId, OptionValue.From("launcher-test-pw"));
+        Check(File.ReadAllText(Path.Combine(folder, "bof4.ini")).Contains("server=localhost:38282") && !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains("launcher-test-pw"))
+            && NativeConfig.StoredPassword(folder) == "launcher-test-pw", "the server in bof4.ini, the password only encrypted");
+        var again = new LauncherController(adapter);
+        Check(again.Snapshot.Values[GameAdapter.PasswordId].GetString() == GameAdapter.PasswordStored && GameAdapter.TestPassword(again.Snapshot.Values, folder) == "launcher-test-pw", "the password is never shown again, and still tried by the test");
+        var before = File.ReadAllText(key);
+        again.Commit("archipelago.deathlink", OptionValue.From(true));
+        again.Commit(ArchipelagoTools.StoryItemsId, OptionValue.From("vanilla"));
+        again = new LauncherController(adapter);
+        Check(File.ReadAllText(key) == before && again.Snapshot.Values[ArchipelagoTools.StoryItemsId].GetString() == "vanilla" && !File.ReadAllText(Path.Combine(folder, "bof4.ini")).Contains("story_items"), "other rows leave it alone; the YAML's own rows stay in the launcher");
+        Check(adapter.GameFor(profile, again.Snapshot.Values) is null && adapter.BlockedReason(profile, again.Snapshot.Values)!.Contains("Archipelago"), "no achievements in a room");
+        File.WriteAllText(Path.Combine(folder, "settings.toml"), Settings() + "\n[memcard]\ndir = \"saves/ap/0123abcd-Ryu\"\n");
+        again = new LauncherController(adapter);
+        again.Commit("archipelago.slot", OptionValue.From("Ryu"));
+        Check(Settings().Contains("saves/ap/0123abcd-Ryu"), "the room's own saves stay while it is played");
+        again.Commit("archipelago.enabled", OptionValue.From(false));
+        Check(!Settings().Contains("saves/ap"), "and the ordinary ones are back after it");
+        again.Commit(GameAdapter.PasswordId, OptionValue.From(""));
+        Check(NativeConfig.StoredPassword(folder) == "", "clearing the row removes the password");
+
+        var yaml = new Dictionary<string, JsonElement> { ["archipelago.slot"] = OptionValue.From(" Ryu's 1 "), ["archipelago.deathlink"] = OptionValue.From(true), [ArchipelagoTools.ProgressionId] = OptionValue.From(false) };
+        Check(GameAdapter.YamlFor(yaml).EndsWith("name: 'Ryu''s 1'\ndescription: Breath of Fire IV player options saved by Breath of Fire IV Companion\ngame: Breath of Fire IV\nrequires:\n"
+            + "  version: 0.6.8 # Version of Archipelago required for this yaml to work as expected.\n\nBreath of Fire IV:\n  story_items: shuffled\n  progression_in_world: 'false'\n  death_link: 'true'\n"), "player YAML: " + GameAdapter.YamlFor(yaml));
+        Check(new[] { "", new string('a', 17), "Ryu{number}", "Who?", "Archipelago" }.All(name => ArchipelagoTools.SlotProblem(name) is not null) && ArchipelagoTools.SlotProblem(new string('a', 16)) is null, "slot names Archipelago would change are refused");
+        Check(ArchipelagoTools.YamlFileName("Ryu: A/B") == "Ryu AB.yaml" && ArchipelagoTools.YamlFileName("??") == "player.yaml", "a file name every system takes");
+
+        // Installing the world (made-up folders only)
+        var home = Path.Combine(root, "ap-home");
+        Directory.CreateDirectory(home);
+        Check(ArchipelagoTools.Find(new[] { null, "", Path.Combine(root, "missing"), home }) is null, "no Archipelago in a folder without its files");
+        File.WriteAllBytes(Path.Combine(home, OperatingSystem.IsWindows() ? "ArchipelagoLauncher.exe" : "ArchipelagoLauncher"), Array.Empty<byte>());
+        Check(ArchipelagoTools.Find(new[] { root, home + Path.DirectorySeparatorChar }) == home, "Archipelago is found by its launcher");
+        Check(!ArchipelagoTools.InstallWorld(folder, home).Ok, "a game folder without the world says so");
+        void MakeWorld(string version)
+        {
+            var world = ArchipelagoTools.WorldSource(folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(world)!);
+            File.Delete(world);
+            using var archive = System.IO.Compression.ZipFile.Open(world, System.IO.Compression.ZipArchiveMode.Create);
+            using var writer = new StreamWriter(archive.CreateEntry("bof4/archipelago.json").Open());
+            writer.Write("{\"world_version\": \"" + version + "\"}");
+        }
+        MakeWorld("0.1.0");
+        var installed = ArchipelagoTools.InstallWorld(folder, home);
+        var target = Path.Combine(home, "custom_worlds", ArchipelagoTools.WorldFile);
+        Check(installed.Ok && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(ArchipelagoTools.WorldSource(folder))) && installed.Message.Contains("0.1.0 is installed"), "the world is copied into Archipelago");
+        Check(ArchipelagoTools.InstallWorld(folder, home).Message.Contains("already installed"), "the same world again changes nothing");
+        MakeWorld("0.2.0");
+        Directory.CreateDirectory(Path.Combine(home, "worlds", "bof4"));
+        installed = ArchipelagoTools.InstallWorld(folder, home);
+        Check(installed.Ok && installed.Message.Contains("replaced version 0.1.0") && installed.Message.Contains("Warning:"), "an older one is replaced, an unpacked one warned about");
+
+        // Test connection
+        Check(ArchipelagoTools.ServerUris("archipelago.gg").Select(uri => uri.ToString()).SequenceEqual(new[] { "wss://archipelago.gg:38281/", "ws://archipelago.gg:38281/" })
+            && ArchipelagoTools.ServerUris("ws://localhost:1234").Single().ToString() == "ws://localhost:1234/" && ArchipelagoTools.ServerUris(" archipelago.gg:50000 ")[0].Port == 50000, "server addresses as the game tries them");
+        var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);   // accepts, never answers
+        silent.Start();
+        var port = ((System.Net.IPEndPoint)silent.LocalEndpoint).Port;
+        var mute = await ArchipelagoTools.TestConnectionAsync("ws://127.0.0.1:" + port, "Ryu", "", TimeSpan.FromSeconds(1), CancellationToken.None);
+        silent.Stop();
+        Check(!mute.Ok && mute.Message.Contains("did not answer within 1 seconds"), "a server that never answers: " + mute.Message);
+        // With a room running (python tools/test/ap/room.py --port 38291 --dir FOLDER --password kipw) and BOF4_AP_ROOM=127.0.0.1:38291
+        if (Environment.GetEnvironmentVariable("BOF4_AP_ROOM") is { Length: > 0 } room)
+        {
+            Task<ArchipelagoTools.Outcome> Try(string slot, string password) => ArchipelagoTools.TestConnectionAsync(room, slot, password, TimeSpan.FromSeconds(8), CancellationToken.None);
+            var (right, wrong, nobody, other) = (await Try("Ryu", "kipw"), await Try("Ryu", "no"), await Try("Nobody", "kipw"), await Try("Pal", "kipw"));
+            Console.WriteLine($"{right.Message}\n{wrong.Message}\n{nobody.Message}\n{other.Message}");
+            Check(right.Ok && !wrong.Ok && !nobody.Ok && !other.Ok && new[] { right, wrong, nobody, other }.Select(o => o.Message).Distinct().Count() == 4, "a real room answers each case");
+        }
+        var closed = await ArchipelagoTools.TestConnectionAsync("ws://127.0.0.1:" + port, "Ryu", "", TimeSpan.FromSeconds(5), CancellationToken.None);
+        Check(!closed.Ok && closed.Message.StartsWith("Could not reach a room at 127.0.0.1:" + port), "a closed one: " + closed.Message);
+        Check((await ArchipelagoTools.TestConnectionAsync("https://archipelago.gg/room/abc", "Ryu", "", TimeSpan.FromSeconds(5), CancellationToken.None)).Message.Contains("not a web page"), "a pasted link is explained, not tried");
+        // A room on this computer (tools/test/ap/room.py): BOF4_AP_SERVER=host:port, BOF4_AP_SLOT, BOF4_AP_PASSWORD.
+        if (Environment.GetEnvironmentVariable("BOF4_AP_SERVER") is { Length: > 0 } server)
+        {
+            var (slot, password) = (Environment.GetEnvironmentVariable("BOF4_AP_SLOT") ?? "", Environment.GetEnvironmentVariable("BOF4_AP_PASSWORD") ?? "");
+            Task<ArchipelagoTools.Outcome> Try(string name, string word) => ArchipelagoTools.TestConnectionAsync(server, name, word, ArchipelagoTools.ConnectTimeout, CancellationToken.None);
+            var (good, slotless, wrong) = (await Try(slot, password), await Try("Nobody", password), await Try(slot, password + "x"));
+            Check(good.Ok && good.Message.Contains("(Breath of Fire IV)"), "a room: " + good.Message);
+            Check(!slotless.Ok && slotless.Message.Contains("no player named") && !wrong.Ok && wrong.Message.Contains("password is wrong"), "a room refuses in plain words: " + slotless.Message + wrong.Message);
+        }
+    }
+
     // ---- the problem report
     {
         var folder = NewGame("report");
@@ -502,6 +594,31 @@ try
         Check(report.Contains("\"reason\":\"atexit\"") && report.Contains("cannot read [game]"), "how the last run ended is in it: " + report);
         Check(report.Contains("the end") && report.Contains("volume = 80") && report.Contains("look = tv") && report.Contains("[game]/game.toml") && report.Length < 14000, "it holds the log, shortened, and the settings");
         Check(!report.Contains(folder.Replace('\\', '/')) && !report.Contains(folder), "it holds no folder name");
+        // An Archipelago room: neither the server, the room nor the player's name goes along (lines as bof4_ap.cpp and bof4_ap_net.c write them)
+        string Report(string server, string slot, string log)
+        {
+            File.WriteAllText(Path.Combine(folder, "logs", "game.log"), log);
+            File.WriteAllText(Path.Combine(folder, "bof4.ini"), $"[archipelago]\nserver = {server}\nslot = {slot}\n[comfort]\ntext_speed = fast\nexp = 1x\n");
+            return ProblemReport.Text(folder, "1.2.3", "a device");
+        }
+        foreach (var (server, log) in new[]
+        {
+            ("wss://my.room:12345/", "[ap] Connecting to wss://my.room:12345/\n[ap] wss://my.room:12345/: Could not resolve host: my.room"),
+            ("my.room:12345/play", "[ap] Connecting to my.room:12345/play"), ("my.room", "[ap] ws://my.room:38281: Failed to connect to MY.ROOM port 38281 after 3 ms"),
+            ("[2001:db8::77]:12345", "[ap] Connecting to [2001:db8::77]:12345\n[ap] wss://[2001:db8::77]:12345: Failed to connect to 2001:db8::77 port 12345"), ("2001:db8::77", "[ap] Connecting to 2001:db8::77"),
+        })
+        {
+            var made = Report(server, "Ryu", "12:30:05 started\n" + log);
+            Check(!made.Contains("my.room", StringComparison.OrdinalIgnoreCase) && !made.Contains("db8") && !made.Contains("12345") && !made.Contains("38281") && made.Contains("[server]") && made.Contains("12:30:05 started"), $"a server written as {server}: {made}");
+        }
+        foreach (var slot in new[] { "R(y.u+*[", "$1 \\ Ryu", "fast", "1x" })
+        {
+            var made = Report("my.room:12345", slot, $"text is fast at 1x\n[ap] Archipelago: connected as {slot}. DeathLink is on");
+            Check(made.Contains("[ap] Archipelago: connected as [slot]. DeathLink is on") && made.Contains("text is fast at 1x") && made.Contains("text_speed = fast\nexp = 1x"), $"a player called {slot}: {made}");
+        }
+        File.WriteAllText(Path.Combine(folder, "settings.toml"), "[memcard]\ndir = \"saves/ap/4242-MyName\"\n");
+        var room = Report("my.room:12345", "MyName", "[ap] connected to wss://my.room:12345 (compressed: permessage-deflate)\n[ap] Archipelago: connected as MyName\n[ap] 213 places, saves in saves/ap/4242-MyName");
+        Check(!room.Contains("my.room") && !room.Contains("12345") && !room.Contains("4242") && !room.Contains("MyName") && room.Contains("213 places"), "nor the folder of the room: " + room);
     }
 
     // ---- memory cards
@@ -511,7 +628,7 @@ try
         var context = new LauncherToolContext(profile, adapter.ReadSettings(profile).Values, null, null, default);
         LauncherTool Tool(string id) => adapter.Tools.Single(tool => tool.Id == id);
         var card = Path.Combine(folder, "saves", "card1.mcd");
-        Check(adapter.Tools.Count == 7 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
+        Check(adapter.Tools.Count == 11 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
         Directory.CreateDirectory(Path.GetDirectoryName(card)!);
         var old = PlayStationMemoryCard.Blank().ToBytes();
         old[5 * 8192] = 7;   // something to recognise it by

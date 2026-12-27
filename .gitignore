@@ -69,6 +69,7 @@ diagnostics/
 reports/
 last_run_report.json
 retroachievements.token
+/archipelago.key
 .local/
 
 # Settings written beside the program on one machine

@@ -137,6 +137,15 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Music of places | **Off** · On | Towns, dungeons and the world map play each other's songs. Battles and scenes keep their own. |
 | Spoiler file | **Off** · On | Writes what lies where into spoiler.txt in the save folder of the seed. |
 
+## Archipelago
+
+| Setting | Choices | What it does |
+|---|---|---|
+| Archipelago | **Off** · On | The room decides what lies in chests, in hiding places and where seven things of the story were, and keeps saves of its own. The randomizer and achievements are off meanwhile. |
+| Server | text | Address and port as your room's page shows them, for example archipelago.gg:12345. |
+| Slot name | text | Your player name in the room, exactly as in your YAML file. |
+| DeathLink | **Off** · On | When your party falls in battle, everybody with DeathLink falls, and the other way round. The room's own choice counts when you connect. |
+
 ## Packs
 
 | Setting | Choices | What it does |

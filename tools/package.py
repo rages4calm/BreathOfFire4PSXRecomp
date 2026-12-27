@@ -54,14 +54,14 @@ def licences(to, android=False):
     shutil.copy2(ROOT / "third_party/rcheevos/LICENSE", to / "rcheevos-LICENSE.txt")
     if LINUX or android:
         shutil.copy2(Path(cache("SDL3_SOURCE_DIR")) / "LICENSE.txt", to / "SDL3-LICENSE.txt")
-        for f in (BUILD / "licenses").iterdir():             # curl and Mbed TLS
-            shutil.copy2(f, to / f.name)
         if LINUX:
             launcher_parts(to)
     else:
         tools = Path(cache("CMAKE_C_COMPILER")).parents[1]
         shutil.copy2(tools / "deps/share/licenses/SDL3/LICENSE.txt", to / "SDL3-LICENSE.txt")
         shutil.copy2(tools / "LICENSE.TXT", to / "llvm-mingw-LICENSE.txt")
+    for f in (BUILD / "licenses").iterdir():                 # curl, yyjson and, off Windows, Mbed TLS
+        shutil.copy2(f, to / f.name)
     shutil.copy2(launcher_library() / "LICENSE", to / "CompanionLauncher-LICENSE.txt")
 
 
@@ -122,7 +122,7 @@ def check(folder):
             bad.append(f"{rel}: has a login token in it")
         if b"dear imgui" in data.lower():        # the toolkit's own launcher; this project never ships it
             bad.append(f"{rel}: has recomp-ui in it")
-    for need in (*GAME, LAUNCHER, "recomplauncher.json", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
+    for need in (*GAME, LAUNCHER, "recomplauncher.json", "archipelago/bof4.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
         if not (folder / need).is_file():
             bad.append(f"{need}: missing")
     if bad:
@@ -160,6 +160,7 @@ def main():
     shutil.copytree(ROOT / "docs", stage / "docs")
     for f in ("README.md", "CHANGELOG.md", "LICENSE"):
         shutil.copy2(ROOT / f, stage / f)
+    subprocess.run([sys.executable, "-B", str(ROOT / "tools/apworld/build_apworld.py"), "--out", str(stage / "archipelago/bof4.apworld")], check=True)
     licences(stage / "licenses")
     make_recomplauncher.main(stage / "recomplauncher.json")
     check(stage)

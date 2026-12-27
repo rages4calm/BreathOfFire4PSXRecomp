@@ -6,6 +6,7 @@
  * Which bytes hold these numbers is from the documentation of bof4-recomp. */
 #include <cstdint>
 
+#include "bof4_ap.h"
 #include "bof4_options.h"
 #include "cpu_state.h"
 #include "func_override.h"
@@ -54,13 +55,16 @@ bool story_decides() {
 
 int take_off(CPUState *cpu) {
     const int health = s_health.now(), enemies = s_enemies.now();
-    if (health != NOBODY_FALLS && !enemies) return 0;
+    const bool fallen = bof4_ap_fallen();              /* their last blows must not win the fight */
+    if (health != NOBODY_FALLS && !enemies && !fallen) return 0;
     const uint32_t who = psx_mod_read_word(kHit + 0xC), blow = psx_mod_read_word(kHit + 0x10), was = psx_mod_read_word(who + kHp);
     const int32_t much = (int32_t)psx_mod_read_word(blow + 0xC);
     func_override_call_original(cpu);
     if (much <= 0 || !was || psx_mod_read_word(who + kHp) == was) return 1;        /* healed, already down, or spared by the game */
     if (who >= kParty && who < kParty + 6 * kMember) {
         if (health == NOBODY_FALLS && !story_decides()) psx_mod_write_word(who + kHp, psx_mod_read_word(who + kMostHp));
+    } else if (fallen) {
+        psx_mod_write_word(who + kHp, was);
     } else if (enemies) {
         psx_mod_write_word(who + kHp, 0);
     }
@@ -79,6 +83,7 @@ int real_stats(CPUState *) {
 }
 
 int give(CPUState *cpu) {
+    if (bof4_ap_keeps(cpu)) return 1;
     const uint32_t asks = cpu->gpr[31];
     if (asks != kUsedInMenu && asks != kUsedAtCamp || !s_items.now() || (int8_t)cpu->gpr[6] != -1) return 0;
     cpu->gpr[2] = 0;                                   /* 3 would say it was the last one */

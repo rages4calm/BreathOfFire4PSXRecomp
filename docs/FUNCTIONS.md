@@ -435,6 +435,36 @@ and 99,999. Who paid is told by where the call comes from:
 
 Hitting somebody with a skill takes one point away.
 
+## The bags **(ours)**
+
+There are two of everything: one for the side that walks now, one for the other. When the story goes over to Fou-Lu or back, the two
+change places.
+
+| Address | What |
+|---|---|
+| `8011AD98` + 0x200 per kind | items, weapons, armor, accessories: 128 pairs of number and how many, then the other side's 128 |
+| `8011AD80`, `8011AD84` | money; the other side's |
+| `8011B598`, `8011B5B0` | the bag of important things, 24 bytes with one number each; the other side's |
+| `8011A914` + kind | how many places are taken in a bag (4: important things) |
+| `8011B5DC` + 0x10 per kind | what this game ever had, a bit for each thing |
+| `80194A5C`, `80194990` | find a thing's place; count the places again |
+| `80194CD0`, `80194D1C`, `80194D6C` | important things: add one, take one away, is it there? |
+
+The names lie in `BIN/SYSTEM/INIT.EMI`, in the part at `80021800`. Important things: 1 Sluice Key, 2 to 6 the gems, 7 Wind Flute, 8 Jadestone,
+9 Crank, 10 to 17 the insurance, 18 Salt Stone, 19 Wave Stone, 20 Jar, 21 to 23 Blue, Yellow and Red Charm, 24 to 39 the balls, 40 Castle
+Key, 41 Won-qu's Gem, 42 Bead, 43 Bond, 44 Bell.
+
+| Handed over | Where | What asks for it |
+|---|---|---|
+| Wind Flute | map 47C, `801F19D0` | the Tower of Wind (map 1017) asks for story bit 10.3 at `801F0B98` |
+| Bond | map 1020, `801F0878` | whoever sells the sandflier (map 222) stands there with story bit 14.1 |
+| Bead, twice | map 427, `801F100C`; map 428, `801F1168` | the two seals of the tomb (map 426), the first one first; each takes its Bead and sets bit 157 or 158 of `8011B878` |
+| Blue, Yellow, Red Charm | maps 4A1, 4AE, 4AF | the sealed doors, by `80194D6C` |
+| Crank | map 404, `801F21C0` | the wheel of the dam. Until it turns, no way leads out of there |
+
+**Leaving the castle:** the magic circle outside its gate (map 1028, cell 9, 12) asks and takes the party back to the front.
+The way in again is the crystal beside the circle there (map 1027): Ryu's skill, from cell 41, 14 facing west.
+
 ## Text
 
 | Function | What | Seen in |
@@ -736,6 +766,8 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 | `8011B694`, `8011B734`, `8011B760` | hits of the best combo, one byte; its damage; the biggest blow **(ours)** |
 | `8011B764`, `8011B780` | game points; 32 bytes of the save that no code uses: the port's own numbers ([STATS.md](STATS.md)) **(ours)** |
 | `8011B6B4`, `8011B7D0` | party order; story flags |
+| `8011B6BC`, `8011B6C4` | the insurance: a byte for each of the eight policies (bit 0: it runs), and what each has taken of the money won, 4 bytes each **(ours)** |
+| `8011B6E8` | 14 bytes of the save that no code uses: the port's notes for Archipelago **(ours)** |
 
 ## Not mapped yet
 

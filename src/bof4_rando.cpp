@@ -2,6 +2,7 @@
  * about to use something: a chest, a hiding place, a shop, the enemies of a battle, a level or a lesson. Every seed has a save
  * folder of its own. */
 #include "bof4_rando.h"
+#include "bof4_ap.h"
 
 #include <algorithm>
 #include <chrono>
@@ -210,7 +211,12 @@ void write_placement(const Session &s, const std::filesystem::path &path) {
 int open_chest(CPUState *cpu) {
     const Session &s = session();
     const uint32_t at = kPeople + kPerson * (uint32_t)(int8_t)byte(cpu->gpr[4] + 9);
-    if (!s.on || !memory(at)) return 0;
+    if (!memory(at)) return 0;
+    if (bof4_ap_place(false, byte(at + 8))) {           /* one plain thing, whose name Archipelago fills in */
+        put(at + 9, 0); put(at + 10, 1); put(at + 11, 1);
+        return bof4_ap_open(cpu, false, byte(at + 8), at + 11);
+    }
+    if (!s.on) return 0;
     if (const int place = s.chest[byte(at + 8)]; place >= 0) {
         const Bof4Thing &t = s.things[(size_t)place];
         put(at + 9, t.kind); put(at + 10, t.which); put(at + 11, t.many);
@@ -221,7 +227,12 @@ int open_chest(CPUState *cpu) {
 int search(CPUState *cpu) {
     const Session &s = session();
     const uint32_t at = psx_mod_read_word(cpu->gpr[4] + 0xDC);
-    if (!s.on || !memory(at) || byte(at + 7) >= 0x20) return 0;
+    if (!memory(at) || byte(at + 7) >= 0x20) return 0;
+    if (bof4_ap_place(true, byte(at + 6))) {
+        put(at + 4, 0); put(at + 5, 1); put(at + 7, 1);
+        return bof4_ap_open(cpu, true, byte(at + 6), at + 7);
+    }
+    if (!s.on) return 0;
     if (const int place = s.hidden[byte(at + 6)]; place >= 0) {
         const Bof4Thing &t = s.things[(size_t)place];
         const bool money = t.kind == kMoney;
@@ -379,6 +390,12 @@ void bof4_rando_start() {
         std::fprintf(stderr, "[rando] settings.toml could not be changed for the saves in \"%s\"\n", sub.c_str());
         return false;
     };
+    if (const std::string folder = bof4_ap_start(); !folder.empty()) {      /* the saves of the room; the randomizer rests */
+        if (!saves_in(folder)) { bof4_ap_off(); return; }
+        std::error_code error;
+        std::filesystem::create_directories(in_folder("saves/" + folder), error);
+        return;
+    }
     if (!on("randomizer.enabled") || bof4_hack_blocks(bof4_option_find("randomizer.enabled"))) { saves_in(""); return; }
     s.seed = bof4_ini_row("randomizer.seed").substr(0, 64);
     if (s.seed.empty()) { s.seed = fresh_seed(); s.fresh = true; }

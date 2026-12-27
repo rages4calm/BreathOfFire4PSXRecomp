@@ -15,7 +15,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public const string FolderId = "game.folder", DiscId = "disc.path";
     private const string DiscPage = "Disc";
     public static readonly ProfileDescriptor Original = new("original", "USA", "original");
-    private static readonly string[] LauncherKeys = { FolderId, DiscId, PlayId };
+    private static readonly string[] LauncherKeys = { FolderId, DiscId, PlayId, ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId };
 
     private readonly GameOptions options;
     private readonly DiscCheck disc;
@@ -78,6 +78,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         rows.AddRange(HackRows(hacks));
         rows.AddRange(options.All.Select(entry => entry.Row));
         if (rows.FindLastIndex(row => options.Find(row.Id)?.Folder.Length > 0) is >= 0 and var last) rows.Insert(last + 1, PackRow(options));
+        rows.InsertRange(rows.FindLastIndex(row => row.Section == ApSection) + 1, ApRows());
         rows.AddRange(NativeConfig.KeyRows());
         rows.RemoveAll(row => !HostPlatform.Offers(row, options));
         var intros = new Dictionary<string, string>(options.Intros, StringComparer.Ordinal)
@@ -123,6 +124,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         values[FolderId] = OptionValue.From(folder);
         values[DiscId] = OptionValue.From(Text(stored.Values, DiscId) ?? "");
         values[PlayId] = OptionValue.From(hacks.Find(Text(stored.Values, PlayId))?.Id ?? Unchanged);
+        foreach (var id in new[] { ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId }) if (stored.Values.TryGetValue(id, out var kept)) values[id] = kept.Clone();
         FindPacks(folder);
         if (Usable(folder)) FollowDeadzone(profile, folder);
         var native = "none";
@@ -232,6 +234,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         foreach (var entry in options.All)
             if (options.Reason(entry, values) is { } reason) answer.Disable(entry.Id, reason);
         if (Shuffled(values)) answer.Disable(AchievementsId, "Achievements are off with the randomizer.");
+        if (InRoom(values)) { answer.Disable(AchievementsId, "Achievements are off in an Archipelago room."); answer.Disable("randomizer.enabled", "The room decides what lies where: turn Archipelago off first."); }
         foreach (var (id, note) in notes) answer.Note(id, note);
         if (Text(values, DiscId) is { Length: > 0 } path) answer.Note(DiscId, disc.Look(path).Message);
         if (Cheating(values)) answer.Note(AchievementsId, "Nothing unlocks while Party health, AP, Enemies, Max stats or Small games pay on the page Cheats is changed, or while small games play themselves.");

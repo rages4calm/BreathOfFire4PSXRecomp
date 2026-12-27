@@ -18,6 +18,7 @@ Not released yet. The first version, for Windows and Linux, and an Android app t
 - **Lifetime numbers** of each save and of everything you play, and a **speedrun timer** with splits.
 - **RetroAchievements** in Casual mode. New, and not yet proven with a real unlock.
 - **Randomizer** with own saves for every seed. Each part was tried in the game by a robot; nobody has played a whole shuffled game yet.
+- **Archipelago:** the client is in the game, and the launcher takes you into a room. New: nobody has finished a room yet.
 - **Uncut English:** two cut scenes, the skill Identify and the Dengeki Store, each with its own switch.
 - **Hacks and languages** from patches you bring yourself. Tried with Better Descriptions, Cancel Button is Circle, Identify and the German translation.
 - **Fast-forward** and **rewind**.

@@ -1,5 +1,6 @@
 /* The option table, bof4.ini, and the first settings.toml. */
 #include "bof4_options.h"
+#include "bof4_ap.h"
 #include "bof4_rando.h"
 #include "bof4_voice.h"
 
@@ -280,10 +281,11 @@ const Bof4Option *bof4_option_find(const char *id) {
         if (!std::strcmp(o.id, id)) return &o;
     return nullptr;
 }
-const char *bof4_hack_name(void) { return bof4_rando_on() && !hack().kind ? "the randomizer" : hack().name.c_str(); }
+const char *bof4_hack_name(void) { return bof4_ap_on() ? "Archipelago" : bof4_rando_on() && !hack().kind ? "the randomizer" : hack().name.c_str(); }
 int bof4_hack_blocks(const Bof4Option *o) {
     const Hack &h = hack();
-    if (bof4_rando_on() && !std::strcmp(o->id, "retroachievements.enabled")) return 1;
+    if ((bof4_rando_on() || bof4_ap_on()) && !std::strcmp(o->id, "retroachievements.enabled")) return 1;
+    if (bof4_ap_on() && !std::strcmp(o->id, "randomizer.enabled")) return 1;
     return h.kind && (h.own.find(std::string(" ") + o->id + " ") != std::string::npos || o->clash == 2 || (o->clash == 1 && h.kind == 2) || (o->clash == 3 && h.kind == 1));
 }
 int bof4_page_count(void) { return (int)(sizeof kPages / sizeof *kPages); }

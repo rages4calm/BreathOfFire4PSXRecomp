@@ -24,9 +24,13 @@ public static class HostPlatform
     /// <summary>Set by the Android app: what the game wrote about itself lately, which Android keeps instead of a file.</summary>
     public static Func<string?>? GameLog { get; set; }
 
-    /// <summary>Opening a folder window: only a computer has one.</summary>
-    public static bool Offers(LauncherTool tool) => !(Mobile && tool.Id == "packs.open");
+    /// <summary>Tools that need a folder window, or an Archipelago install, which only a computer has.</summary>
+    private static readonly HashSet<string> DesktopTools = new() { "ap-next", "ap-install", "ap-yaml", "packs.open" };
+    /// <summary>Rows only the player YAML needs, which a computer writes.</summary>
+    private static readonly HashSet<string> DesktopRows = new() { GameAdapter.FolderId, ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId };
+
+    public static bool Offers(LauncherTool tool) => !(Mobile && DesktopTools.Contains(tool.Id));
     /// <summary>options.json marks a row with "phone": false.</summary>
     public static bool Offers(OptionDefinition row, GameOptions options) =>
-        !Mobile || !(row.Id == GameAdapter.FolderId || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false });
+        !Mobile || !(DesktopRows.Contains(row.Id) || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false });
 }

@@ -60,14 +60,21 @@ file(GLOB _rcheevos third_party/rcheevos/src/*.c third_party/rcheevos/src/rapi/*
 add_library(bof4_rcheevos STATIC ${_rcheevos} src/achievements/ra_http.c)
 target_include_directories(bof4_rcheevos PUBLIC third_party/rcheevos/include PRIVATE third_party/rcheevos/src)
 target_compile_options(bof4_rcheevos PRIVATE -w)
+include(cmake/web.cmake)
 if(WIN32)
     target_link_libraries(bof4_rcheevos PUBLIC winhttp)
 else()
-    include(cmake/web.cmake)
     target_compile_definitions(bof4_rcheevos PRIVATE BOF4_RA_CURL)
     target_link_libraries(bof4_rcheevos PUBLIC CURL::libcurl_static)
 endif()
-target_link_libraries(psx-runtime PRIVATE bof4_rcheevos)
+target_link_libraries(psx-runtime PRIVATE bof4_rcheevos CURL::libcurl_static bof4_yyjson ZLIB::ZLIB)      # the rest: Archipelago
+if(WIN32)
+    target_link_libraries(psx-runtime PRIVATE bcrypt crypt32)
+else()
+    target_link_libraries(psx-runtime PRIVATE mbedcrypto)
+    set_property(SOURCE src/bof4_ap.cpp src/bof4_ap_net.c src/bof4_ws.c APPEND PROPERTY COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/bof4_port.h")
+endif()
+set_property(SOURCE src/bof4_ap_net.c src/bof4_ws.c APPEND PROPERTY COMPILE_DEFINITIONS BOF4_ARCHIPELAGO)
 
 set_property(SOURCE src/bof4_achievements.cpp src/bof4_options.cpp src/bof4_playtest.cpp APPEND PROPERTY COMPILE_DEFINITIONS "BOF4_VERSION=\"${_version}\"")
 if(WIN32)                                         # what Windows shows under Properties, Details
