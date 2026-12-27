@@ -2,6 +2,7 @@
 #include <initializer_list>
 #include "bof4_achievements.h"
 #include "bof4_ap.h"
+#include "bof4_auto.h"
 #include "bof4_chests.h"
 #include "bof4_lifetime.h"
 #include "bof4_music.h"
@@ -34,6 +35,7 @@ int vsync(CPUState *cpu) {
     bof4_store_step();
     bof4_achievements_step();
     bof4_lifetime_step();
+    bof4_auto_step();
     bof4_playtest_step();
     for (const uint32_t shortcut : {PSX_MOD_SHORTCUT_REWIND, PSX_MOD_SHORTCUT_SAVE_STATE_MENU, PSX_MOD_SHORTCUT_FAST_FORWARD, PSX_MOD_SHORTCUT_FAST_FORWARD_TOGGLE})
         psx_mod_allow_direct_shortcut(shortcut);       /* one button alone, if the player chose that; each session forgets it */

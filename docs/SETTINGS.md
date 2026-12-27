@@ -31,7 +31,6 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
 | Steady 3D | **Off** · On | Stops the 3D world and the people in it from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
 | Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
-| Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
 | Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
 | Texture filter | **Original pixels** · Smooth · Smooth, ground only · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
 | HD pictures | **Off** · On | People, monsters, places, faces, menus and letters with four times the detail, made from your own disc. They have to be made once, in the Companion: Picture, Make the HD pictures. Turned on while you play, they show from the next place you enter. A picture pack you chose is used instead. |
@@ -96,6 +95,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Splits | **All story fights** · My own list | Every fight of the story in any order, or your own list from "speedrun", beside the game. An example is written there when the timer is first turned on. |
 | Timer on the picture | **Top right** · Top left · Bottom right · Bottom left · Hidden | Where the clock stands. The settings menu shows the run either way. |
 | Small games | **Say nothing** · Tell me how · Play themselves | The games within the game, such as the crane, the raft or the tavern in Sarai. Says in a few words how each one is done when it begins. The tavern, the broker, the wheel at the Dam, the crane and the contest on the mast can also play themselves. |
+| Auto save | **Off** · Save on exit · Save and resume | Keeps the moment when you close the game, and on Android when you leave the app, in a place of its own. Save and resume also goes back there at the next start; Restart the game in the settings menu brings the title screen. Your slots and the game's own saves stay as they are. |
 | Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
 | Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1 unless you change it below). There is no sound meanwhile. |

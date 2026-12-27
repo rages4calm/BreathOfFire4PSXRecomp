@@ -173,7 +173,7 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 | **Less waiting** | [Fast loading and short fades](#less-waiting), on from the start · battles and text at any speed · straight to the title |
 | **Play** | [Always run](#play) · save anywhere · travel with Shift from the start · a bag that sorts itself · mouse |
 | **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds and thefts · any item or skill |
-| **Saving and time** | [12 save states with pictures](#saving-and-time) · quick save · rewind · fast-forward · speedrun timer · lifetime numbers |
+| **Saving and time** | [12 save states with pictures](#saving-and-time) · quick save · auto save when you leave · rewind · fast-forward · speedrun timer · lifetime numbers |
 | **Help** | [A guide that reads your game](#help) · lessons without the walk · help with the small games · clear descriptions · enemy HP · chests left |
 | **Uncut** | [Two cut scenes, Scias's skill Identify and the Dengeki Store](#uncut), in English |
 | **New games** | [Whole hacks and translations](#new-ways-to-play) · randomizer · Archipelago multiworld |
@@ -187,7 +187,7 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 ### Picture
 
 - **Widescreen** in 16:9, 21:9, 32:9, 48:9 for three screens, or fitted to your window. Maps, battles and great spells fill the sides with real picture. Menus and movies keep their shape.
-- **3D sharpness** from the original to 16x, **steady 3D** (no wobbling walls or people), **straight textures**, no dark gaps between walls, and **smooth edges**.
+- **3D sharpness** from the original to 16x, **steady 3D** (no wobbling walls or people), **straight textures**, no dark dots along walls and cliffs, and **smooth edges**.
 - **Smooth motion:** the game draws 30 pictures a second. This draws the ones in between, for 60. The game itself keeps its speed.
 - **Free camera** on the right stick: turn and tilt the view as you walk. **See-through walls** fade where they hide you.
 - **Looks:** curved television, arcade monitor, handheld, painted, scanlines, a soft glow, brightness and colour.
@@ -247,6 +247,7 @@ While Party health, AP, Enemies, Max stats, Small games pay or Add items and ski
 ### Saving and time
 
 - **Twelve save states** with pictures, anywhere, and a **quick save** beside them. The game's own saves on the memory card work as always and are the ones to keep for long.
+- **Auto save** when you close the game, and straight back there at the next start, if you want it (off until you choose it).
 - **Rewind** and **fast-forward** (1.5x to 5x).
 - **Speedrun timer** with splits at every fight of the story, and **lifetime numbers** for each save ([docs/STATS.md](docs/STATS.md)).
 - **Your saves are backed up** by the launcher before each session.

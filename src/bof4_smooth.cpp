@@ -670,6 +670,7 @@ int send(CPUState *cpu) {
     bof4_picture_send(cpu->gpr[4]);
     s_lent = 0;
     bof4_light_list();
+    bof4_edges_list(cpu->gpr[4]);
     psx_mod_draw_owner_range(0, 0, 0, 0);              /* names nothing: it only says that this game gives names */
     tail(psx_mod_draw_interpolation_active());
     if (!psx_mod_draw_interpolation_active()) return 0;
@@ -707,4 +708,5 @@ struct Register {
 
 }  // namespace
 
+void bof4_name(uint32_t first, uint32_t end, uint64_t name) { psx_mod_draw_owner_range(first, end, name, 0); s_named.insert(first); }
 uint32_t bof4_room_end(void) { return s_lent ? s_lent : kRooms + kRoom * (psx_mod_read_byte(0x80114A04) + 1u) - 0x34; }

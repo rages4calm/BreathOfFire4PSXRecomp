@@ -234,11 +234,9 @@ void bof4_screen_step() {
     static unsigned seen = ~0u;
     static std::string shown;
 
-    /* The toolkit widens each surface by a hair. Its depth buffer keeps the wider edge behind what lies in front. */
-    const bool gaps = !std::strcmp(bof4_option_get("screen.gaps"), "true") && gr_scale() >= 2;      /* at the console's own size there is nothing to close */
-    if (gaps != (gl_renderer_get_pgxp_seam() != 0)) gl_renderer_set_pgxp_seam(gaps);
+    if (gl_renderer_get_pgxp_seam()) gl_renderer_set_pgxp_seam(0);          /* it draws a grid over places with mist, and with exact corners there are no cracks */
     static bool depth = false;
-    if (const bool now = gaps || bof4_light_needed(); now != depth) { depth = now; gl_renderer_set_pgxp_depth(now); }
+    if (const bool now = bof4_light_needed(); now != depth) { depth = now; gl_renderer_set_pgxp_depth(now); }
 
     if (seen == bof4_options_generation) return;
     seen = bof4_options_generation;

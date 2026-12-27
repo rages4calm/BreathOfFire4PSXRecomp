@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "bof4_achievements.h"
+#include "bof4_auto.h"
 #include "bof4_give.h"
 #include "bof4_guide.h"
 #include "bof4_lifetime.h"
@@ -67,7 +68,7 @@ struct Row {
     std::string help;
     bool live = true;
 };
-enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_BACK, DO_GIVE = 1000 };    /* DO_GIVE and the kind: a list of things to add */
+enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_BACK, DO_AUTO, DO_GIVE = 1000 };    /* DO_GIVE and the kind: a list of things to add */
 
 struct Menu {
     std::mutex mutex;
@@ -216,10 +217,16 @@ void build() {
     if (m.page == 0) {
         action(DO_CLOSE, "Back to the game", "");
         action(DO_SLOTS, "Save states", "Keep a moment and come back to it. The game's own saves are separate.");
+        if (const std::time_t t = (std::time_t)bof4_auto_when()) {
+            char text[64] = "";
+            if (const std::tm *local = std::localtime(&t)) std::strftime(text, sizeof text, "%d %b %Y  %H:%M", local);
+            action(DO_AUTO, "Auto save", "Goes back to where the last auto save was made.");
+            m.rows.back().value = text;
+        }
         action(DO_RESTART, "Restart the game", m.restart
             ? "Some of your changes start working after a restart. Save first: the game starts from the title."
             : "Starts again from the title. Save first.");
-        action(DO_QUIT, "Quit", "Closes the game. Save first.");
+        action(DO_QUIT, "Quit", bof4_auto_ready() ? "Makes an auto save and closes the game." : "Closes the game. Save first.");
     } else if (m.page == slots_page()) {
         const int count = m.host->state_slot_count ? m.host->state_slot_count() : 0;
         for (int i = 0; i < count; ++i) {
@@ -733,13 +740,15 @@ void change(const Row &r, int by) {
 void answer(bool yes) {
     m.question.clear();
     if (!yes) return;
-    if (m.asked_kind == DO_QUIT) { show(false); m.host->request_exit(PSX_MENU_EXIT_QUIT); }
+    if (m.asked_kind == DO_QUIT) { show(false); if (!bof4_auto_quit()) m.host->request_exit(PSX_MENU_EXIT_QUIT); }
     else if (m.asked_kind == DO_RESTART) {
         show(false);
+        bof4_auto_restart();
         if (m.host->session_set) m.host->session_set(PSX_MENU_SESSION_RESTART_GAME, 1);
         m.host->request_exit(PSX_MENU_EXIT_RELAUNCH);
     } else if (m.asked_kind == ASK_LOAD) { if (m.host->state_load(m.asked_slot)) show(false); else m.note = "Could not load."; }
     else if (m.asked_kind == ASK_SAVE) { if (m.host->state_save(m.asked_slot)) show(false); else m.note = "Could not save."; }
+    else if (m.asked_kind == DO_AUTO) { if (bof4_auto_load()) show(false); else m.note = "Could not load."; }
     else if (m.asked_kind == ASK_SIGN_OUT) { bof4_achievements_sign_out(); build(); }
 }
 void act(Act a) {
@@ -793,7 +802,11 @@ void act(Act a) {
         } else if (r.number == DO_CLOSE) show(false);
         else if (r.number == DO_SLOTS) go_page(slots_page());
         else if (r.number == DO_RESTART) ask("Restart the game? What you have not saved is lost.", DO_RESTART);
-        else if (r.number == DO_QUIT) ask("Quit the game? What you have not saved is lost.", DO_QUIT);
+        else if (r.number == DO_QUIT) ask(bof4_auto_ready() ? "Quit the game? It makes an auto save first." : "Quit the game? What you have not saved is lost.", DO_QUIT);
+        else if (r.number == DO_AUTO) {
+            if (std::string no = bof4_auto_refused(); !no.empty()) m.note = no;
+            else ask("Go back to the auto save? What you did since your last save is lost.", DO_AUTO);
+        }
         break;
     }
     case SAVE:
@@ -1020,6 +1033,8 @@ bool shortcuts_step() {
 
 int take_event(const SDL_Event *e) {
     if (!m.host) return 0;
+    if (e->type == SDL_QUIT) return bof4_auto_quit();
+    if (bof4_auto_busy() && (e->type == SDL_KEYDOWN || e->type == PAD_DOWN)) return 1;        /* another save or load now would go to its folder */
 #if defined(PSX_SDL3)
     if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST || e->type == SDL_EVENT_DID_ENTER_BACKGROUND || e->type == SDL_EVENT_JOYSTICK_REMOVED || e->type == SDL_EVENT_GAMEPAD_REMOVED) forget();
 #endif
@@ -1456,7 +1471,7 @@ void on_detach(void *) {
     bof4_achievements_close();
     bof4_lifetime_close();
 }
-int is_open(void *) { return m.open; }
+int is_open(void *) { return m.open && !bof4_auto_busy(); }     /* the pause ends for the moment an auto save takes */
 void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if (m.host) show(open != 0); }
 
 #if !defined(PSX_NO_DEBUG_TOOLS)

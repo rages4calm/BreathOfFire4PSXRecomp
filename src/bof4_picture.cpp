@@ -18,6 +18,7 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
+#include "pgxp.h"
 
 namespace {
 
@@ -491,12 +492,154 @@ int swirl(CPUState *cpu) {
     return 1;
 }
 
+/* Water that a map lays itself, in squares on the ground around the middle of the view. Two maps do, and both leave out each square that is not
+ * in the old picture: a wide one showed a black hole with sharp teeth on either side. So here the same squares are laid as wide as the
+ * picture. Each has its name, so smooth motion can follow the waves. */
+struct Corner { double x, y, z; };
+class Ground {                                         /* where a place on the map is in the picture, as the console would work it out */
+    double turn[3][3], move[3], middle_x, middle_y;
+public:
+    double lens, ahead;                                /* the last one: how much a step on the map counts at most into the distance */
+    explicit Ground(const CPUState *cpu) {
+        for (int i = 0; i < 9; i++) turn[i / 3][i % 3] = (int16_t)(cpu->gte_ctrl[i / 2] >> (i & 1 ? 16 : 0)) / 4096.0;
+        for (int i = 0; i < 3; i++) move[i] = (int32_t)cpu->gte_ctrl[5 + i];
+        middle_x = (int32_t)cpu->gte_ctrl[24] / 65536.0, middle_y = (int32_t)cpu->gte_ctrl[25] / 65536.0, lens = (uint16_t)cpu->gte_ctrl[26];
+        ahead = std::hypot(turn[2][0], turn[2][2]);
+    }
+    Corner operator()(int x, int y, int z) const {
+        const auto along = [&](int i) { return turn[i][0] * x + turn[i][1] * y + turn[i][2] * z + move[i]; };
+        const double far = along(2), by = far > 0 ? lens / far : 0;
+        return {middle_x + along(0) * by, middle_y + along(1) * by, far};
+    }
+    double depth(int i, int j) const { return std::abs(turn[2][0] * i + turn[2][2] * j); }
+};
+
+void write_corner(uint32_t at, const Corner &c) {
+    psx_mod_write_word(at, point((int)std::floor(c.x), (int)std::floor(c.y)));
+    if (!pgxp_active()) return;
+    PGXPNativeWord exact{};
+    exact.word.value = psx_mod_read_word(at);
+    exact.word.x16 = (int32_t)std::lround(c.x * 65536), exact.word.y16 = (int32_t)std::lround(c.y * 65536);
+    exact.word.z = (uint16_t)std::min(c.z, 65535.0);
+    exact.word.flags = PGXP_F_VXY | PGXP_F_VZ | PGXP_F_DX | PGXP_F_DY;
+    exact.word.valid = 1;
+    pgxp_native_publish_words(&at, &exact, 1);
+}
+
+/* All squares in sight. side, ahead: how many to each side of the middle one, and into the distance. */
+template <class Height, class Lay> void squares(const Ground &ground, int size, int middle_x, int middle_z, int side, int ahead, Height height, Lay lay) {
+    const int edge = 16 + psx_mod_widescreen_view_x_margin() + 32 * more(), over = 16 + 32 * more();
+    std::vector<Corner> line((size_t)(2 * side + 2)), next(line.size());
+    const auto fill = [&](std::vector<Corner> &to, int j) {
+        for (int i = -side; i <= side + 1; i++) {
+            const int x = middle_x + i * size, z = middle_z + j * size;
+            to[(size_t)(i + side)] = ground(x, height(x, z), z);
+        }
+    };
+    fill(line, -side);
+    for (int j = -side; j <= side; j++, line.swap(next)) {
+        fill(next, j + 1);
+        for (int i = -side; i <= side; i++) {
+            if (ground.depth(i, j) > ahead * ground.ahead) continue;
+            const size_t k = (size_t)(i + side);
+            const Corner c[] = {line[k], line[k + 1], next[k], next[k + 1]};
+            const auto all = [&](auto is) { return std::all_of(c, c + 4, is); };
+            if (all([&](const Corner &p) { return p.x < -edge; }) || all([&](const Corner &p) { return p.x > 320 + edge; }) || all([&](const Corner &p) { return p.y < -over; }) ||
+                all([&](const Corner &p) { return p.y > 240 + over; }) || !all([&](const Corner &p) { return p.z > ground.lens / 2 && std::abs(p.x) < 1023 && std::abs(p.y) < 1023; })) continue;
+            lay(c, middle_x + i * size, middle_z + j * size);
+        }
+    }
+}
+
+bool water_as_it_is(void) { return psx_mod_widescreen_view_x_margin() <= 0 && !more() && !bof4_camera_turn() && !bof4_camera_tilt(); }
+void name_water(uint32_t at, uint32_t end, int x, int z) { if (more()) bof4_name(at, end, 4ull << 60 | (uint64_t)(uint16_t)x << 16 | (uint16_t)z); }
+
+/* The sea around the ship: ten by ten squares below the camera, and as many again in three of the eight directions around, those it looks at. */
+constexpr uint32_t kSea = 0x801F2C78, kSeaIs[] = {0x27BDFFC0, 0xAFB20030, 0x00809021, 0xAFB1002C};         /* (how far aside, how far the water has run) */
+constexpr uint32_t kSine = 0x801F33B8, kWaves = kScratch + 0x200, kTime = 0x80116B20, kSetMode = 0x8016EA14, kPushView = 0x80169824, kPopView = 0x801698C8, kSetView = 0x80142FFC;
+
+int sea(CPUState *cpu) {
+    constexpr int kSize = 0x200, kAhead = 13;
+    if (water_as_it_is()) return 0;
+    if (half(cpu->gpr[4]) || half(cpu->gpr[4] + 4)) return 1;          /* the squares beside: they are here already */
+    if (!s_backdrop.empty() && psx_mod_read_word(kPacket) <= s_backdrop.back()) s_backdrop.clear();
+    const size_t before = s_backdrop.size();
+    const uint32_t run = 0x3F - (cpu->gpr[5] * 2 & 0x3F), back = cpu->gpr[31], sp = cpu->gpr[29];
+    const auto call = [&](uint32_t what, uint32_t a = 0, uint32_t b = 0, uint32_t c = 0, uint32_t d = 0) { psx_mod_call_guest(cpu, what, back, a, b, c, d); };
+    const auto repeat = [&](uint32_t dots) {               /* the part of the texture that is shown again and again */
+        psx_mod_write_word(sp - 0x20, 0);
+        psx_mod_write_word(sp - 0x1C, dots << 16 | dots);
+        psx_mod_write_word(sp - 0x30, sp - 0x20);          /* the fifth argument */
+        call(kSetMode, psx_mod_read_word(kPacket), 0, 1, 0);
+        call(kAddPiece, kBackdrop, 12);
+    };
+    cpu->gpr[29] = sp - 0x40;
+    call(kSine);
+    repeat(0x40);
+    call(kPushView);
+    for (int i = 0; i < 8; i += 4) psx_mod_write_word(kCamera + 0x3C + i, psx_mod_read_word(kCamera + 0xC + i));
+    call(kSetView);
+    const int time = psx_mod_read_half(kTime) << 5;
+    const auto middle = [](uint32_t at) { return (int16_t)(half(at) & 0xFC00) / 2 - 0x40; };
+    squares(Ground(cpu), kSize, middle(kCamera + 0x3C), middle(kCamera + 0x40), widened(kAhead) + 1, kAhead,
+        [&](int x, int z) { return (int8_t)psx_mod_read_byte(kWaves + ((((x + (z >> 1)) * 2 + time) >> 4) & 0xFF)); },
+        [&](const Corner *c, int x, int z) {
+            const uint32_t at = psx_mod_read_word(kPacket);
+            if (at + 40 + 0x100 > bof4_room_end()) return;
+            constexpr uint32_t from[] = {0x3D800000, 0x001D0040, 0x4000, 0x4040};
+            psx_mod_write_word(at, 9u << 24);
+            psx_mod_write_word(at + 4, 0x2C808080);
+            for (uint32_t k = 0; k < 4; k++) write_corner(at + 8 + 8 * k, c[k]), psx_mod_write_word(at + 12 + 8 * k, from[k] + (run << 8));
+            call(kAddPiece, kBackdrop, 40);
+            name_water(at, at + 40, x >> 9, z >> 9);
+        });
+    repeat(0x100);
+    call(kPopView);
+    cpu->gpr[29] = sp;
+    s_backdrop.resize(std::min(before, s_backdrop.size()));            /* nothing here needs to be made wider */
+    return 1;
+}
+
+/* The poisoned water at the fishing spot of Chamba, which glimmers: each corner has a light of its own. */
+constexpr uint32_t kPoison = 0x801F0DD4, kPoisonIs[] = {0x27BDFFF0, 0x3C048014, 0x24848168, 0xAFB00008}, kGlimmer = 0x801F19A4, kLists = 0x80116B18;
+
+int poison(CPUState *cpu) {
+    constexpr int kSize = 0x100;
+    if (water_as_it_is()) return 0;
+    const auto middle = [](uint32_t at, uint32_t aside) { return (((half(at) >> 1) + half(aside)) & -kSize) - 0x40; };
+    const int time = (int)psx_mod_read_word(kTime), side = widened(half(kCamera + 0x7E)) + half(kCamera + 0x7C) + 1;
+    const auto wave = [](int i) { return half(kGlimmer + 2 * (uint32_t)(i & 0x7F)); };
+    const auto light = [&](int x, int z) {
+        const int a = std::min(wave((x >> 4) + (wave(z >> 3) >> 7) + (time >> 1)) + 0x1000, 0x1FFF), b = std::min(wave((z >> 4) + (wave(x >> 3) >> 7) + time) + 0x1000, 0x1FFF);
+        return (uint32_t)(((a >> 6) + (b >> 6)) >> 1 & 0xFF) * 0x010101u;
+    };
+    const uint32_t list = psx_mod_read_word(kLists) + 0x888;
+    squares(Ground(cpu), kSize, middle(kCamera + 0x3C, kCamera + 0x98), middle(kCamera + 0x40, kCamera + 0x9A), side, side, [](int, int) { return 0; },
+        [&](const Corner *c, int x, int z) {
+            const uint32_t at = psx_mod_read_word(kPacket);
+            if (x < -0x40 || at + 52 + 0x100 > bof4_room_end()) return;        /* there the land begins */
+            constexpr uint32_t from[] = {0x3D800020, 0x00BD1F20, 0x003F, 0x1F3F};
+            for (uint32_t k = 0; k < 4; k++) {
+                psx_mod_write_word(at + 4 + 12 * k, (k ? 0 : 0x3E000000) | light(x + (k & 1 ? kSize : 0), z + (k & 2 ? kSize : 0)));
+                write_corner(at + 8 + 12 * k, c[k]);
+                psx_mod_write_word(at + 12 + 12 * k, from[k]);
+            }
+            psx_mod_write_word(at, 12u << 24 | (psx_mod_read_word(list) & 0xFFFFFF));
+            psx_mod_write_word(list, (psx_mod_read_word(list) & 0xFF000000) | (at & 0xFFFFFF));
+            psx_mod_write_word(kPacket, at + 52);
+            name_water(at, at + 52, x >> 8, z >> 8);
+        });
+    return 1;
+}
+
 struct Register {
     Register() {
         func_override_add("bof4.picture.backdrop", kAddPiece, add_piece, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.rim", kRim, rim, kRimIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.panorama", kPanorama, panorama, kPanoramaIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.swirl", kSwirl, swirl, kSwirlIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.picture.sea", kSea, sea, kSeaIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.picture.poison", kPoison, poison, kPoisonIs, 4, FO_CREDIT_SELF);
         func_override_add("bof4.picture.layer", kLayer, layer, FO_CREDIT_SELF);
         func_override_add("bof4.picture.slanted", kSlanted, slanted, FO_CREDIT_SELF);
         func_override_add("bof4.picture.straight", kStraight, straight, FO_CREDIT_SELF);

@@ -113,7 +113,6 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         ["video.internal_resolution"] = OptionValue.From(HostPlatform.Mobile ? "2x" : "4x"), ["video.antialiasing_mode"] = OptionValue.From("fxaa"),
         ["video.geometry_correction"] = OptionValue.From(true), ["video.perspective_texturing"] = OptionValue.From(true),
-        ["screen.gaps"] = OptionValue.From(true),
     };
     /// <summary>These ship shorter than on the PlayStation. The default of every other option is the original.</summary>
     internal static readonly IReadOnlyDictionary<string, JsonElement> Waits = new Dictionary<string, JsonElement>

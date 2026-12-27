@@ -787,7 +787,7 @@ the PlayStation's time, so for more than twice the speed the port lets the conso
 **(ours)**. A wide picture sends up to three times as many pieces, and in large places the game then managed only 20 or 30 steps in
 the time of 60. So with a wide picture a step may take a quarter of the time as well.
 
-Three more things a wide picture has to mind **(ours)**:
+Four more things a wide picture has to mind **(ours)**:
 
 - **1023 dots.** The PlayStation's graphics chip leaves out every piece wider than that. At 48:9 the picture is 1280 dots wide, so
   a backdrop stretched over all of it vanished. The port cuts such pieces in two.
@@ -799,6 +799,11 @@ Three more things a wide picture has to mind **(ours)**:
 - **The world map's sky** (`801F4EE0`, in the world map's own code) is a ring of eight parts of 128 dots around the camera. The game draws five
   of them, each a strip of plain colour from a texture window of 16 dots, the clouds, and for parts 3 and 4 a mountain top.
   `801F7558` has the place of each part's picture, `801F760A` how high the sky stands.
+- **Water a map lays itself.** Two maps have code of their own that lays squares on the ground around the middle of the view, and leaves out each
+  square that is not in the old picture. The sea around the ship (map `081F`): `801F2C78` lays 10 by 10 squares of 0x200, half of the map's units,
+  and is called four times, for the place below the camera and for three of the eight around it; a table of a sine at scratchpad `1F800200` gives
+  the height of each corner. The poisoned water at the fishing spot of Chamba (map `044B`): `801F0DD4`, squares of 0x100, with light from the
+  table at `801F19A4`. The port lays the same squares as far as the picture reaches.
 
 A saved state may be made in the middle of a picture, and may be loaded into the middle of one of another place. What a mod remembers of
 a picture's packets is then wrong. The port keeps a number at `8001F000`, where the game has nothing, and leaves the picture alone when it differs.

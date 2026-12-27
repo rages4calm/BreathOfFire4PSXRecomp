@@ -18,6 +18,8 @@ import org.libsdl.app.SDLActivity;
  */
 public final class GameActivity extends SDLActivity {
     private static native void nativeLoaded();
+    private static native void nativeAway(boolean away);
+    private static native void nativeSaved(int longest);
     static native void nativeButtons(int buttons);
     static native int nativeState();
     static native void nativeFast(boolean on);
@@ -222,7 +224,10 @@ public final class GameActivity extends SDLActivity {
         if (overlay != null) overlay.releaseAll();
     }
 
-    @Override protected void onPause() { if (overlay != null) overlay.releaseAll(); super.onPause(); }
+    /** The auto save (src/bof4_auto.cpp) begins here, while the game still runs. SDL stops the game in onStop, so that waits for the file. */
+    @Override protected void onPause() { if (overlay != null) { overlay.releaseAll(); nativeAway(true); } super.onPause(); }
+    @Override protected void onStop() { if (overlay != null) nativeSaved(1500); super.onStop(); }
+    @Override protected void onResume() { if (overlay != null) nativeAway(false); super.onResume(); }
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); }
 

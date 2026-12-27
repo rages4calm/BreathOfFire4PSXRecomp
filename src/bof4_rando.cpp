@@ -2,6 +2,7 @@
  * about to use something: a chest, a hiding place, a shop, the enemies of a battle, a level or a lesson. Every seed has a save
  * folder of its own. */
 #include "bof4_rando.h"
+#include "bof4_auto.h"
 #include "bof4_ap.h"
 
 #include <algorithm>
@@ -137,6 +138,7 @@ void check_save_folder() {
     psx_start_refusal_set("foreign_saves", title, text);
     std::fprintf(stderr, "[rando] %s\n[rando] saves in \"%s\", wanted \"%s\"\n", text, taken.c_str(), our_folder().c_str());
     if (std::getenv("BOF4_NO_BOXES") == nullptr) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, title, text, nullptr);
+    bof4_auto_stop();
     SDL_Event quit{};
     quit.type = SDL_QUIT;
     SDL_PushEvent(&quit);
