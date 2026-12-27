@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Companion.Launcher.Core;
 using Companion.Launcher.Input;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>A planned write to one game file: its bytes as read, their revision, and the new bytes.</summary>
 public sealed record FileEdit(string Path, byte[]? Original, string Revision, byte[] Updated);
@@ -83,7 +84,7 @@ public static class NativeConfig
             var shown = now is null ? key.Default : KeyNames.Normalize(now, chords: false);
             values[KeyPrefix + key.Key] = OptionValue.From(shown ?? KeyNames.None);
             var also = new[] { shown is null ? now : null, second }.Where(name => name is not null).ToArray();
-            if (also.Length > 0) notes[KeyPrefix + key.Key] = $"Also {string.Join(" and ", also)}, set in {KeysFile}.";
+            if (also.Length > 0) notes[KeyPrefix + key.Key] = TrF($"Also {string.Join(Tr(" and "), also)}, set in {KeysFile}.");
         }
         var (roomBytes, roomRevision) = Load(folder, RoomFile);
         values[GameAdapter.PasswordId] = OptionValue.From(roomBytes is { Length: > 4 } ? GameAdapter.PasswordStored : "");
@@ -99,7 +100,7 @@ public static class NativeConfig
 
     public static IEnumerable<string> Problems(IReadOnlyDictionary<string, JsonElement> values) =>
         // The file separates two keys with a comma.
-        Keys.Where(key => values.TryGetValue(KeyPrefix + key.Key, out var value) && value.GetString() == ",").Select(key => $"{key.Label}: the comma key cannot be used here.");
+        Keys.Where(key => values.TryGetValue(KeyPrefix + key.Key, out var value) && value.GetString() == ",").Select(key => TrF($"{GameText(key.Label)}: the comma key cannot be used here."));
 
     /// <summary>
     /// The edits that make the files say <paramref name="after"/>. Every option is written, also the ones at their default,

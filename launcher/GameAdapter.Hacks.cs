@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Companion.Launcher.Core;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>The "Hacks &amp; languages" page: which version of the game to play, and adding one.</summary>
 public sealed partial class GameAdapter
@@ -56,7 +57,7 @@ public sealed partial class GameAdapter
         var entry = Playing(values)!;
         try
         {
-            hacks.Make(entry, DiscImage.Open(verdict.Mount!), Text(values, FolderId)!, disc.Sha256, progress is null ? null : new Forward(progress, $"Preparing {entry.Name}…"), cancel);
+            hacks.Make(entry, DiscImage.Open(verdict.Mount!), Text(values, FolderId)!, disc.Sha256, progress is null ? null : new Forward(progress, TrF($"Preparing {entry.Name}…")), cancel);
             hackProblems.Remove(entry.Id);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { hackProblems[entry.Id] = error.Message; throw; }
@@ -66,8 +67,8 @@ public sealed partial class GameAdapter
     private string? HackNotReady(IReadOnlyDictionary<string, JsonElement> values, DiscCheck.Verdict verdict)
     {
         if (Playing(values) is not { } entry || Hacks.Made(Text(values, FolderId)!, entry.Id)) return null;
-        if (verdict.Kind == DiscCheck.Kind.LeftToGame) return $"{entry.Name} needs your disc as a .cue with its .bin files. The launcher cannot look inside a CHD.";
-        return hackProblems.TryGetValue(entry.Id, out var problem) ? $"{entry.Name} cannot be used. {problem}" : $"{entry.Name} is being prepared from your disc. This is only needed once.";
+        if (verdict.Kind == DiscCheck.Kind.LeftToGame) return TrF($"{entry.Name} needs your disc as a .cue with its .bin files. The launcher cannot look inside a CHD.");
+        return hackProblems.TryGetValue(entry.Id, out var problem) ? TrF($"{entry.Name} cannot be used. {GameText(problem)}") : TrF($"{entry.Name} is being prepared from your disc. This is only needed once.");
     }
 
     private async Task<LauncherToolResult> CopyDisc(LauncherToolContext context)
@@ -78,14 +79,14 @@ public sealed partial class GameAdapter
         var size = files.Sum(file => new FileInfo(file).Length);
         if (await FileQuestions.Save(context.Owner, "Save a copy of your disc", "Discs in one file", "bin", "Breath of Fire IV copy.bin") is not { } target) return LauncherToolResult.Success("Nothing was saved.");
         if (files.Any(file => SamePath(file, target))) return LauncherToolResult.Failure("That is your own disc. Choose another name.");
-        if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(target))!).AvailableFreeSpace < size) return LauncherToolResult.Failure($"There is not enough room there: the copy takes {size / 1000000} MB.");
+        if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(target))!).AvailableFreeSpace < size) return LauncherToolResult.Failure(TrF($"There is not enough room there: the copy takes {size / 1000000} MB."));
         await using (var copy = File.Create(target))
             foreach (var file in files)
             {
                 await using var part = File.OpenRead(file);
                 await part.CopyToAsync(copy, 1 << 20, context.CancellationToken);
             }
-        return LauncherToolResult.Success($"Saved: {target}. Your own disc is as it was.");
+        return LauncherToolResult.Success(TrF($"Saved: {target}. Your own disc is as it was."));
     }
 
     /// <summary>What does not go with the hack being played is greyed out where it stands, and listed under Play.</summary>
@@ -97,14 +98,14 @@ public sealed partial class GameAdapter
         var rows = new HashSet<string>(StringComparer.Ordinal);
         foreach (var option in options.All)
         {
-            var reason = own.Contains(option.Id) ? $"{entry.Name} brings this itself."
-                : option.Clash == "any" || (option.Clash == "translation" && entry.Kind != "hack") || (option.Clash == "hack" && entry.Kind == "hack") ? $"Only for the original English game. You are playing {entry.Name}." : null;
+            var reason = own.Contains(option.Id) ? TrF($"{entry.Name} brings this itself.")
+                : option.Clash == "any" || (option.Clash == "translation" && entry.Kind != "hack") || (option.Clash == "hack" && entry.Kind == "hack") ? TrF($"Only for the original English game. You are playing {entry.Name}.") : null;
             if (reason is null) continue;
             answer.Disable(option.Id, reason);
             // The randomizer's own choices go with it: one word for all of them.
-            if (rows.Add(option.Id) && !option.When.Keys.Any(rows.Contains)) off.Add(option.Row.Label);
+            if (rows.Add(option.Id) && !option.When.Keys.Any(rows.Contains)) off.Add(GameText(option.Row.Label));
         }
-        answer.Note(PlayId, string.Join(' ', new[] { entry.Author.Length > 0 ? $"By {entry.Author}." : "", entry.Note, off.Count == 0 ? "Goes with every option." : $"Off while you play it: {string.Join(", ", off)}.", hackProblems.GetValueOrDefault(entry.Id, "") }.Where(part => part.Length > 0)));
+        answer.Note(PlayId, string.Join(' ', new[] { entry.Author.Length > 0 ? TrF($"By {entry.Author}.") : "", GameText(entry.Note), off.Count == 0 ? Tr("Goes with every option.") : TrF($"Off while you play it: {string.Join(", ", off)}."), GameText(hackProblems.GetValueOrDefault(entry.Id, "")) }.Where(part => part.Length > 0)));
     }
 
     private IEnumerable<LauncherTool> HackTools()
@@ -115,7 +116,7 @@ public sealed partial class GameAdapter
         yield return new("hack.remove", "Remove the hack or translation you chose", "Takes it out of the list and deletes what the launcher made for it. Its saves stay.", context =>
         {
             var values = ReadSettings(context.Profile);
-            if (Playing(values.Values) is not { } entry) return Task.FromResult(LauncherToolResult.Failure($"Choose it under Play on the {HackPage} page first."));
+            if (Playing(values.Values) is not { } entry) return Task.FromResult(LauncherToolResult.Failure("Choose it under Play on the Hacks & languages page first."));
             var folder = CurrentFolder(context.Profile);
             RequireWritable(folder, "removing it");
             var next = new Dictionary<string, JsonElement>(values.Values, StringComparer.Ordinal) { [PlayId] = OptionValue.From(Unchanged) };
@@ -123,7 +124,7 @@ public sealed partial class GameAdapter
             if (Path.GetDirectoryName(Hacks.PackageFolder(folder, entry.Id)) is { } package && Directory.Exists(package)) Directory.Delete(package, recursive: true);
             hacks.Remove(entry.Id);
             PlayChoices.Remove(entry.Id);
-            return Task.FromResult(LauncherToolResult.Success($"{entry.Name} is removed. The original game is chosen again."));
+            return Task.FromResult(LauncherToolResult.Success(TrF($"{entry.Name} is removed. The original game is chosen again.")));
         });
     }
 }

@@ -15,6 +15,7 @@
     <Compile Remove="phone/**" />
     <Compile Include="../*.cs;../hd/*.cs;../windows/*.cs" Exclude="../Program.cs" Link="Launcher/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../options/options.json" LogicalName="options.json" />
+    <EmbeddedResource Include="../languages/*.json" LogicalName="languages/%(Filename).json" />
     <EmbeddedResource Include="../../game.toml" LogicalName="game.toml" />
     <EmbeddedResource Include="../../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />

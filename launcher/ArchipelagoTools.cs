@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Companion.Launcher.Core;
 using Microsoft.Win32;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>
 /// The Archipelago page's tools: find Archipelago, install the game's world (bof4.apworld) into it, write the player YAML
@@ -118,7 +119,7 @@ public static class ArchipelagoTools
     {
         var source = WorldSource(gameFolder);
         if (!File.Exists(source))
-            return new(false, $"This copy of the game has no {Path.Combine("archipelago", WorldFile)}. Download the full release again: the Archipelago world ships with it.");
+            return new(false, TrF($"This copy of the game has no {Path.Combine("archipelago", WorldFile)}. Download the full release again: the Archipelago world ships with it."));
         var custom = Path.Combine(apFolder, "custom_worlds");
         var target = Path.Combine(custom, WorldFile);
         var version = WorldVersion(source);
@@ -128,24 +129,24 @@ public static class ArchipelagoTools
         {
             Directory.CreateDirectory(custom);
             if (File.Exists(target) && File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(source)))
-                message = $"{named} was already installed in Archipelago ({target}). Nothing to change.";
+                message = TrF($"{named} was already installed in Archipelago ({target}). Nothing to change.");
             else
             {
                 var old = File.Exists(target) ? WorldVersion(target) : null;
                 var replaced = File.Exists(target);
                 File.Copy(source, target, overwrite: true);
-                message = $"{named} is installed in Archipelago ({target})."
-                    + (replaced ? old is not null && old != version ? $" It replaced version {old}." : " It replaced the copy that was there." : "")
-                    + " If the Archipelago Launcher is open, close and reopen it so it sees the change.";
+                message = TrF($"{named} is installed in Archipelago ({target}).")
+                    + (replaced ? " " + (old is not null && old != version ? TrF($"It replaced version {old}.") : Tr("It replaced the copy that was there.")) : "")
+                    + " " + Tr("If the Archipelago Launcher is open, close and reopen it so it sees the change.");
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return new(false, $"Could not copy {WorldFile} into {custom}: {error.Message} Close Archipelago if it is running and try again.");
+            return new(false, TrF($"Could not copy {WorldFile} into {custom}: {error.Message} Close Archipelago if it is running and try again."));
         }
         foreach (var shadow in new[] { Path.Combine(apFolder, "worlds", "bof4"), Path.Combine(apFolder, "lib", "worlds", "bof4") })
             if (Directory.Exists(shadow))
-                message += $" Warning: {shadow} is an unpacked copy of the world, and Archipelago uses it instead of {WorldFile}. Delete that folder so the installed version is the one used.";
+                message += " " + TrF($"Warning: {shadow} is an unpacked copy of the world, and Archipelago uses it instead of {WorldFile}. Delete that folder so the installed version is the one used.");
         return new(true, message);
     }
 
@@ -156,12 +157,12 @@ public static class ArchipelagoTools
     public static string? SlotProblem(string slot)
     {
         var name = slot.Trim();
-        if (name.Length == 0) return "Enter your Slot name first: it becomes your name in the room.";
-        if (name.Length > 16) return $"\"{name}\" is {name.Length} characters; Archipelago names are at most 16. Shorten the Slot name.";
-        if (name.Any(ch => ch < ' ' || ch == (char)0x7F)) return "The Slot name holds a control character. Type it again.";
+        if (name.Length == 0) return Tr("Enter your Slot name first: it becomes your name in the room.");
+        if (name.Length > 16) return TrF($"\"{name}\" is {name.Length} characters; Archipelago names are at most 16. Shorten the Slot name.");
+        if (name.Any(ch => ch < ' ' || ch == (char)0x7F)) return Tr("The Slot name holds a control character. Type it again.");
         if (name.IndexOfAny(new[] { '{', '}', '%', '?' }) >= 0)
-            return "Leave { } % and ? out of the Slot name: Archipelago reads them as placeholders and would rename you.";
-        if (name == "Archipelago") return "\"Archipelago\" is reserved by Archipelago. Choose another Slot name.";
+            return Tr("Leave { } % and ? out of the Slot name: Archipelago reads them as placeholders and would rename you.");
+        if (name == "Archipelago") return Tr("\"Archipelago\" is reserved by Archipelago. Choose another Slot name.");
         return null;
     }
 
@@ -234,7 +235,7 @@ public static class ArchipelagoTools
             return new(false, "The Server row should hold only the address, such as archipelago.gg:12345, not a web page link. The room page shows it.");
         if (string.IsNullOrWhiteSpace(slot)) return new(false, "Enter your Slot name first: the name in your player YAML.");
         var uris = ServerUris(host);
-        if (uris.Count == 0) return new(false, $"\"{host.Trim()}\" is not a server address. Enter it as the room page shows it, for example archipelago.gg:12345.");
+        if (uris.Count == 0) return new(false, TrF($"\"{host.Trim()}\" is not a server address. Enter it as the room page shows it, for example archipelago.gg:12345."));
         var where = uris[0].Host + ":" + uris[0].Port;
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -265,15 +266,14 @@ public static class ArchipelagoTools
             {
                 cancel.ThrowIfCancellationRequested();
                 if (deadline.IsCancellationRequested) return TimedOut(where, timeout);
-                return new(false, $"Could not reach a room at {where}. Check the Server (its number after the colon changes when an archipelago.gg room restarts), " +
-                    "that the room is running (an archipelago.gg room goes to sleep when nobody plays: open its room page to wake it), and your internet connection.");
+                return new(false, TrF($"Could not reach a room at {where}. Check the Server (its number after the colon changes when an archipelago.gg room restarts), that the room is running (an archipelago.gg room goes to sleep when nobody plays: open its room page to wake it), and your internet connection."));
             }
 
             string? seed = null;
             while (true)
             {
                 var packets = await ReceiveAsync(socket, deadline.Token).ConfigureAwait(false);
-                if (packets is null) return new(false, $"The server at {where} closed the connection before answering. It may not be an Archipelago room.");
+                if (packets is null) return new(false, TrF($"The server at {where} closed the connection before answering. It may not be an Archipelago room."));
                 using (packets)
                 {
                     if (packets.RootElement.ValueKind != JsonValueKind.Array) continue;
@@ -297,8 +297,8 @@ public static class ArchipelagoTools
                             if (packet.TryGetProperty("slot", out var slotId) && packet.TryGetProperty("slot_info", out var info) && info.ValueKind == JsonValueKind.Object
                                 && info.TryGetProperty(slotId.GetRawText(), out var mine) && mine.TryGetProperty("game", out var g) && g.GetString() is { Length: > 0 } named)
                                 game = named;
-                            return new(true, $"Connected to the room at {where} as {slot.Trim()} ({game})" + (seed is { Length: > 0 } ? $", seed {seed}." : ".")
-                                + " The settings are right: the game connects the same way.");
+                            return new(true, (seed is { Length: > 0 } ? TrF($"Connected to the room at {where} as {slot.Trim()} ({game}), seed {seed}.") : TrF($"Connected to the room at {where} as {slot.Trim()} ({game})."))
+                                + " " + Tr("The settings are right: the game connects the same way."));
                         }
                     }
                 }
@@ -310,7 +310,7 @@ public static class ArchipelagoTools
         }
         catch (Exception error) when (error is WebSocketException or IOException or JsonException)
         {
-            return new(false, $"The connection to {where} broke off: {error.Message}");
+            return new(false, TrF($"The connection to {where} broke off: {error.Message}"));
         }
         finally
         {
@@ -329,18 +329,18 @@ public static class ArchipelagoTools
     }
 
     private static Outcome TimedOut(string where, TimeSpan timeout) =>
-        new(false, $"The server at {where} did not answer within {timeout.TotalSeconds:0} seconds. Check the Server, and that the room is running (an archipelago.gg room goes to sleep when nobody plays: open its room page to wake it).");
+        new(false, TrF($"The server at {where} did not answer within {timeout.TotalSeconds:0} seconds. Check the Server, and that the room is running (an archipelago.gg room goes to sleep when nobody plays: open its room page to wake it)."));
 
     /// <summary>The server's refusal reasons (network protocol.md, ConnectionRefused) in plain words.</summary>
     public static string Refusal(IReadOnlyCollection<string> errors, string slot, string where)
     {
         var parts = new List<string>();
-        if (errors.Contains("InvalidSlot")) parts.Add($"The room has no player named \"{slot}\". The Slot name must match the name in your player YAML exactly, capital letters included.");
-        if (errors.Contains("InvalidGame")) parts.Add($"\"{slot}\" in this room is not a Breath of Fire IV player. Check the Slot name: it may be someone else's.");
-        if (errors.Contains("InvalidPassword")) parts.Add("The password is wrong, or the room needs one and none is set. Enter the room's password in the Password row.");
-        if (errors.Contains("IncompatibleVersion")) parts.Add($"The room's server is a version of Archipelago this game cannot use (the game speaks Archipelago {ApVersion}). Generate and host the room with Archipelago {ApVersion}, or get the game version made for the room's.");
-        if (errors.Contains("InvalidItemsHandling")) parts.Add("The server refused how the test asks for items. Please report this.");
-        if (parts.Count == 0) parts.Add($"The room at {where} refused the connection" + (errors.Count > 0 ? " (" + string.Join(", ", errors) + ")." : "."));
+        if (errors.Contains("InvalidSlot")) parts.Add(TrF($"The room has no player named \"{slot}\". The Slot name must match the name in your player YAML exactly, capital letters included."));
+        if (errors.Contains("InvalidGame")) parts.Add(TrF($"\"{slot}\" in this room is not a Breath of Fire IV player. Check the Slot name: it may be someone else's."));
+        if (errors.Contains("InvalidPassword")) parts.Add(Tr("The password is wrong, or the room needs one and none is set. Enter the room's password in the Password row."));
+        if (errors.Contains("IncompatibleVersion")) parts.Add(TrF($"The room's server is a version of Archipelago this game cannot use (the game speaks Archipelago {ApVersion}). Generate and host the room with Archipelago {ApVersion}, or get the game version made for the room's."));
+        if (errors.Contains("InvalidItemsHandling")) parts.Add(Tr("The server refused how the test asks for items. Please report this."));
+        if (parts.Count == 0) parts.Add(errors.Count > 0 ? TrF($"The room at {where} refused the connection ({string.Join(", ", errors)}).") : TrF($"The room at {where} refused the connection."));
         return string.Join(" ", parts);
     }
 

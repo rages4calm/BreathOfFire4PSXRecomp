@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Companion.Launcher.Core;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>Whether the player's disc is the one this port was made from. The known values come from the repository's game.toml.</summary>
 public sealed class DiscCheck
@@ -45,7 +46,7 @@ public sealed class DiscCheck
     /// <summary>Quick: a whole track is never read here, only looked up.</summary>
     public Verdict Look(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return new(Kind.NotChosen, $"Choose your disc, {Wanted}: {(HostPlatform.Mobile ? "a .chd, or the big .bin (Track 1)" : "the .cue, .bin or .chd file")}.");
+        if (string.IsNullOrWhiteSpace(path)) return new(Kind.NotChosen, HostPlatform.Mobile ? TrF($"Choose your disc, {Wanted}: a .chd, or the big .bin (Track 1).") : TrF($"Choose your disc, {Wanted}: the .cue, .bin or .chd file."));
         if (HostPlatform.Mobile && Path.GetExtension(path).Equals(".cue", StringComparison.OrdinalIgnoreCase) && !Alone(path)) return Wrong("Choose the big .bin (Track 1) itself, or a .chd: the .cue only names the other files, and the app cannot open those through it.");
         try
         {
@@ -59,12 +60,12 @@ public sealed class DiscCheck
             if (cache.Find(track.FilePath, track.Offset, track.Length, FileHashKinds.Sha1) is not { } hashes)
                 return new(Kind.NotChecked, "Your disc has not been checked yet. The first check takes a moment.", disc.Path, track);
             if (sha1s.Contains(hashes.Sha1))
-                return new(Kind.Right, $"Your disc is right: {Wanted}.", disc.Kind == DiscFileKind.Image ? Cue(track.FilePath) : disc.Path);
+                return new(Kind.Right, TrF($"Your disc is right: {Wanted}."), disc.Kind == DiscFileKind.Image ? Cue(track.FilePath) : disc.Path);
             return Wrong("This is the right game, but the copy on this device is not the same as the original disc. It went wrong while copying, or it was changed with a patch. Nothing is wrong with the disc itself: copy it again. A patched copy goes on the page Hacks & languages.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            return Wrong(error is DiscImageException ? error.Message : "Your disc cannot be read: " + error.Message);
+            return Wrong(error is DiscImageException ? error.Message : TrF($"Your disc cannot be read: {error.Message}"));
         }
     }
 
@@ -124,16 +125,21 @@ public sealed class DiscCheck
     {
         if (chd.NeedsParent) return Wrong("This CHD only holds the differences from another CHD. Choose a complete one.");
         if (chd.Tracks.Count == 0) return Wrong("This CHD is not a CD image.");
-        if (!RightLength(chd.Tracks[0].Sectors * DiscImage.RawSector)) return Wrong($"This CHD is not {Wanted}: its first track has another size.");
-        return new(Kind.LeftToGame, $"By its size this is {Wanted}. The launcher cannot look inside a CHD. The game checks it when it starts.", disc.Path);
+        if (!RightLength(chd.Tracks[0].Sectors * DiscImage.RawSector)) return Wrong(TrF($"This CHD is not {Wanted}: its first track has another size."));
+        return new(Kind.LeftToGame, TrF($"By its size this is {Wanted}. The launcher cannot look inside a CHD. The game checks it when it starts."), disc.Path);
     }
 
     private string Other(PlayStationDisc disc)
     {
         var place = disc.Region switch { PlayStationRegion.Europe => "European ", PlayStationRegion.Japan => "Japanese ", PlayStationRegion.Asia => "Asian ", _ => "" };
-        var article = place is "European " or "" ? "a" : place[0] is 'A' ? "an" : "a";
-        return disc.Serial is null ? $"This PlayStation disc has no serial. The game needs {Wanted}, {serial}."
-            : $"This is {article} {place}PlayStation disc, {disc.Serial}. The game needs {Wanted}, {serial}.";
+        return disc.Serial is null ? TrF($"This PlayStation disc has no serial. The game needs {Wanted}, {serial}.")
+            : place switch
+            {
+                "European " => TrF($"This is a European PlayStation disc, {disc.Serial}. The game needs {Wanted}, {serial}."),
+                "Japanese " => TrF($"This is a Japanese PlayStation disc, {disc.Serial}. The game needs {Wanted}, {serial}."),
+                "Asian " => TrF($"This is an Asian PlayStation disc, {disc.Serial}. The game needs {Wanted}, {serial}."),
+                _ => TrF($"This is a PlayStation disc, {disc.Serial}. The game needs {Wanted}, {serial}."),
+            };
     }
 
     /// <summary>Reads the whole track once and remembers the result.</summary>

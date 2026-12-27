@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Companion.Launcher.Core;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>
 /// The game folder that the Linux AppImage made can move to another folder or drive. The copy is complete and has been started
@@ -24,10 +25,10 @@ internal static class MoveGame
     {
         from = Path.TrimEndingDirectorySeparator(Path.GetFullPath(from));
         to = Path.TrimEndingDirectorySeparator(Path.GetFullPath(to));
-        if (!IsGame(from)) throw new InvalidOperationException("The game was not found in " + from + ".");
+        if (!IsGame(from)) throw new InvalidOperationException(TrF($"The game was not found in {from}."));
         if (GameProcess.IsRunning(from)) throw new InvalidOperationException("Close the game first, then move it.");
-        if (Inside(to, from) || Inside(from, to)) throw new InvalidOperationException("Choose a folder outside the one the game is in now: " + from);
-        if (Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any()) throw new InvalidOperationException(to + " is there already and is not empty. Choose another folder.");
+        if (Inside(to, from) || Inside(from, to)) throw new InvalidOperationException(TrF($"Choose a folder outside the one the game is in now: {from}"));
+        if (Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any()) throw new InvalidOperationException(TrF($"{to} is there already and is not empty. Choose another folder."));
         var files = Files(new DirectoryInfo(from)).ToArray();
         var total = files.Sum(file => file.Length);
         var existed = Directory.Exists(to);
@@ -35,7 +36,7 @@ internal static class MoveGame
         {
             Directory.CreateDirectory(to);
             var free = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(to)! : to).AvailableFreeSpace;
-            if (free < total + (50L << 20)) throw new InvalidOperationException($"There is not enough room: the game needs {total >> 20} MB, and {free >> 20} MB are free there.");
+            if (free < total + (50L << 20)) throw new InvalidOperationException(TrF($"There is not enough room: the game needs {total >> 20} MB, and {free >> 20} MB are free there."));
             foreach (var folder in Folders(new DirectoryInfo(from))) Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, folder.FullName)));
             long done = 0;
             foreach (var file in files)
@@ -45,7 +46,7 @@ internal static class MoveGame
                 file.CopyTo(copy);
                 if (new FileInfo(copy).Length != file.Length) throw new IOException(file.Name + " was not copied completely.");
                 done += file.Length;
-                progress?.Report(new($"Copying the game: {done >> 20} of {total >> 20} MB…", total == 0 ? 1 : (double)done / total));
+                progress?.Report(new(TrF($"Copying the game: {done >> 20} of {total >> 20} MB…"), total == 0 ? 1 : (double)done / total));
             }
             // Settings can name a file in the game's own folder by its full path.
             foreach (var file in new DirectoryInfo(to).EnumerateFiles().Where(file => file.Extension is ".toml" or ".ini"))
@@ -64,7 +65,7 @@ internal static class MoveGame
             // Only what this made: the folder was missing or empty.
             try { DeleteTree(new DirectoryInfo(to)); if (existed) Directory.CreateDirectory(to); }
             catch (Exception left) when (left is IOException or UnauthorizedAccessException) { }
-            if (error is IOException or UnauthorizedAccessException) throw new InvalidOperationException("The game could not be copied, and stays where it is. " + error.Message, error);
+            if (error is IOException or UnauthorizedAccessException) throw new InvalidOperationException(TrF($"The game could not be copied, and stays where it is. {error.Message}"), error);
             throw;
         }
     }
@@ -143,7 +144,7 @@ internal static class MoveGame
     private static IEnumerable<FileInfo> Files(DirectoryInfo root)
     {
         foreach (var entry in root.EnumerateFileSystemInfos())
-            if (Link(entry)) throw new InvalidOperationException($"{entry.FullName} is a link to another place. Move the game by hand, or remove the link first.");
+            if (Link(entry)) throw new InvalidOperationException(TrF($"{entry.FullName} is a link to another place. Move the game by hand, or remove the link first."));
             else if (entry is DirectoryInfo folder) foreach (var file in Files(folder)) yield return file;
             else yield return (FileInfo)entry;
     }

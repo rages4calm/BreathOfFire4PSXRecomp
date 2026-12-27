@@ -811,6 +811,25 @@ try
         var look = Look.Theme(Path.Combine(root, "look"));
         Check(File.Exists(look.Logo) && File.Exists(look.HeroImage), "the logo and the picture are in the launcher");
     }
+    // ---- the launcher in other languages
+    {
+        var folder = NewGame("languages");
+        var adapter = Adapter(folder, "languages-data");
+        static string Places(string text) => string.Join(' ', System.Text.RegularExpressions.Regex.Matches(text, @"\{\d[^}]*\}").Select(match => match.Value).Order());
+        foreach (var language in adapter.Definition.Languages)
+        {
+            var missing = adapter.MoreTexts.Where(text => !language.Texts.ContainsKey(text) && !UiLanguages.BuiltIn.Any(own => own.Code == language.Code && own.Texts.ContainsKey(text))).ToArray();
+            Check(missing.Length == 0, $"{language.Name} has the texts written in code: {string.Join(" | ", missing)}");
+            Check(language.Texts.All(text => Places(text.Key) == Places(text.Value)), $"{language.Name} keeps the values in its texts");
+        }
+        Check(adapter.Definition.Languages.Any(language => language.Code == "pt-BR"), "Brazilian Portuguese is built in");
+        try
+        {
+            UiLanguages.Use("pt-BR", adapter.Definition);
+            Check(new LauncherController(adapter).Adapter.CheckReady(adapter.Profiles[0], new Dictionary<string, JsonElement> { [GameAdapter.FolderId] = On(folder), [GameAdapter.DiscId] = On("") }).Summary.StartsWith("Escolha o seu disco"), "what the launcher says is translated");
+        }
+        finally { UiLanguages.Use(UiLanguages.English, adapter.Definition); }
+    }
     // ---- picture and music packs
     {
         var folder = NewGame("packs");
