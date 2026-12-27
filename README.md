@@ -1,5 +1,7 @@
 <h1 align="center"><img src="docs/images/logo.png" alt="Breath of Fire IV Recomp" width="560"></h1>
 
+> **Stuck on a white screen after the Capcom logo, or on black after naming the hero? [Get 0.1.1 or newer](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest).** Both are fixed. Your saves and settings stay.
+
 **Breath of Fire IV** (PlayStation, **American disc**) as a native game for Windows, Linux and Android: fast loading, widescreen up to 48:9, 3D up to 16 times sharper, smooth motion,
 a free camera, save anywhere, rewind, a guide that reads your own game, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a hundred settings, all changed in
 the launcher or **while you play with Esc**. It is built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
