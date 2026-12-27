@@ -216,8 +216,19 @@ void stretch(const Piece *from, const Piece *to, int margin, int left = 0, int r
     for (const Piece *p = from; p <= to; p++) {
         if (moved(*p)) continue;
         for (int c = 0; c < p->corners; c++) move(*p, c, 160 + (int)std::lround((p->x[c] - 160) * by));
-        if (!kept(p->at)) bof4_halves(p->at, p->packet);
+        if (kept(p->at)) continue;
+        bof4_within_reach(p->at, margin);
+        bof4_halves(p->at, p->packet);
     }
+}
+
+/* A painting larger than a page of the video memory is two pieces or more side by side, and each may have colours of its own: the last of them. */
+const Piece *painting(const Piece *from, const Piece *last) {
+    if (from->sprite()) return nullptr;
+    const Piece *to = from;
+    while (to < last && to[1].level() && to[1].y[0] == from->y[0] && to[1].y[2] == from->y[2] && !((to[1].code ^ from->code) & 2)) to++;
+    const Group all(from, to);
+    return to > from && all.across() && std::abs(all.area / ((double)(all.right - all.left) * (all.bottom - all.top)) - 1) < 0.002 ? to : nullptr;
 }
 
 /* Pieces of our own, drawn right after a packet of the game: in the room the game makes its pieces in, while there is some left. */
@@ -283,7 +294,7 @@ bool go_on(const Piece *from, const Piece *to, int margin) {
             uint32_t w[9];
             for (int i = 0; i < 9; i++) w[i] = word(*p, i);
             for (int c = 0; c < 4; c++) w[1 + 2 * c] = point(x + p->x[c] - p->x[0], p->y[c]);
-            room.add({w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8]});
+            if (const uint32_t at = room.add({w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8]})) bof4_within_reach(at + 4, margin);
         };
         for (int x = left - width; x + width > -margin; x -= width) put(x);
         for (int x = right; x < 320 + margin; x += width) put(x);
@@ -344,6 +355,7 @@ void bof4_spells_send(uint32_t list, int place) {
             to = p->level() ? row(p, g.last) : p;
             if (!p->level() || (!p->sprite() && go_on(p, to, margin))) continue;
             const Piece *end = background(Group(p, to)), *solid = p;
+            if (!end && (end = painting(p, g.last))) to = end;
             if (!end && p->code & 2 && to < g.last && to[1].level() && to[1].colours() == p->colours()) {
                 /* The air around a planet is see-through and drawn before it. */
                 const Piece *next_to = row(to + 1, g.last), *planet = background(Group(to + 1, next_to));

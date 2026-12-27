@@ -341,7 +341,7 @@ void widen_row(uint32_t from, uint32_t to, int margin) {
         for (int i = 4; i < 40; i += 4) psx_mod_write_word(to + i, psx_mod_read_word(from + i));
         for (int i = 0; i < 4; i++) psx_mod_write_half(to + 8 + 8 * i, (uint16_t)(corner(from, i) + on));
     }
-    if (width(to) < width(from) && corner(from, 0) == 0 && psx_mod_read_word(to + 12) != psx_mod_read_word(from + 12)) return;       /* one picture, larger than a page: see bof4_spells.cpp */
+    if (width(to) < width(from) && (s_fight || corner(from, 0) == 0) && psx_mod_read_word(to + 12) != psx_mod_read_word(from + 12)) return;       /* one picture, larger than a page: see bof4_spells.cpp */
     for (const auto &[at, way] : {std::pair<uint32_t, int>{from, -1}, {to, 1}}) {
         const int upper = way * (corner(at, 1) - corner(at, 0)), lower = way * (corner(at, 3) - corner(at, 2));
         if (upper * way <= 0) return;
@@ -350,6 +350,7 @@ void widen_row(uint32_t from, uint32_t to, int margin) {
             for (int i = 0; i < 9; i++) word[i] = psx_mod_read_word(at + 4 + 4 * i);
             for (int i = 0; i < 4; i++) word[1 + 2 * i] = (word[1 + 2 * i] & 0xFFFF0000) | (uint16_t)(corner(at, i) + k * (i < 2 ? upper : lower));
             if (!room.add({word[0], word[1], word[2], word[3], word[4], word[5], word[6], word[7], word[8]})) return;
+            bof4_within_reach(room.last + 4, margin);
         }
     }
 }
@@ -549,6 +550,25 @@ void bof4_halves(uint32_t at, uint32_t packet) {
     Room room(packet);
     if (!room.add(right)) return;
     for (uint32_t i = 0; i < left.size(); i++) psx_mod_write_word(at + 4 * i, left[i]);
+}
+
+/* The graphics chip knows no place beyond 1023 and leaves out a piece that reaches there. So such a piece ends sooner, but outside of what is seen:
+ * at one of its eighths, because smooth motion knows it by the part of the painting it shows. at: its first word. */
+void bof4_within_reach(uint32_t at, int margin) {
+    const uint32_t code = psx_mod_read_byte(at + 3), step = code & 0x10 ? 12 : 8;
+    if (code >> 5 != 1 || !(code & 8) || !(code & 4)) return;
+    const auto x = [&](int c) { return half(at + 4 + step * c); };
+    const auto u = [&](int c) { return (int)psx_mod_read_byte(at + 8 + step * c); };
+    const int left = x(0), wide = x(1) - left, first = u(0), dots = u(1) - first;
+    if ((left >= -1023 && left + wide <= 1023) || wide < 8 || std::abs(dots) < 8 || x(2) != left || x(3) != x(1) || u(2) != first || u(3) != u(1)) return;
+    int from = 0, to = 8;
+    while (to > 1 && left + wide * (to - 1) / 8 >= 320 + margin) to--;
+    while (from < to - 1 && left + wide * (from + 1) / 8 <= -margin) from++;
+    for (int c = 0; c < 4; c++) {
+        const int part = c & 1 ? to : from;
+        psx_mod_write_half(at + 4 + step * c, (uint16_t)(left + wide * part / 8));
+        psx_mod_write_byte(at + 8 + step * c, (uint8_t)(first + dots * part / 8));
+    }
 }
 
 void bof4_picture_send(uint32_t list) {
