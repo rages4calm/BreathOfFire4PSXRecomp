@@ -18,7 +18,7 @@
 namespace {
 
 constexpr uint32_t kCountStep = 0x801D728C, kLeader = 0x801172AF;    /* somebody took a step; 1 when that means a battle. Who leads */
-constexpr uint32_t kDash = 0x801D930C, kDashButton = 0x80116D8C, kHolds = 0xE6;    /* (who): does this step go fast; which button that is; what this one holds */
+constexpr uint32_t kDash = 0x801D930C, kDashButton = 0x80116D8C, kHolds = 0xE6, kHow = 0xD4, kLeads = 0x801172AF;    /* (who): does this step go fast; which button that is; what this one holds; how they go; who leads */
 constexpr uint32_t kWon = 0x801CCA50, kFade = 0x8011C99E;        /* a won battle: waits until the fade is over (4), then counts once */
 constexpr uint32_t kExp = 0x8011DF48, kZenny = 0x8011DF4C;       /* what the battle gives */
 constexpr uint32_t kShare = 0x801CDDB0, kShares = 0x801C8390;    /* shares the experience out; one word for each of six places */
@@ -80,14 +80,17 @@ int count_step(CPUState *cpu) {
     return 1;
 }
 
-/* Always running: the button means the opposite. Where nobody can run, that stays so. */
+/* Always running: the button means the opposite. Where nobody can run, that stays so. Only for the one who leads: the others run when
+ * the game finds that they fell behind, and it presses the button for them. Twice as fast: the game has such a step, two ticks to a
+ * square, for somebody who is very far behind; +0xD4, bit 3 asks for it. */
 int dash(CPUState *cpu) {
     if (!s_run.now()) return 0;
     const uint32_t at = cpu->gpr[4] + kHolds;
     const uint8_t holds = psx_mod_read_byte(at);
-    psx_mod_write_byte(at, holds ^ psx_mod_read_byte(kDashButton));
+    if (psx_mod_read_byte(cpu->gpr[4] + 1) == psx_mod_read_byte(kLeads)) psx_mod_write_byte(at, holds ^ psx_mod_read_byte(kDashButton));
     func_override_call_original(cpu);
     psx_mod_write_byte(at, holds);
+    if (const uint32_t how = at - kHolds + kHow; s_run.now() == 2 && cpu->gpr[2] & 0xFF) psx_mod_write_half(how, psx_mod_read_half(how) | 8);
     return 1;
 }
 
@@ -100,7 +103,7 @@ int won(CPUState *) {
     return 0;
 }
 
-/* Whoever is down gets what they would have as one of those standing. Not when one alone takes it all, which a piece of
+/* Whoever is down gets what they would have as one of those standing, or half of it. Not when one alone takes it all, which a piece of
  * equipment can do. */
 void teach_the_fallen() {
     const int members = std::min<int>(psx_mod_read_byte(kMembers), 6);
@@ -122,7 +125,7 @@ void teach_the_fallen() {
     }
     if (!weight) return;
     for (int i = 0; i < members; i++)
-        if (who[i].down) psx_mod_write_word(kShares + 4 * i, share * less(who[i].level) / weight);
+        if (who[i].down) psx_mod_write_word(kShares + 4 * i, share * less(who[i].level) / weight / (s_fallen.now() == 1 ? 2 : 1));
 }
 
 /* The shares are worked out from what the battle gives as shipped and multiplied afterwards: the game's own sum has no room

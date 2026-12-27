@@ -236,7 +236,7 @@ uint16_t walk(const Pointer &p) {
     if (half(kMap) == kWorld) return std::fabs(dx) > std::fabs(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP);
     if (std::fabs(dx) > far * 0.38f) buttons |= dx > 0 ? RIGHT : LEFT;
     if (std::fabs(dy) > far * 0.38f) buttons |= dy > 0 ? DOWN : UP;
-    if ((far > 60) != (s_run.now() == 1)) buttons |= button(DASH);
+    if ((far > 60) != (s_run.now() != 0)) buttons |= button(DASH);
     return buttons;
 }
 

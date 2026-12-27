@@ -11,10 +11,10 @@ Not released yet. The first version, for Windows and Linux, and an Android app t
 - **HD pictures** with four times the detail, made on your PC from your own disc. They stay while a spell darkens the place or a scene fades. Windows and Linux only.
 - **Sunlight and shadows, living grass and water, wind in the trees:** three switches of their own, for places under the open sky. They need a good graphics card. Not on Android.
 - **Camera:** turn it freely with the right stick, and see through walls that hide you.
-- **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, running without holding the button, skipping the opening, clearer descriptions, a bag that sorts itself, yes and back buttons the way you like them, less flashing, and filters for people who see colours differently.
+- **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, running without holding the button and twice as fast, quick transitions where a button ends battle messages and the night at an inn, skipping the opening, clearer descriptions, a bag that sorts itself, yes and back buttons the way you like them, less flashing, and filters for people who see colours differently.
 - **Mouse:** point and click in the menus, in shops and in battle; walk, talk and turn the camera with it. New, and only tried with a simulated mouse.
 - **Easier, if you want:** fewer random battles, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit.
-- **Guide** that reads your own game: game points, dragons, masters and chests. It can tell you how many chests a place still has. Hints for the small games, five of which can play themselves.
+- **Guide** that reads your own game: game points, dragons, masters and chests. It can tell you how many chests a place still has, or only where they are gone for good later. Hints for the small games, five of which can play themselves.
 - **Read aloud** by a voice of your computer, and captions.
 - **Your own music and pictures:** music packs with a jukebox of all 96 songs, and picture packs.
 - **Lifetime numbers** of each save and of everything you play, and a **speedrun timer** with splits.

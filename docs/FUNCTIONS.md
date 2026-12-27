@@ -174,6 +174,9 @@ their scripts at once; they wait for each other through one shared step number.
 The step number is compared for equality (`801DCEBC`). Whoever comes to an `18 n` after somebody else has counted on from n waits for ever. In the game
 as sold the people who talk take long enough; with faster text they don't, so then `src/bof4_comfort.cpp` lets a script go on that came late.
 
+How fast somebody goes is their +0x4F: `80174954` has the ticks for a square, 32, 16, 8 (3: walks), 4 (4: runs) and 2 (5: catches up). `801D930C` says
+whether a step is a run; bit 3 of +0xD4 makes that run a 5 **(ours)**.
+
 To see a scene without playing up to it, go to its map and give the command that starts it, `49 n` or the map's own `0F n`:
 write it to free memory, for example `0x801F8200`, and point the script of any person there to it.
 
@@ -410,7 +413,8 @@ last two are written only when a combo ends (in `BATTLE/BTLMOVE.EMI`), so they s
 | Function | What | Seen in |
 |---|---|---|
 | `801AF694`, `801AF6FC` | a shop: copies its list of goods, looks up a price. Which shop is at `8011A909`; the 41 lists of 32 bytes are at `801AF9A8` **(ours)** | shop only |
-| `80195210`, `801E25E0` | an inn: everyone healthy again; waiting for the answer to a question | inn |
+| `80195210`, `801E25E0` | an inn: everyone healthy again; one tick of the night, in the tent too: at +1 of its record 2 while the melody plays. `8011B697` is 2 for a night the story sends **(ours)** | inn, tent |
+| `8013CD80`, `8011CCD4` | the player of melodies and speech from the disc: one tick; its record, +1 what it does (3 plays), +8 the sector where it ends **(ours)** | inn, scenes |
 | `801F1428` | Sarai: offers to the man who sells what he knows | broker only |
 | `801F0F7C` | Sandflier Valley: is something buried under this shovel? The list of places and finds is in the code **(ours)** | dig only |
 | `801F0E54`, `801F0F94` | the woods by Kyria: an apple on a stump brings a beast that leaves a trail; the first waits for the beast, the second lights up its tracks one after the other **(ours)** | stump; trail |
@@ -521,6 +525,9 @@ In battle `80140B2C` says everything. Who called it tells what it is: `801C36D0`
 
 A button's name is never written out: a text always shows the sign out of the font, at 1002, 182 in video memory, circle,
 cross, triangle and square in a row, three words wide and 11 high. The world map's help has signs of its own **(ours)**.
+
+`801C35CC` shows the first of four messages in a battle: at `8011DFD8`, 8 bytes each, the text (-1: none) and the steps it still stands (45 as a rule,
+-1: until something else takes it away). While one is up, bit 1 of `8011DEE7` makes the battle wait **(ours)**.
 
 ## Menus
 

@@ -63,7 +63,7 @@ uint16_t bof4_touch_pad() {
     const int state = now_doing();
     const bool walking = state == FIELD || state == WORLD || state == TWO_GROUPS;
     s_state = state;
-    s_run = bof4_option_index("comfort.run") == 1 ? 2 : 1;
+    s_run = bof4_option_index("comfort.run") ? 2 : 1;
     const Uint64 now = SDL_GetTicks(), before = s_seen.exchange(now);
     bof4_speed_step();
     const uint32_t tapped = s_tapped.exchange(0), t = s_pressed | (now - before < 250 ? tapped : 0);     /* not one from before a movie */
