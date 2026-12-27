@@ -724,6 +724,13 @@ of water, always 320 wide; some put a sky together from sprites, once or side by
 turns, `0x80024000` and `0x8002D000`, and `0x80116CF4` + 4 for each layer points to the last one so far. In wide pictures the
 port makes the first kind wider and repeats or enlarges the sky, before the list is drawn **(ours)**.
 
+Some pictures are made from the picture before. `8018FEC4` draws the turn into a fight: two quads that show the last picture
+again, turned a little more each time and in one colour (`8011DED9`: bit 1 the enemies are first, red; bit 0 the party is,
+green; otherwise blue). Seven spells (files `MAGIC002`, `032`, `043`, `083`, `205`, `209`, and one more in `SCE00`) lay 24
+columns of 16 dots of the last picture over the new one for their glow; the last four columns are beyond the screen and show
+whatever lies there in memory. In wide pictures the sides of the first sink into the same colour, and the tiles of the
+second are carried on into the sides **(ours)**.
+
 Colours: `80036000` has 32 rows of 256, which go to rows 240 to 255 and 496 to 511 of video memory. The map's pieces use
 whole rows. Rows 501 to 503 are always empty **(ours)**.
 

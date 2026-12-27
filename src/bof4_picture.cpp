@@ -4,6 +4,7 @@
  * tiles, models and people out there. What is left is here: how much of the map the game looks at in the first place. Without
  * a wide picture nothing here does anything. Where the window of tiles is kept is from the documentation of bof4-recomp. */
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -19,6 +20,8 @@
 
 namespace {
 
+enum { GOING = 1 };
+constexpr uint32_t kMode = 0x80114850;
 constexpr uint32_t kCamera = 0x80138168;               /* +0x7C how far the view reaches to the front and back, +0x7E to the sides */
 constexpr double kRound = 6.283185307179586 / 0x1000;  /* one of the game's angles */
 constexpr uint32_t kScratch = 0x1F800000;
@@ -29,13 +32,15 @@ constexpr uint32_t kSlanted = 0x80143654, kStraight = 0x801437E4;      /* list t
 constexpr uint32_t kAddRun = 0x801434D4;               /* one row of tiles: x from, x to, z, x again, z again */
 constexpr uint32_t kDrawTiles = 0x80143930, kModelReach = 0x80145B30, kLayer = 0x80143304;
 
-unsigned s_step = 1, s_drawn;                            /* game steps so far; the one in which a map was last drawn, 0: never */
+unsigned s_sent = 2, s_drawn;                            /* pictures so far; the one in which a map was last drawn */
+bool s_turning;                                        /* a fight begins, and its map is not there yet */
 
 /* Only maps get the wide view (battles are fought on them): the title, the menus and the movies are made for 4:3. */
-int map_on_screen(void) { return s_drawn && s_step - s_drawn <= 8; }
+int map_on_screen(void) { return s_sent - s_drawn <= 2; }
 
 int layer(CPUState *) {
-    s_drawn = s_step;
+    s_drawn = s_sent;
+    s_turning = false;
     return 0;
 }
 
@@ -189,9 +194,31 @@ struct Piece { uint32_t at, page, window; int x, y, w, h; };
 std::vector<uint32_t> s_backdrop;                          /* the packets of that layer in this picture */
 uint32_t s_after[2];                                       /* how the last sprite of the sky left the drawing mode */
 
+/* The glow of some spells: tiles of 16 dots that take their picture from the screen itself, the one before this. They go on beyond
+ * its right edge, where video memory holds something else. Those are left out, and the ones at both edges are made such that the
+ * toolkit carries them on into the sides. */
+uint32_t s_mode[256];                                      /* the drawing mode of each layer */
+
+int glow(CPUState *cpu, uint32_t at, uint32_t mode) {
+    const int x = half(at + 8);
+    if ((mode >> 7 & 3) != 2 || (int)(mode & 0xF) * 64 + psx_mod_read_byte(at + 12) - x) return 0;       /* the same place of the screen */
+    if (x >= 320) return 1;
+    if (x > 0 && x + 16 < 320) return 0;
+    psx_mod_write_byte(at + 3, 4);
+    psx_mod_write_byte(at + 7, 0x64 | (psx_mod_read_byte(at + 7) & 3));
+    psx_mod_write_word(at + 16, 16 << 16 | 16);
+    cpu->gpr[5] += 4;                                  /* one word more than the game made room for */
+    func_override_call_original(cpu);
+    psx_mod_tag_feedback_rect(at);
+    return 1;
+}
+
 int add_piece(CPUState *cpu) {
-    if ((cpu->gpr[4] & 0xFF) != kBackdrop || psx_mod_widescreen_view_x_margin() <= 0) return 0;
-    const uint32_t at = psx_mod_read_word(kPacket);
+    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
+    const uint32_t at = psx_mod_read_word(kPacket), layer = cpu->gpr[4] & 0xFF;
+    if (const uint8_t code = psx_mod_read_byte(at + 7); code == 0xE1) s_mode[layer] = psx_mod_read_word(at + 4);
+    else if (code >> 2 == 0x7C >> 2 && cpu->gpr[5] == 16) return glow(cpu, at, s_mode[layer]);
+    if (layer != kBackdrop) return 0;
     if (!s_backdrop.empty() && at <= s_backdrop.back()) s_backdrop.clear();     /* a new picture, or the last one found no room */
     if (s_backdrop.size() < 512) s_backdrop.push_back(at);
     return 0;
@@ -280,10 +307,30 @@ void widen_sky(const std::vector<Piece> &sky, int margin) {
     }
 }
 
+/* A fight begins: the last picture turns away into one colour, each made from the one before. That works for the old picture only,
+ * so the sides stay as they are and sink into the same colour. */
+constexpr uint32_t kSwirl = 0x8018FEC4, kSwirlIs[] = {0x27BDFF70, 0xAFB10074, 0x00808821, 0x00002821}, kFirst = 0x8011DED9, kLast = 0x80116CF4;
+
+int swirl(CPUState *cpu) {
+    const int margin = psx_mod_widescreen_view_x_margin();
+    if (margin <= 0) return 0;
+    s_turning = true;
+    func_override_call_original(cpu);
+    const uint8_t who = psx_mod_read_byte(kFirst);         /* bit 1: they are first, red; bit 0: the party is, green; none: blue */
+    const uint32_t kept = who & 2 ? 0 : who & 1 ? 8 : 16, dark = 0x2A000000 | (0x383838 & ~(0xFFu << kept)) | 8u << kept;
+    Room room(0x80000000 | psx_mod_read_word(kLast));
+    if (room.add({0xE1000040}))                            /* taken away from what is there */
+        for (const auto &[x, y, x2] : {std::array<int, 3>{-margin, 0, 0}, {319, 0, 320 + margin}, {0, 239, 319}})      /* the game forgets its last column and line */
+            if (!room.add({dark, point(x, y), point(x2, y), point(x, 240), point(x2, 240)})) break;
+    psx_mod_write_word(kLast, room.last);
+    return 1;
+}
+
 struct Register {
     Register() {
         func_override_add("bof4.picture.backdrop", kAddPiece, add_piece, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.rim", kRim, rim, kRimIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.picture.swirl", kSwirl, swirl, kSwirlIs, 4, FO_CREDIT_SELF);
         func_override_add("bof4.picture.layer", kLayer, layer, FO_CREDIT_SELF);
         func_override_add("bof4.picture.slanted", kSlanted, slanted, FO_CREDIT_SELF);
         func_override_add("bof4.picture.straight", kStraight, straight, FO_CREDIT_SELF);
@@ -295,6 +342,7 @@ struct Register {
 }  // namespace
 
 void bof4_picture_send(void) {
+    if (++s_sent - s_drawn < 4 && (s_turning || psx_mod_read_half(kMode) == GOING)) s_drawn = s_sent - 1;      /* on the way to the next map */
     const int margin = psx_mod_widescreen_view_x_margin();
     if (margin > 0 && map_on_screen() && !s_backdrop.empty()) {
         std::vector<Piece> sky;
@@ -330,7 +378,6 @@ void bof4_picture_send(void) {
 void bof4_picture_step(void) {
     static unsigned seen = ~0u;
     static char now[8] = "4:3";
-    if (!++s_step) s_step = 1;
     psx_mod_set_world_scene_predicate(map_on_screen);
     if (seen == bof4_options_generation) return;
     seen = bof4_options_generation;
