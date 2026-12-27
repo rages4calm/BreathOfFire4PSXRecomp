@@ -183,11 +183,20 @@ bool usable(const Bof4Option &o) {
     const std::string all = std::string("|") + o.when_values + "|";
     return all.find("|" + value_of(*other) + "|") != std::string::npos;
 }
+/* "Stretched" is the toolkit's own setting. bof4.ini is what counts, so it follows at the start and after every change. */
+void stretch() {
+    if (!m.host || !m.host->setting_get || !m.host->setting_set || !m.host->setting_reset) return;
+    char text[64] = "";
+    const bool now = m.host->setting_get("video.base_aspect", text, sizeof text) && !std::strcmp(text, "16:9"), want = !std::strcmp(bof4_option_get("picture.shape"), "stretch");
+    if (want && !now) m.host->setting_set("video.base_aspect", "16:9");
+    else if (!want && now) m.host->setting_reset("video.base_aspect");
+}
 void set_value(const Bof4Option &o, const std::string &value) {
     if (o.own) {
         const int done = bof4_option_set(o.id, value.c_str());
         if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
         if (!std::strcmp(o.id, "archipelago.enabled") || !std::strcmp(o.id, "sound.delay")) { m.restart = true; m.note = "Starts working after a restart."; }
+        if (!std::strcmp(o.id, "picture.shape")) stretch();
         if (done == 2) m.note = "Not saved: bof4.ini is in use or write-protected.";
         return;
     }
@@ -1374,7 +1383,8 @@ void shape_window() {
 #if !defined(__ANDROID__)
     static int num = 4, den = 3;                       /* the last picture's */
     int n = 0, d = 0;
-    if (!m.window || !m.host || std::sscanf(bof4_option_get("picture.shape"), "%d:%d", &n, &d) != 2 || n <= 0 || d <= 0 || n * den == d * num) return;
+    const char *shape = bof4_option_get("picture.shape");
+    if (!m.window || !m.host || std::sscanf(std::strcmp(shape, "stretch") ? shape : "16:9", "%d:%d", &n, &d) != 2 || n <= 0 || d <= 0 || n * den == d * num) return;
     if (SDL_GetWindowFlags(m.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) return;      /* when it is a window again */
     int x = 0, y = 0, w = 0, h = 0, title = 0;
     SDL_GetWindowPosition(m.window, &x, &y);
@@ -1405,6 +1415,7 @@ int on_attach(void *, void *window, void *gl, const PsxMenuHost *host) {
     m.window = static_cast<SDL_Window *>(window);
     m.host = host;
     m.dirty = m.ready = true;
+    stretch();
     shape_window();
     listen();
     return 1;

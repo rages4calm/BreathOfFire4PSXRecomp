@@ -8,7 +8,7 @@
 
 ## In so far
 
-- **Widescreen** up to 32:9 that shows more of every map and battle, sharper 3D that doesn't wobble, people included, and smooth motion at 60 pictures a second
+- **Widescreen** up to 48:9 that shows more of every map and battle, sharper 3D that doesn't wobble, people included, and smooth motion at 60 pictures a second
 - **Free camera** on the right stick, and walls that turn see-through where they hide you
 - **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, running without holding the button, skipping the opening, traveling with Shift from the start, clearer descriptions of weapons and armor, a bag that sorts itself, and the yes and back buttons the way you like them, with matching pictures
 - **Mouse:** point and click in every menu, in battle and on the map
@@ -19,6 +19,7 @@
 - **Read aloud** by a voice of your computer, and captions: [docs/READ_ALOUD.md](docs/READ_ALOUD.md)
 - **Music packs** from your own files, and a jukebox with all 96 songs in the settings menu: [docs/MUSIC.md](docs/MUSIC.md)
 - **Lifetime numbers** and a **speedrun timer** with splits: [docs/STATS.md](docs/STATS.md)
+- **HD pictures:** people, monsters, places, faces and menus with four times the detail, made on your PC from your own disc: [docs/HD.md](docs/HD.md)
 - **Picture packs** from your own files, and collecting the game's pictures to make one: [docs/PICTURES.md](docs/PICTURES.md)
 - **RetroAchievements** in Casual mode, new and not yet proven with a real unlock:
   [docs/RETROACHIEVEMENTS.md](docs/RETROACHIEVEMENTS.md)
@@ -67,6 +68,7 @@ The launcher is a separate program in [launcher](launcher), for .NET 8: `dotnet 
 - [dr_libs](https://github.com/mackron/dr_libs) by David Reid and [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett: reading the sound files of music packs
 - [rcheevos](https://github.com/RetroAchievements/rcheevos) by RetroAchievements: the official library behind the achievements
 - [Archipelago](https://archipelago.gg) and its contributors: the multiworld randomizer
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) by Xintao Wang and others, with [ncnn](https://github.com/Tencent/ncnn) by Tencent: enlarging the pictures for HD pictures
 - navarchos, Ratty and FlamePurge, whose hacks showed how the cut content can come back
 - Naro, Ioev, navarchos and Twisted Phoenix, whose hacks and translation the launcher knows by name. None of them is included: you bring the file
 

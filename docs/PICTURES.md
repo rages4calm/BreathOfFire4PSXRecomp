@@ -14,8 +14,6 @@ pictures/
 3. Copy a picture to `replacements`, keep its name, and paint over it. It may be larger, for example 4 times as wide and high. Keep what is see-through see-through.
 4. Turn Collect pictures off. Your pictures show from the next place you enter.
 
-Smooth motion is off while a pack is on.
-
 The name of a file tells the game which picture and which colours it stands for. Someone who appears in two colours therefore has two files, which also means a pack can simply give people other colours.
 
 **To share it:** zip the folder with `replacements`, without `dumps`: those are the game's own pictures, and yours to look at only. Players add the zip in the launcher, on the Packs page, or unpack it into `pictures`.

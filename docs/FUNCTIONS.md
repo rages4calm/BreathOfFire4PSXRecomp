@@ -781,6 +781,29 @@ A step of the game begins at `8013A15C`, right after the wait for the picture. I
 the PlayStation's time, so for more than twice the speed the port lets the console run faster during a step, and only then
 **(ours)**.
 
+## Picture files **(ours)**
+
+An `.EMI` begins with the number of its parts, then from +0x10 on 16 bytes for each: size, address, two unused, kind. The parts follow
+from 0x800 on, each at a multiple of 2,048. What a part is:
+
+- **Kind 3: pictures**, in squares of 32 words by 32 rows. The address says where in video memory: bits 24 to 29 how far right (times 32
+  words), bits 16 to 20 how far down (times 32), bits 8 to 13 how many squares side by side.
+- **Kind 0 at `0x80036000` + 0x200 n: colours** for row 240 + n, sixteen sets of 16 or one of 256; from `0x80038000` on for row 496 + n.
+- **Kind 0 at `0x80069800`**: the map. +0xE4 32 pages (bit 7: 256 colours), +0x104 their 32 colours.
+- **Kind 0 at `0x8004E000`: who is there**: how many, then 8 bytes each: number, first set of colours, 256 colours or 16, page, first row.
+- **Kind 0 at `0x8003E000`: their movements**: frames of pieces of 7 bytes: x, y, u, v, width, height, mirrored.
+
+People come packed; `8013B57C` puts them in line: width, height, how (0 plain, 1 five bits a dot, unpacked by `8013B30C`, 2 Lempel-Ziv with a
+window of 512 bytes, `8013B404`). Those of the party are in `PLAYER` and `BPLAYER`.
+
+The letters are at (960, 0): cells of 8 by 8 from row 0, 56 and 224 on, of 8 by 12 from row 64 and 112 on, icons of 12 by 12 from row 232 on, with
+the colours of row 240. Windows, words of the menus and faces are at (832, 0), colours in rows 241 and 511; six files bring different ones
+(`BTLEND`, `AB000_00`, `CAMP`, `MSHOP`, `LOT_SHOP`, `SGAMEN`). What lies behind the menus is at (320, 0), 256 colours, row 254: a quarter of a picture, in pieces.
+`ART00` to `ART13` are drawings of 256 by 192.
+
+A picture is a chain from the top of one of two tables of 1,024 layers (`0x80114A90`, `0x80115B14`). Behind the last packet of a picture
+the memory still holds packets of the pictures before, even of other maps: only what the chain leads to is drawn.
+
 ## Memory
 
 | Address | What |

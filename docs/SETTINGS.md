@@ -22,7 +22,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Picture shape | **Original (4:3)** · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
+| Picture shape | **Original (4:3)** · Original, stretched (16:9) · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Three screens (48:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
 | Smooth motion | **Original (30)** · Smooth (60) | The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always. |
 | Free camera | **Off** · On | The right stick turns and tilts the view while you walk about. L1 and R1 turn it as before and put it straight again. Some rooms can only be seen from one side. |
 | Compass | **In the corner** · Farther in · Hidden | The one that shows which way you look. In a wide picture it moves to the corner, or stays where the corner of the old picture was. |
@@ -33,7 +33,8 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
 | Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
 | Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
-| Texture filter | **Original pixels** · Smooth · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
+| Texture filter | **Original pixels** · Smooth · Smooth, ground only · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
+| HD pictures | **Off** · On | People, monsters, places, faces, menus and letters with four times the detail, made from your own disc. They have to be made once, in the Companion: Picture, Make the HD pictures. Turned on while you play, they show from the next place you enter. A picture pack you chose is used instead. |
 | Dithering | **Original** · Fine · Off | The fine dot pattern the PlayStation used to hide colour steps. |
 | Movie filter | **Original pixels** · Smooth · Sharp · Bicubic | Smooths the movies, which are smaller than the screen. |
 
@@ -87,7 +88,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Guide | **Off** · In this menu · Also tell me | A page in this menu that reads your game: your game points, which dragons and masters you have, where the others are and what they ask for. It can also tell you when a master has something new to teach. |
 | Lifetime numbers | **Off** · On | Counts battles, enemies, steps, fish and more, for each save and for all you ever play. A page in the settings menu shows them. |
 | Speedrun timer | **Off** · Real time · Game time · Both | Times a run and splits at each fight of the story. Real time is the clock on the wall, game time counts the console's own frames. |
-| Timer starts with | **A new game** · Any save | Loading a save during a run goes on with it. A save state, rewinding or anything on the page Cheats makes a run practice: it still times but sets no record. |
+| Timer starts with | **A new game** · Any save | Loading a save during a run goes on with it. A save state, rewinding or anything on the page Cheats, Shift from the start or lessons from the Guide makes a run practice: it still times but sets no record. |
 | Splits | **All story fights** · My own list | Every fight of the story in any order, or your own list from "speedrun", beside the game. An example is written there when the timer is first turned on. |
 | Timer on the picture | **Top right** · Top left · Bottom right · Bottom left · Hidden | Where the clock stands. The settings menu shows the run either way. |
 | Small games | **Say nothing** · Tell me how · Play themselves | The games within the game, such as the crane, the raft or the tavern in Sarai. Says in a few words how each one is done when it begins. The tavern, the broker, the wheel at the Dam, the crane and the contest on the mast can also play themselves. |
@@ -156,7 +157,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Picture pack | what is there on your computer | New pictures for people, places and menus. Each folder in "pictures", beside the game, is one pack. A change shows from the next place you enter. Smooth motion is off while a pack is on. |
+| Picture pack | what is there on your computer | New pictures for people, places and menus. Each folder in "pictures", beside the game, is one pack. A change shows from the next place you enter. |
 | Collect pictures | **Off** · On | For making a pack: every picture you come across is saved in "dumps" in the pack's folder, or in "pictures/My pack". |
 | Music pack | what is there on your computer | Other recordings in place of the game's music. Each folder in "music", beside the game, is one pack. Songs a pack does not have are played by the game. |
 
