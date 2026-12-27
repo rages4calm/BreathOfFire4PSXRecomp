@@ -784,7 +784,70 @@ whole rows. Rows 501 to 503 are always empty **(ours)**.
 
 A step of the game begins at `8013A15C`, right after the wait for the picture. In a battle it needs most of a screen blank of
 the PlayStation's time, so for more than twice the speed the port lets the console run faster during a step, and only then
-**(ours)**.
+**(ours)**. A wide picture sends up to three times as many pieces, and in large places the game then managed only 20 or 30 steps in
+the time of 60. So with a wide picture a step may take a quarter of the time as well.
+
+Three more things a wide picture has to mind **(ours)**:
+
+- **1023 dots.** The PlayStation's graphics chip leaves out every piece wider than that. At 48:9 the picture is 1280 dots wide, so
+  a backdrop stretched over all of it vanished. The port cuts such pieces in two.
+- **1024 pieces.** The map has two rooms of 1024 pieces of 52 bytes, `8011E168` and `8012B168`, one for each of the two pictures it
+  takes turns with. Scratchpad `1F800064` counts the pieces of this picture, `1F800076` is how many there may be, `1F80006C`
+  the next free place and `1F800080` where it goes on after 1024. Only maps with camera record +0x82 set go on, at `8004E800` or `80054800`
+  up to 1474; in the others that memory belongs to something else. Kyria at 48:9 needs 1842. The port lets every map go on in the room
+  of the other picture, which the graphics chip has read by then; were it still reading, the end of the room for people and effects would do.
+- **The world map's sky** (`801F4EE0`, in the world map's own code) is a ring of eight parts of 128 dots around the camera. The game draws five
+  of them, each a strip of plain colour from a texture window of 16 dots, the clouds, and for parts 3 and 4 a mountain top.
+  `801F7558` has the place of each part's picture, `801F760A` how high the sky stands.
+
+A saved state may be made in the middle of a picture, and may be loaded into the middle of one of another place. What a mod remembers of
+a picture's packets is then wrong. The port keeps a number at `8001F000`, where the game has nothing, and leaves the picture alone when it differs.
+
+## The map file **(ours)**
+
+`8011C954` points to the map that is loaded (`M`). Checked by building 80 places from it and laying them over the game's own picture:
+everything fits except doors, chests and monsters, which are things of their own.
+
+| At | What |
+|---|---|
+| +0, +1, +2, +3 | how many layers of tiles, models, tables of cell kinds, and placement lists |
+| +4 + 4i | layer i |
+| +0x24 + 4i | model i |
+| +0xA4 + 4i | cell kinds i |
+| +0xC4 + 4i | placement list i |
+| +0x128 | colour sets of the models |
+
+**Placement list:** byte 0 is the layer it uses, byte 2 the number of models. From +4 on 12 bytes for each model: number, colour set, flags
+(bits 0 and 1 quarter turns, bit 5 shown), then x, y and z divided by 16. The lists in sight are the section's own and the ones after it,
+as many as the byte at `80138170` says. Each may be moved: two halves for each at +0xA0 of the camera's record.
+
+**Layer:** +2 number of rows, +4 the table of rows (first x, count, first tile), +8 the tiles, +0xC the table for cells with many walls
+(count, first wall), +0x10 the walls. A cell is 256 units wide; its corner is at cell · 256 − 64. y goes down.
+
+**Tile,** 16 bytes. First word: bit 0 has ground, bit 1 mirrored, bits 2 and 3 turned, bit 4 see-through, bit 5 far back; byte 2 has the
+number of its colours and picture page (low half) and of its size; byte 3 the place in the picture, divided by 16. With ground the
+number of the walls is byte 1 plus bits 6 and 7 of byte 2 (0x3FF: none), without ground it is in the upper half. Second word: the heights of the
+four corners, divided by 16. The other two: a colour for each corner.
+
+**Wall,** 32 bytes: four corners with three signed bytes each, times 16. The fourth byte is the number of colours and page at the first corner and
+flags at the second (bit 4 see-through, bit 5 far back). Then four places in the picture and four colours. **Model:** the number of faces, and from +8 on
+24 bytes for each. The numbers for colours and page go through the table at `0x1F800114`.
+
+**Room:** the map may have 1,024 pieces in a picture (`0x1F800076`), 1,496 where byte +0x82 of the camera's record is set. `0x1F800064`
+counts them, `0x1F80006C` is where the next one goes. At 1,024 the drawers go on at `0x1F800080`. Kyria at 48:9 needs up to 1,842, so in
+wide pictures `src/bof4_smooth.cpp` lets the map go on in the room of the other picture (`8011E168`, `8012B168`), as long as the console is not
+still drawing from it (bit 24 of `1F8010A8`; it never was). Otherwise the map gets the end of the room for people and effects (`80024000`,
+`8002D000`: 36 KB each, seldom more than 12 used).
+
+`src/bof4_light.cpp` builds the place once more from this file and draws it as the sun sees it; that is where the shadows come from. Which places
+lie under the open sky is a list in the same file. What the light has to mind:
+
+- **People are drawn before the map**, and only then is the camera of this picture sure. Their place in the world is worked out in
+  `bof4_light_list()`, at the very end. With the camera of the picture before, everyone was off by half a step while walking, and flashed.
+- **The pictures in between** (smooth motion) mix the camera and the places, but not how far a person's picture is away. `u_sun.w` is 1 plus
+  how far the camera went, and a person may be off by that much more.
+- **Where the map has no more squares** there is one plain colour behind it. If that is water (`sea()` in the shader: blue or green, and the
+  same all round), it gets waves and shadows like the rest, or the water would end in hard triangles.
 
 ## Picture files **(ours)**
 

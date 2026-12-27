@@ -14,6 +14,7 @@
 
 #include "bof4_camera.h"
 #include "bof4_options.h"
+#include "bof4_room.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
@@ -195,7 +196,7 @@ int rim(CPUState *cpu) {
  * drawn 320 wide, or a sky put together from sprites. The first kind is drawn wider. A sky the game itself repeats is repeated on,
  * and so is the row of grass far away on the plains; any other sky is moved so that it covers the whole picture, and enlarged when
  * it is too narrow for that. */
-constexpr uint32_t kAddPiece = 0x8013AE34, kBuffer = 0x80114A04;        /* (layer, bytes): hands on the packet at kPacket */
+constexpr uint32_t kAddPiece = 0x8013AE34;        /* (layer, bytes): hands on the packet at kPacket */
 constexpr int kBackdrop = 5, kTallest = 3;                              /* it grows to 3/2 of its height at most, the rest to the sides only */
 
 struct Piece { uint32_t at, page, window; int x, y, w, h; };
@@ -207,10 +208,11 @@ uint32_t point(int x, int y) { return (uint32_t)(x & 0xFFFF) | (uint32_t)y << 16
 
 struct Room {                                              /* for more packets, behind the last one of the layer */
     uint32_t next = psx_mod_read_word(kPacket), last;
-    const uint32_t end = 0x8002CFCC + 0x9000 * psx_mod_read_byte(kBuffer);
+    const uint32_t end = bof4_room_end();
     explicit Room(uint32_t after) : last(after) {}
     ~Room() { psx_mod_write_word(kPacket, next); }
-    bool add(std::initializer_list<uint32_t> words) {
+    bool add(std::initializer_list<uint32_t> words) { return add(std::vector<uint32_t>(words)); }
+    bool add(const std::vector<uint32_t> &words) {
         const uint32_t size = 4 + 4 * (uint32_t)words.size();
         if (next + size + 0x100 > end) return false;
         psx_mod_write_word(next, (uint32_t)words.size() << 24 | (psx_mod_read_word(last) & 0xFFFFFF));
@@ -224,22 +226,28 @@ struct Room {                                              /* for more packets, 
 };
 
 /* The glow of some spells: tiles of 16 dots that take their picture from the screen itself, the one before this. They go on beyond
- * its right edge, where video memory holds something else. Those are left out, and the ones at both edges are made such that the
- * toolkit carries them on into the sides. */
+ * its right edge, where video memory holds something else. Those are left out, and the ones at both edges are made once more such that
+ * the toolkit carries them on into the sides. Only when the game is done: Confuse lays its tiles one behind the other without asking
+ * where the next one goes, and must find them as long and as many as it made them. */
 uint32_t s_mode[256];                                      /* the drawing mode of each layer */
+std::vector<uint32_t> s_glow;
 
-int glow(CPUState *cpu, uint32_t at, uint32_t mode) {
+void glow(uint32_t at, uint32_t mode) {
     const int x = half(at + 8);
-    if ((mode >> 7 & 3) != 2 || (int)(mode & 0xF) * 64 + psx_mod_read_byte(at + 12) - x) return 0;       /* the same place of the screen */
-    if (x >= 320) return 1;
-    if (x > 0 && x + 16 < 320) return 0;
-    psx_mod_write_byte(at + 3, 4);
-    psx_mod_write_byte(at + 7, 0x64 | (psx_mod_read_byte(at + 7) & 3));
-    psx_mod_write_word(at + 16, 16 << 16 | 16);
-    cpu->gpr[5] += 4;                                  /* one word more than the game made room for */
-    func_override_call_original(cpu);
-    psx_mod_tag_feedback_rect(at);
-    return 1;
+    if ((mode >> 7 & 3) != 2 || (int)(mode & 0xF) * 64 + psx_mod_read_byte(at + 12) - x) return;         /* the same place of the screen */
+    if ((x <= 0 || x + 16 >= 320) && s_glow.size() < 512) s_glow.push_back(at);
+}
+
+void widen_glow() {
+    for (const uint32_t at : s_glow) {
+        if (half(at + 8) < 320) {
+            Room room(at);
+            if (!room.add({0x64000000 | (psx_mod_read_word(at + 4) & 0x3FFFFFF), psx_mod_read_word(at + 8), psx_mod_read_word(at + 12), 16 << 16 | 16})) continue;
+            psx_mod_tag_feedback_rect(room.last);
+        }
+        psx_mod_write_word(at, psx_mod_read_word(at) & 0xFFFFFF);              /* the tile itself is passed over */
+    }
+    s_glow.clear();
 }
 
 /* A trail: the picture before, laid half and half over the new one in ten strips of 32 dots. The toolkit carries the outer two on. */
@@ -301,7 +309,7 @@ int add_piece(CPUState *cpu) {
     if (!wide && !psx_mod_draw_interpolation_active()) return 0;
     const uint32_t at = psx_mod_read_word(kPacket), layer = cpu->gpr[4] & 0xFF;
     if (const uint8_t code = psx_mod_read_byte(at + 7); code == 0xE1) s_mode[layer] = psx_mod_read_word(at + 4);
-    else if (wide && code >> 2 == 0x7C >> 2 && cpu->gpr[5] == 16) return glow(cpu, at, s_mode[layer]);
+    else if (wide && code >> 2 == 0x7C >> 2 && cpu->gpr[5] == 16) glow(at, s_mode[layer]);
     else if (wide && code >> 2 == 0x64 >> 2 && cpu->gpr[5] == 20) trail(at, s_mode[layer]);
     if (layer != kBackdrop) {
         carpet_piece(at, layer, cpu->gpr[5]);
@@ -318,6 +326,7 @@ void widen_quad(uint32_t at, uint32_t code, int margin) {
     for (int i = 0; i < 4; i++)
         if (const int x = half(at + 8 + step * i); x != 0 && x != 320) return;
     for (int i = 0; i < 4; i++) psx_mod_write_half(at + 8 + step * i, (uint16_t)(half(at + 8 + step * i) ? 320 + margin : -margin));
+    bof4_halves(at + 4, at);
 }
 
 /* Tiles side by side, from one edge of the old picture to the other. The last one may be the first once more, cut off where the old
@@ -398,8 +407,8 @@ void widen_sky(const std::vector<Piece> &sky, int margin) {
     const auto place_x = [&](int x) { return (int)std::lround(-margin - across * (wide * grow - all) + (x - left) * grow); };
     const auto place_y = [&](int y) { return (int)std::lround(-down * (high * tall - 240) + (y - top) * tall); };
     for (const Piece &p : sky) {
-        if (grow <= 1) {
-            psx_mod_write_half(p.at + 8, (uint16_t)place_x(p.x));
+        if (grow <= 1) {                               /* all the same way: a dot more or less was a black line between two */
+            psx_mod_write_half(p.at + 8, (uint16_t)(place_x(left) + p.x - left));
             continue;
         }
         const int x = place_x(p.x), x2 = place_x(p.x + p.w), y = place_y(p.y), y2 = place_y(p.y + p.h);
@@ -410,6 +419,32 @@ void widen_sky(const std::vector<Piece> &sky, int margin) {
         if (y < 240 && y2 > 0) s_sky[0].push_back({room.last, p.page});
         psx_mod_write_word(p.at, psx_mod_read_word(p.at) & 0xFFFFFF);          /* the sprite itself is passed over */
     }
+}
+
+/* The world map's sky runs all the way round in eight parts of 128 dots. The game draws five of them, from the camera's direction: more
+ * than the old picture shows, but not enough for a very wide one. The next ones go on to both sides. */
+constexpr uint32_t kPanorama = 0x801F4EE0, kPanoramaIs[] = {0x27BDFF88, 0x3C028014, 0xAFB00050, 0x24508168}, kPanoramaParts = 0x801F7558, kPanoramaHeight = 0x801F760A;
+bool s_panorama;
+
+int panorama(CPUState *) {
+    s_panorama = true;
+    return 0;
+}
+void widen_panorama(uint32_t after, int margin) {
+    const int turn = (psx_mod_read_half(kCamera + 0x26) & 0xFFF) >> 2, from = -0x60 - (turn & 0x7F), top = half(kPanoramaHeight), side = margin + 64 * more();
+    Room room(after);
+    for (int i = -8; i < 13; i++) {
+        const int x = from + 128 * i, part = ((turn >> 7) - 2 + i) & 7;
+        if ((i >= 0 && i < 5) || x + 128 <= -side || x >= 320 + side) continue;
+        const auto put = [&](uint32_t window, int y, uint32_t u, uint32_t v, uint32_t high) {
+            if (!room.add({0xE100049B, window}) || !room.add({0x64808080, point(x, y), 0x3D400000 | v << 8 | u, high << 16 | 128})) return;
+            s_sky[0].push_back({room.last, 0x9B});
+        };
+        put(0xE20F03DE, top - 0x80, 0, 0, 48);         /* plain sky: 16 dots, again and again */
+        if (part == 3 || part == 4) put(0xE2000000, top - 0x60, part == 4 ? 128 : 0, 0xF0, 16);
+        put(0xE2000000, top - 0x50, psx_mod_read_byte(kPanoramaParts + 2 * part), psx_mod_read_byte(kPanoramaParts + 2 * part + 1), 80);
+    }
+    room.add({s_after[0], s_after[1]});
 }
 
 void widen_carpet(const Carpet &c, int margin) {
@@ -449,7 +484,8 @@ int swirl(CPUState *cpu) {
     if (shows(last) && shows(last - 40)) carry_on(last - 40), last = carry_on(last);
     Room room(last);
     if (room.add({0xE1000040}))                            /* taken away from what is there: the game forgets its last line */
-        room.add({dark, point(-margin, 239), point(320 + margin, 239), point(-margin, 240), point(320 + margin, 240)});
+        for (const auto &[from, to] : {std::pair<int, int>{-margin, 160}, {160, 320 + margin}})        /* the chip draws nothing wider than 1023 dots */
+            room.add({dark, point(from, 239), point(to, 239), point(from, 240), point(to, 240)});
     psx_mod_write_word(kLast, room.last);
     return 1;
 }
@@ -458,6 +494,7 @@ struct Register {
     Register() {
         func_override_add("bof4.picture.backdrop", kAddPiece, add_piece, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.rim", kRim, rim, kRimIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.picture.panorama", kPanorama, panorama, kPanoramaIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.swirl", kSwirl, swirl, kSwirlIs, 4, FO_CREDIT_SELF);
         func_override_add("bof4.picture.layer", kLayer, layer, FO_CREDIT_SELF);
         func_override_add("bof4.picture.slanted", kSlanted, slanted, FO_CREDIT_SELF);
@@ -467,13 +504,71 @@ struct Register {
     }
 } s_register;
 
+/* Pictures have a number, here and in memory where the game keeps nothing. A saved state brings its own. */
+constexpr uint32_t kNumber = 0x8001F000;
+bool s_loaded;
+
 }  // namespace
+
+bool bof4_picture_loaded(void) { return s_loaded; }
+
+/* A piece with four corners as wide as a very wide picture: the PlayStation's graphics chip leaves out whatever is wider than 1023 dots,
+ * so it becomes two, side by side. at: its first word; packet: where it is in. */
+void bof4_halves(uint32_t at, uint32_t packet) {
+    const uint32_t code = psx_mod_read_byte(at + 3);
+    if (code >> 5 != 1 || !(code & 8)) return;
+    const uint32_t textured = code >> 2 & 1, shaded = code >> 4 & 1, step = 4 * (1 + textured + shaded);
+    std::vector<uint32_t> left(shaded ? 4 * (2 + textured) : 1 + 4 * (1 + textured));
+    for (uint32_t i = 0; i < left.size(); i++) left[i] = psx_mod_read_word(at + 4 * i);
+    const auto place = [&](int c) { return (4 + step * c) / 4; };
+    const auto x = [&](int c) { return (int)(int16_t)left[place(c)]; };
+    const auto [least, most] = std::minmax({x(0), x(1), x(2), x(3)});
+    if (most - least < 1024) return;
+    std::vector<uint32_t> right = left;
+    const bool across = std::abs(x(1) - x(0)) + std::abs(x(3) - x(2)) >= std::abs(x(2) - x(0)) + std::abs(x(3) - x(1));       /* 0 to 1 and 2 to 3, or 0 to 2 and 1 to 3 */
+    const auto between = [](uint32_t a, uint32_t b, int bits, int count) {       /* each part of the word, half way */
+        uint32_t word = 0;
+        for (int i = 0; i < count; i++) {
+            const uint32_t mask = bits == 16 ? 0xFFFF : 0xFF, p = a >> bits * i & mask, q = b >> bits * i & mask;
+            word |= (bits == 16 ? (uint32_t)(((int16_t)p + (int16_t)q) >> 1) & mask : (p + q + 1) >> 1) << bits * i;
+        }
+        return word;
+    };
+    for (const auto &[a, b] : {std::pair<int, int>{0, across ? 1 : 2}, {across ? 2 : 1, 3}}) {
+        const uint32_t dot = between(left[place(a)], left[place(b)], 16, 2);
+        if (shaded) {
+            const uint32_t colour = between(left[place(a) - 1], left[place(b) - 1], 8, 3);
+            right[place(a) - 1] = (right[place(a) - 1] & 0xFF000000) | colour, left[place(b) - 1] = (left[place(b) - 1] & 0xFF000000) | colour;
+        }
+        if (textured) {
+            const uint32_t from = between(left[place(a) + 1], left[place(b) + 1], 8, 2);
+            right[place(a) + 1] = (right[place(a) + 1] & 0xFFFF0000) | from, left[place(b) + 1] = (left[place(b) + 1] & 0xFFFF0000) | from;
+        }
+        right[place(a)] = left[place(b)] = dot;
+    }
+    Room room(packet);
+    if (!room.add(right)) return;
+    for (uint32_t i = 0; i < left.size(); i++) psx_mod_write_word(at + 4 * i, left[i]);
+}
 
 void bof4_picture_send(uint32_t list) {
     if (++s_sent - s_drawn < 4 && (s_turning || psx_mod_read_half(kMode) == GOING)) s_drawn = s_sent - 1;      /* on the way to the next map */
     s_fight = psx_mod_read_half(kMode) == FIGHT && (s_fight || map_on_screen());
     const int margin = psx_mod_widescreen_view_x_margin();
     s_sky.assign(1, {});
+    if (margin > 0 || more()) {
+        static uint32_t number = 0;
+        s_loaded = psx_mod_read_word(kNumber) != number;
+        psx_mod_write_word(kNumber, ++number);
+        if (s_loaded) {
+            s_glow.clear();
+            s_carpets.clear();
+            s_backdrop.clear();
+            s_panorama = false;
+            return;
+        }
+    }
+    widen_glow();
     if (map_on_screen() && (margin > 0 || more())) for (const Carpet &c : s_carpets) widen_carpet(c, margin);
     s_carpets.clear();
     if (map_on_screen() && !s_backdrop.empty()) {
@@ -494,21 +589,24 @@ void bof4_picture_send(uint32_t list) {
                 if (const uint32_t window = psx_mod_read_word(at + 8); window >> 24 == 0xE2) mode[1] = window;
                 else if (psx_mod_read_byte(at + 3) > 1 && !window) mode[1] = 0xE2000000;
             } else if (code == 0x28 || code == 0x2C || code == 0x38 || code == 0x3C) {
-                if (margin > 0) widen_quad(at, code, margin);
+                if (margin > 0 && !bof4_moon(at + 4)) widen_quad(at, code, margin);
                 if (code == 0x2C) from = from ? from : at, to = at;
             } else if (code == 0x64) {
                 if (!(mode[0] & 0x1FF) && !psx_mod_read_word(at + 12)) {       /* the opening's sky has an empty piece behind the last */
                     psx_mod_write_word(at, psx_mod_read_word(at) & 0xFFFFFF);
                     continue;
                 }
+                if ((mode[0] >> 7 & 3) == 2 && std::abs((int)(mode[0] & 0xF) * 64 + psx_mod_read_byte(at + 12) - half(at + 8)) <= 16) continue;      /* no sky but the picture before: see trail() */
                 sky.push_back({at, mode[0] & 0x1FF, mode[1], half(at + 8), half(at + 10), half(at + 16), half(at + 18)});
                 s_after[0] = mode[0], s_after[1] = mode[1];
                 s_sky[0].push_back({at, mode[0] & 0x1FF});
             }
         }
         row_ends();
-        if (!sky.empty()) widen_sky(sky, margin);
+        if (s_panorama && !sky.empty()) widen_panorama(sky.back().at, margin);
+        else if (!sky.empty()) widen_sky(sky, margin);
     }
+    s_panorama = false;
     s_backdrop.clear();
     if (s_fight) bof4_spells_send(list, map_on_screen());
 }

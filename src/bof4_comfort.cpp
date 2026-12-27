@@ -283,7 +283,9 @@ int begins(CPUState *) {
     const uint32_t mode = psx_mod_read_half(kMode);
     if (mode != was && s_bag.now() && (mode == 3 || mode == 5 || mode == 7)) sort_bag();        /* the menu, a battle, a shop */
     was = mode;
-    if (pace() > 1) psx_mod_set_guest_cycle_scale_gate(1);
+    /* A wider picture has more in it. The console needs longer for that than it has, and the game would run slower: Kyria at two thirds
+     * of its speed at 16:9, at half of it at 48:9. */
+    if (pace() > 1 || psx_mod_widescreen_view_x_margin() > 0) psx_mod_set_guest_cycle_scale_gate(1);
     return 0;
 }
 

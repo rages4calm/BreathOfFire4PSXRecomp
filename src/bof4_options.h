@@ -51,6 +51,7 @@ void bof4_picture_step(void);
 void bof4_menu_step(void);
 void bof4_picture_send(unsigned int list);                 /* the picture is made: its painted backdrop is widened before it is drawn */
 void bof4_spells_send(unsigned int list, int place);       /* and what great spells show instead of the place */
+int bof4_moon(unsigned int at);              /* one piece of them, already right as it is */
 void bof4_buttons_step(struct CPUState *cpu);
 void bof4_camera_step(void);
 void bof4_uncut_step(void);

@@ -14,7 +14,9 @@
 #include <unordered_set>
 #include <vector>
 
+#include "bof4_light.h"
 #include "bof4_options.h"
+#include "bof4_room.h"
 #include "bof4_walls.h"
 #include "cpu_state.h"
 #include "func_override.h"
@@ -106,7 +108,36 @@ int square(CPUState *) {
     return 0;                                          /* the game's own effects go on; number 0 does nothing */
 }
 
+/* The map may have 1024 pieces in a picture. Ground and walls come first, so where a very wide picture needs more (Kyria at 48:9),
+ * trees and roofs were missing. The game can go on in a second place, for 450 more, which only few maps have. */
+constexpr uint32_t kPieces = 0x1F800076, kSecond = 0x1F800080, kRooms = 0x80024000, kRoom = 0x9000, kPiece = 52,
+                   kMapRooms = 0x8011E168, kListBusy = 0x1F8010A8;     /* the map's own two rooms, one for each picture; bit 24: a list is being read */
+uint32_t s_room_used = kRoom, s_lent = 0;
+void more_pieces() {
+    s_lent = 0;
+    /* Where the last picture had its first 1024 is free as soon as the graphics chip has read them. */
+    if (psx_mod_widescreen_view_x_margin() > 0 && !(psx_mod_read_word(kListBusy) & 0x01000000)) {
+        psx_mod_write_half(kPieces, 0x800);
+        psx_mod_write_word(kSecond, kMapRooms + 0x400 * kPiece * (psx_mod_read_byte(0x80114A04) ? 0u : 1u));
+        return;
+    }
+    /* Or else the end of the room for people and effects, as much as the last pictures left free and 4 KB less. */
+    if (psx_mod_read_half(kPieces) != 0x400 || s_room_used + 0x1000 + kPiece > kRoom) return;
+    const uint32_t more = std::min<uint32_t>((kRoom - 0x1000 - s_room_used) / kPiece, 600);
+    s_lent = bof4_room_end() - more * kPiece;
+    psx_mod_write_half(kPieces, (uint16_t)(0x400 + more));
+    psx_mod_write_word(kSecond, s_lent);
+}
+/* Before the picture is sent. False: people and effects suddenly needed so much more that they wrote over pieces of the map. */
+bool room_fits() {
+    const uint32_t end = psx_mod_read_word(kPacket);
+    const bool fits = !s_lent || psx_mod_read_half(0x1F800064) <= 0x400 || end - s_lent - 1 >= kRoom;
+    s_room_used = std::max((end - kRooms) % kRoom, s_room_used - std::min(s_room_used, 1024u));      /* within a second after a fight */
+    return fits;
+}
+
 template <uint32_t drawer> int map_part(CPUState *cpu) {
+    if (drawer == kFloors) { more_pieces(); bof4_light_map(); }
     if (!psx_mod_draw_interpolation_active() || s_drawer) return 0;
     const uint8_t effect = psx_mod_read_byte(kEffect);
     if (!effect) psx_mod_write_byte(kEffect, 1);
@@ -388,7 +419,7 @@ PGXPNativeWord exact_place(uint32_t record) {
     if ((place.word.flags & (PGXP_F_VXY | PGXP_F_UNCLAMPED)) != PGXP_F_VXY) return {};
     return place;
 }
-void exact_corners(const PGXPNativeWord &place, uint32_t record, uint32_t first, uint32_t end) {
+void exact_corners(const PGXPNativeWord &place, uint32_t record, uint32_t first, uint32_t end, bool upright) {
     uint32_t piece = psx_mod_read_word(record + 0x20) + (uint16_t)half(record + 0x2E);
     const int pieces = psx_mod_read_byte(piece++), flip = psx_mod_read_byte(record + 0xD);
     const bool sized = psx_mod_read_byte(record + 0xF) != 0;
@@ -406,6 +437,8 @@ void exact_corners(const PGXPNativeWord &place, uint32_t record, uint32_t first,
             corner.word.flags = PGXP_F_VXY | PGXP_F_DX | PGXP_F_DY;      /* D: the game rounded it once more, that is no other place */
             corner.word.x16 += (int32_t)((flip & 1 ? -1 : 1) * xs[k & 1] * wide);
             corner.word.y16 += (int32_t)((flip & 2 ? -1 : 1) * ys[k >> 1] * tall);
+            if (upright)                               /* the light has to know where they stand */
+                if ((corner.word.z = bof4_light_far(corner.word.y16 / 65536.0, place.word.y16 / 65536.0, place.word.z))) corner.word.flags |= PGXP_F_VZ;
             pgxp_native_publish_words(&at, &corner, 1);
         }
         /* An exact picture counts as part of the 3D world, which gets the console's dot pattern. Where no colour is laid over it,
@@ -426,7 +459,14 @@ int sprite(CPUState *cpu) {
     const int32_t x = exact ? s_exact.word.x16 : half(record + 4) * 65536, y = exact ? s_exact.word.y16 : half(record + 6) * 65536;
     func_override_call_original(cpu);
     const uint32_t end = psx_mod_read_word(kPacket);
-    if (exact) exact_corners(s_exact, record, first, end);
+    const bool upright = exact && !shadow && bof4_light_needed() && s_exact.word.flags & PGXP_F_VZ;
+    if (exact) exact_corners(s_exact, record, first, end, upright);
+    static double s_wide;
+    if (!shadow) {
+        s_wide = 0;
+        for (uint32_t at = first; at < end && end - first < 0x4000; at += 40) for (uint32_t k = 8; k < 40; k += 8) s_wide = std::max(s_wide, std::abs(half(at + k) - x / 65536.0));
+        if (upright && end > first) bof4_light_who(record, x / 65536.0, y / 65536.0, s_exact.word.z, s_wide);
+    } else if (exact && end > first && bof4_light_needed()) bof4_light_shadow(s_last);     /* flames and birds have none */
     Place &p = s_places[who];
     if (p.picture != s_picture) {
         p.known = s_picture - p.picture == 1 && std::max(std::abs(x - p.x), std::abs(y - p.y)) <= kFar * 65536;
@@ -487,7 +527,7 @@ constexpr uint32_t kNumbersFrom = 184, kNumbersTo = 220;   /* the numbers that j
 constexpr int kTogether = 4;
 
 void rest(uint32_t list) {
-    struct Loose { uint32_t at, end; int corners, x[4], y[4]; bool text; };
+    struct Loose { uint32_t at, end; int corners, x[4], y[4]; bool text, window; };
     using Kinds = std::unordered_map<uint64_t, std::vector<Loose>>;
     static Kinds before;
     Kinds now;
@@ -517,7 +557,8 @@ void rest(uint32_t list) {
             const uint32_t from = shape && picture ? psx_mod_read_half(at + 14 + step) & 0x19F : page;
             if (picture) {
                 const uint32_t v = psx_mod_read_byte(at + 13);
-                one.text = from == kWindows || (from == kLetters && !(fight && v >= kNumbersFrom && v < kNumbersTo));
+                one.window = from == kWindows;
+                one.text = one.window || (from == kLetters && !(fight && v >= kNumbersFrom && v < kNumbersTo));
             } else {
                 one.text = !shape || (one.corners == 4 && one.x[0] == one.x[2] && one.x[1] == one.x[3] && one.y[0] == one.y[1] && one.y[2] == one.y[3]);
             }
@@ -534,22 +575,23 @@ void rest(uint32_t list) {
         for (int c = 1; c < a.corners; c++) if (a.x[c] - b.x[c] != a.x[0] - b.x[0] || a.y[c] - b.y[c] != a.y[0] - b.y[0]) return kBent;
         return (uint32_t)(a.x[0] - b.x[0]) << 16 | (uint16_t)(a.y[0] - b.y[0]);
     };
+    bool grows = false;                                    /* a window opens or closes: then its parts do not go the same way */
     for (auto &[kind, all] : now) {
         std::sort(all.begin(), all.end(), [](const Loose &a, const Loose &b) { return a.at < b.at; });       /* as they were written */
         const auto it = before.find(kind);
-        if (it == before.end() || it->second.size() != all.size()) continue;
+        if (it == before.end() || it->second.size() != all.size()) { grows |= all[0].window; continue; }
         bool near = true;
         for (size_t i = 0; i < all.size() && near; i++)
             for (int c = 0; c < all[i].corners; c++)
                 near &= std::abs(all[i].x[c] - it->second[i].x[c]) <= kFar && std::abs(all[i].y[c] - it->second[i].y[c]) <= kFar;
         if (!near) continue;
         same.push_back({kind, &all, &it->second});
-        for (size_t i = 0; i < all.size(); i++) if (all[i].text) ways[way(all[i], it->second[i])]++;
+        for (size_t i = 0; i < all.size(); i++) if (all[i].text) { const uint32_t w = way(all[i], it->second[i]); ways[w]++; grows |= all[i].window && w == kBent; }
     }
     for (const Same &s : same)
         for (size_t i = 0; i < s.all->size(); i++) {
             const Loose &one = (*s.all)[i];
-            if (one.text) if (const uint32_t w = way(one, (*s.was)[i]); w && (w == kBent || ways[w] < kTogether)) continue;
+            if (one.text) if (const uint32_t w = way(one, (*s.was)[i]); w && (w == kBent || grows || ways[w] < kTogether)) continue;
             psx_mod_draw_owner_range(one.at, one.end, GUESSED | mix(s.kind, (uint32_t)i) >> 4, 0);
         }
     before.swap(now);
@@ -568,8 +610,11 @@ void tail(bool empty) {
 }
 
 int send(CPUState *cpu) {
+    if (!room_fits()) return 1;                         /* the last picture stays for one more */
     bof4_walls_send(cpu, cpu->gpr[4]);
     bof4_picture_send(cpu->gpr[4]);
+    s_lent = 0;
+    bof4_light_list();
     psx_mod_draw_owner_range(0, 0, 0, 0);              /* names nothing: it only says that this game gives names */
     tail(psx_mod_draw_interpolation_active());
     if (!psx_mod_draw_interpolation_active()) return 0;
@@ -579,7 +624,7 @@ int send(CPUState *cpu) {
     rest(cpu->gpr[4]);
     psx_mod_draw_interpolation_config(4096, 0, 0);
     const bool cut = camera_cut();
-    if (now != place || cut) {
+    if (now != place || cut || bof4_picture_loaded()) {
         s_known.clear();
         psx_mod_draw_interpolation_cut();              /* another map, a battle begins, or the camera is somewhere else at once */
         s_groups.clear();
@@ -606,3 +651,5 @@ struct Register {
 } s_register;
 
 }  // namespace
+
+uint32_t bof4_room_end(void) { return s_lent ? s_lent : kRooms + kRoom * (psx_mod_read_byte(0x80114A04) + 1u) - 0x34; }

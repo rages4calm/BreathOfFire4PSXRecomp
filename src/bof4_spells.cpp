@@ -11,11 +11,12 @@
 #include <vector>
 
 #include "bof4_options.h"
+#include "bof4_room.h"
 #include "mod_plugins.h"
 
 namespace {
 
-constexpr uint32_t kPacket = 0x80116CC0, kBuffer = 0x80114A04;         /* the next free packet; which of the two rooms for them */
+constexpr uint32_t kPacket = 0x80116CC0;         /* the next free packet */
 
 int half(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
 uint32_t point(int x, int y) { return (uint32_t)(x & 0xFFFF) | (uint32_t)y << 16; }
@@ -80,25 +81,33 @@ void read_list(uint32_t at, int margin, std::vector<Piece> &all) {
     }
 }
 
-/* A spell may keep its pieces in a room of its own and only change some of them. One that still stands where it was put here is not
- * moved again. */
+/* A spell may keep its pieces in a room of its own and only change some of them. One that still stands where it was put here, with all
+ * its corners, is not moved again. (A single corner says nothing: in a ground of squares a new piece may well have one there.) */
 constexpr uint32_t kRooms = 0x80024000, kRoomsEnd = 0x80036000;        /* the game's rooms: made anew for every picture */
 std::unordered_map<uint32_t, int> s_moved;
 
-void move(uint32_t at, int from, int to) {
-    if (at < kRooms || at >= kRoomsEnd) {
-        const auto [was, fresh] = s_moved.try_emplace(at, to);
-        if (!fresh && was->second == from) return;
-        was->second = to;
-    }
+bool kept(uint32_t at) { return at < kRooms || at >= kRoomsEnd; }
+
+bool moved(const Piece &p) {
+    if (!kept(p.at)) return false;
+    for (int c = 0; c < p.corners; c++)
+        if (const auto was = s_moved.find(p.at + 4 + p.step * c); was == s_moved.end() || was->second != p.x[c]) return false;
+    return true;
+}
+
+void move(const Piece &p, int corner, int to) {
+    const uint32_t at = p.at + 4 + p.step * corner;
+    if (kept(at)) s_moved[at] = to;
     psx_mod_write_half(at, (uint16_t)to);
 }
 
 /* Shades of colour, the black around a telescope, one picture over all: what ends at the edge of the old picture now ends at the edge
  * of the wide one. */
 void pull(const Piece &p, int margin) {
-    for (int c = 0; c < p.corners; c++)
-        if (p.x[c] == 0 || p.x[c] == 320) move(p.at + 4 + p.step * c, p.x[c], p.x[c] ? 320 + margin : -margin);
+    if (moved(p)) return;
+    if (kept(p.at)) margin = std::min(margin, (1023 - 320) / 2);           /* it cannot be cut in two for good */
+    for (int c = 0; c < p.corners; c++) move(p, c, p.x[c] == 0 ? -margin : p.x[c] == 320 ? 320 + margin : p.x[c]);
+    bof4_halves(p.at, p.packet);
 }
 
 /* Pieces of one kind, one after the other. */
@@ -119,9 +128,27 @@ struct Group {
     bool across() const { return left <= 0 && right >= 320 && bottom - top >= 60; }
 };
 
+/* A ground that can break: triangles all over the picture, in one or two sets of colours. Smoke and stones are drawn in between, so its
+ * pieces come in many groups, some of them small: they are known by their colours. */
+std::vector<uint32_t> breaking_ground(const std::vector<Piece> &all) {
+    std::vector<uint32_t> colours;
+    const auto first = std::find_if(all.begin(), all.end(), [](const Piece &p) { return p.textured() && !p.stored(); });
+    if (first == all.end() || (first->code & ~3u) != 0x24) return colours;                /* it is behind everything else */
+    int left = 32767, right = -32768, top = 32767, bottom = -32768, count = 0;
+    std::unordered_map<uint32_t, int> sets;
+    for (const Piece &p : all) if ((p.code & ~3u) == 0x24 && !p.stored()) sets[p.colours()]++;
+    for (const Piece &p : all) {
+        if ((p.code & ~3u) != 0x24 || p.stored() || sets[p.colours()] < 30) continue;
+        count++;
+        for (int c = 0; c < 3; c++) left = std::min(left, p.x[c]), right = std::max(right, p.x[c]), top = std::min(top, p.y[c]), bottom = std::max(bottom, p.y[c]);
+    }
+    if (count < 100 || left > 0 || left <= -40 || right < 320 || right >= 360 || bottom - top < 60) return colours;
+    for (const auto &[set, n] : sets) if (n >= 30) colours.push_back(set);
+    return colours;
+}
+
 /* The background these pieces begin with, if they do: its last piece. Those of a figure may follow right after. */
 const Piece *background(const Group &g) {
-    if ((g.first->code & ~3u) == 0x24) return g.count() >= 100 && g.across() && g.left > -40 && g.right < 360 ? g.last : nullptr;       /* a ground that can break */
     const Piece *end = nullptr;
     Group part(g.first, g.first);
     for (const Piece *p = g.first; p <= g.last && p->level() && p->colours() == g.first->colours(); p++) {
@@ -136,14 +163,17 @@ const Piece *background(const Group &g) {
 void stretch(const Piece *from, const Piece *to, int margin, int left = 0, int right = 320) {
     const double half_wide = 160 + margin, by = std::max({1.0, left < 160 ? half_wide / (160 - left) : 1.0, right > 160 ? half_wide / (right - 160) : 1.0});
     if (by == 1) return;
-    for (const Piece *p = from; p <= to; p++)
-        for (int c = 0; c < p->corners; c++) move(p->at + 4 + p->step * c, p->x[c], 160 + (int)std::lround((p->x[c] - 160) * by));
+    for (const Piece *p = from; p <= to; p++) {
+        if (moved(*p)) continue;
+        for (int c = 0; c < p->corners; c++) move(*p, c, 160 + (int)std::lround((p->x[c] - 160) * by));
+        if (!kept(p->at)) bof4_halves(p->at, p->packet);
+    }
 }
 
 /* Pieces of our own, drawn right after a packet of the game: in the room the game makes its pieces in, while there is some left. */
 struct Room {
     uint32_t next = psx_mod_read_word(kPacket), last;
-    const uint32_t end = 0x8002CFCC + 0x9000 * psx_mod_read_byte(kBuffer);
+    const uint32_t end = bof4_room_end();
     explicit Room(uint32_t after) : last(after) {}
     uint32_t add(std::initializer_list<uint32_t> words) {
         const uint32_t at = next;
@@ -211,6 +241,20 @@ bool go_on(const Piece *from, const Piece *to, int margin) {
 
 }  // namespace
 
+/* The full moon behind a dragon: the old picture shows only 184 of the 256 columns of its painting. The others are the rest of the moon and
+ * the night beside it, so it is shown whole, not stretched. at: the first word of the piece. */
+int bof4_moon(uint32_t at) {
+    const auto across = [at](int corner) { return (int)psx_mod_read_byte(at + 8 + 8 * corner); };
+    if ((psx_mod_read_byte(at + 3) & ~3) != 0x2C || (psx_mod_read_half(at + 18) & 0x9FF) != 0x99 || psx_mod_read_half(at + 10) != 0x7E80 ||
+        across(0) || across(2) || across(1) != across(3)) return false;
+    if (across(1) != 184) return across(1) == 255;     /* 255: done already */
+    for (const int corner : {1, 3}) {
+        psx_mod_write_half(at + 4 + 8 * corner, (uint16_t)(320 + (255 - 184) * 320 / 184));
+        psx_mod_write_byte(at + 8 + 8 * corner, 255);
+    }
+    return true;
+}
+
 void bof4_spells_send(uint32_t list, int place) {
     const int margin = psx_mod_widescreen_view_x_margin();
     if (margin <= 0) return s_moved.clear();
@@ -218,7 +262,7 @@ void bof4_spells_send(uint32_t list, int place) {
     static std::vector<Piece> all;
     all.clear();
     read_list(list, margin, all);
-    bool behind = true, broken = false;                /* so far there were only backgrounds: the next pieces may be one too */
+    const std::vector<uint32_t> broken = breaking_ground(all);
     for (size_t i = 0, next; i < all.size(); i = next) {
         for (next = i + 1; next < all.size() && (all[next].code & ~3u) == (all[i].code & ~3u) && all[next].stored() == all[i].stored();) next++;
         const Group g(&all[i], &all[next - 1]);
@@ -231,19 +275,18 @@ void bof4_spells_send(uint32_t list, int place) {
         const bool stored = g.first->stored();
         bool pulled = false;
         for (const Piece *p = g.first; p <= g.last; p++) {
-            if (p->corners == 4 && p->level() && p->x[0] == 0 && p->x[1] == 320 && std::abs(p->y[2] - p->y[0]) >= 60) pull(*p, margin), pulled = true;
+            if (bof4_moon(p->at)) pulled = true;
+            else if (p->corners == 4 && p->level() && p->x[0] == 0 && p->x[1] == 320 && std::abs(p->y[2] - p->y[0]) >= 60) pull(*p, margin), pulled = true;
             /* The last picture of the place, whole or in squares: the toolkit has its sides. */
             if (stored && p->level() && (p->x[0] == 0 || p->x[1] == 320)) psx_mod_tag_feedback_rect(p->at - 4);
         }
         if (stored && !pulled && !g.first->sprite() && std::all_of(g.first, g.last + 1, [](const Piece &p) { return p.level(); })) go_on(g.first, g.last, margin);
         if (pulled || stored) continue;
         if ((g.first->code & ~3u) == 0x24) {
-            const Piece *end = behind || broken ? background(g) : nullptr;
-            behind = false;
-            if (end) stretch(g.first, g.last, margin), broken = true;        /* the ground under a broken one comes later */
+            for (const Piece *p = g.first; p <= g.last; p++)
+                if (std::find(broken.begin(), broken.end(), p->colours()) != broken.end()) stretch(p, p, margin);
             continue;
         }
-        behind = false;
         for (const Piece *p = g.first, *to; p <= g.last; p = to + 1) {
             for (to = p; to < g.last && p->level() && to[1].level() && to[1].colours() == p->colours();) to++;
             if (!p->level() || (!p->sprite() && go_on(p, to, margin))) continue;

@@ -2,6 +2,7 @@
  * The toolkit runs a list of passes over the picture (its docs/POST_EFFECTS.md); the list is written here from the options
  * and handed over whenever one of them changes. With all of them off there is no list and nothing runs. The settings menu
  * and messages are drawn afterwards, so they stay plain. */
+#include "bof4_light.h"
 #include "bof4_options.h"
 #include "gpu_render.h"
 
@@ -10,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 extern "C" {                                                      /* the toolkit's gpu_gl_renderer.h */
@@ -190,6 +192,31 @@ void main() {
 }
 )";
 
+#include "bof4_light_shader.inc"
+#include "bof4_ground_shader.inc"
+#include "bof4_wind_shader.inc"
+const char kSunNeeds[] =
+    "  input u_depth depth\n"
+    "  input u_mask mask\n"
+    "  input u_sunmap title:sun\n"
+    "  input u_open title:open\n"
+    "  uniform u_place0 0 0 0 0\n"
+    "  uniform u_place1 0 0 0 0\n"
+    "  uniform u_place2 0 0 0 0\n"
+    "  uniform u_shade0 0 0 0 0\n"
+    "  uniform u_shade1 0 0 0 0\n"
+    "  uniform u_shade2 0 0 0 0\n"
+    "  uniform u_sun 0 0 0 0\n"
+    "  uniform u_whoa 0 0 0 0\n"
+    "  uniform u_whob 0 0 0 0\n"
+    "  uniform u_whoc 0 0 0 0\n"
+    "  uniform u_whod 0 0 0 0\n"
+    "  uniform u_whoe 0 0 0 0\n"
+    "  uniform u_whof 0 0 0 0\n"
+    "  uniform u_whog 0 0 0 0\n"
+    "  uniform u_whoh 0 0 0 0\n"
+    "  uniform u_whoi 0 0 0 0\n";        /* with these there are 16, more are not possible */
+
 struct Chain {
     std::string folder, text = "pfx 1\n", last = "source";
     void pass(const char *name, const char *shader, const std::string &more, bool file = true) {
@@ -209,10 +236,9 @@ void bof4_screen_step() {
 
     /* The toolkit widens each surface by a hair. Its depth buffer keeps the wider edge behind what lies in front. */
     const bool gaps = !std::strcmp(bof4_option_get("screen.gaps"), "true") && gr_scale() >= 2;      /* at the console's own size there is nothing to close */
-    if (gaps != (gl_renderer_get_pgxp_seam() != 0)) {
-        gl_renderer_set_pgxp_depth(gaps);
-        gl_renderer_set_pgxp_seam(gaps);
-    }
+    if (gaps != (gl_renderer_get_pgxp_seam() != 0)) gl_renderer_set_pgxp_seam(gaps);
+    static bool depth = false;
+    if (const bool now = gaps || bof4_light_needed(); now != depth) { depth = now; gl_renderer_set_pgxp_depth(now); }
 
     if (seen == bof4_options_generation) return;
     seen = bof4_options_generation;
@@ -222,17 +248,28 @@ void bof4_screen_step() {
     const std::string colours = bof4_option_get("screen.colours"), look = bof4_option_get("screen.look");
     const bool calm = !std::strcmp(bof4_option_get("comfort.flashing"), "less");
     const double bright = percent("screen.brightness"), colour = percent("screen.colourfulness"), much = percent("screen.colours_strength"), glow = percent("screen.glow");
-    const std::string wish = std::to_string(calm) + colours + look + std::to_string(bright) + ' ' + std::to_string(colour) + ' ' + std::to_string(much) + ' ' + std::to_string(glow);
-    if (wish == shown || (shown.empty() && !calm && colours == "none" && look == "none" && bright == 1 && colour == 1 && glow == 0)) return;
+    const bool sun = bof4_light_on(), ground = bof4_ground_on(), wind = bof4_wind_on();
+    const std::string wish = std::to_string(sun) + std::to_string(ground) + std::to_string(wind) + std::to_string(calm) + colours + look + std::to_string(bright) + ' ' + std::to_string(colour) + ' ' + std::to_string(much) + ' ' + std::to_string(glow);
+    if (wish == shown || (shown.empty() && !sun && !ground && !wind && !calm && colours == "none" && look == "none" && bright == 1 && colour == 1 && glow == 0)) return;
     shown = wish;
 
     std::error_code ignored;
     std::filesystem::create_directories(std::filesystem::u8path(chain.folder), ignored);
+    /* for trying things out: the text from a file */
+    const auto tried = [](const char *name, const char *own) {
+        std::string mine;
+        if (const char *from = std::getenv(name)) { std::ifstream file(from, std::ios::binary); mine.assign(std::istreambuf_iterator<char>(file), {}); }
+        return mine.empty() ? std::string(own) : mine;
+    };
+    if (ground) chain.pass("ground", (kPeople + tried("BOF4_GROUND", kGround)).c_str(), input("source") + kSunNeeds);
+    if (sun) chain.pass("sunlight", (kPeople + tried("BOF4_SUNLIGHT", kSun)).c_str(), input(chain.last) + kSunNeeds);
+    if (wind) chain.pass("wind", tried("BOF4_WIND", kWind).c_str(), input(chain.last) + kSunNeeds);
     if (calm) {
+        const std::string from = chain.last;
         chain.pass("smaller", kSmaller, input("source_down") + "  scale 0.125\n  generated reuse\n");
         chain.pass("cells", kSmaller, input("smaller") + "  scale 0.03125\n  generated reuse\n");
         chain.pass("flash", kFlash, input("cells") + "  input u_was history\n  scale 0.03125\n  format rgba16f\n  generated reuse\n");
-        chain.pass("darker", kDarker, input("source") + "  input u_flash flash\n");
+        chain.pass("darker", kDarker, input(from) + "  input u_flash flash\n");
     }
     if (colours != "none" || bright != 1 || colour != 1) {
         const double kind = colours == "red" ? 1 : colours == "green" ? 2 : colours == "blue" ? 3

@@ -20,6 +20,7 @@
 - **Music packs** from your own files, and a jukebox with all 96 songs in the settings menu: [docs/MUSIC.md](docs/MUSIC.md)
 - **Lifetime numbers** and a **speedrun timer** with splits: [docs/STATS.md](docs/STATS.md)
 - **HD pictures:** people, monsters, places, faces and menus with four times the detail, made on your PC from your own disc: [docs/HD.md](docs/HD.md)
+- **Sunlight and shadows**, **living grass and water** and **wind in the trees** for places under the open sky, each with its own switch
 - **Picture packs** from your own files, and collecting the game's pictures to make one: [docs/PICTURES.md](docs/PICTURES.md)
 - **RetroAchievements** in Casual mode, new and not yet proven with a real unlock:
   [docs/RETROACHIEVEMENTS.md](docs/RETROACHIEVEMENTS.md)

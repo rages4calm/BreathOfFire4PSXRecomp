@@ -39,8 +39,8 @@ aspect_ratio = "4:3"
 # Steady 3D: every corner in its exact place. The toolkit otherwise leaves those that moved more than half a dot.
 pgxp_tolerance = -1.0
 
-# Battle speed 3x and 4x: the console does four times as much between two blanks of the screen, only then. The switch is in
-# src/bof4_comfort.cpp and stays off otherwise.
+# Battle speed 3x and 4x, and every picture wider than 4:3: the console does four times as much between two blanks of the screen, only
+# then. The switch is in src/bof4_comfort.cpp and stays off otherwise.
 [timing]
 guest_cycle_scale = 4
 guest_cycle_scale_gated = true

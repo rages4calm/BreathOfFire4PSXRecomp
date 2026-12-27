@@ -1,0 +1,149 @@
+/* Sunlight and shadows: runs over the finished picture, with the distance of every dot (bof4_light.cpp gives it the sun and the camera). */
+/* Where people are in the picture: each is an upright card that faces the camera, a little before the place they stand on. */
+const char kPeople[] = R"GLSL(
+vec4 g_who[9];
+void people() { g_who = vec4[9](u_whoa, u_whob, u_whoc, u_whod, u_whoe, u_whof, u_whog, u_whoh, u_whoi); }
+/* 1: this dot belongs to one of them */
+float person(vec2 uv, float sz) {
+    vec3 eye = vec3(u_place0.w, u_place1.w, u_place2.w), way = vec3(u_place0.z, u_place1.z, u_place2.z) + vec3(u_place0.x, u_place1.x, u_place2.x) * (uv.x - u_proj.y) * u_proj.w * u_proj.x - vec3(u_place0.y, u_place1.y, u_place2.y) * (uv.y - u_proj.z) * u_proj.x;
+    vec2 right = normalize(vec2(u_place0.x, u_place1.x)), on = vec2(-right.y, right.x);
+    vec3 p = eye + way * sz;
+    for (int i = 0; i < 9; ++i) {
+        vec4 w = g_who[i];
+        if (abs(w.w) < 1.0 || abs(dot(p.xy - w.xy, right)) > abs(w.w) * 1.2 || abs(p.z - w.z) < 3.0) continue;        /* at the height of the feet it can just as well be the ground */
+        if (abs(dot(w.xy - eye.xy, on) / dot(way.xy, on) - 40.0 - sz) < 12.0 + 0.6 * max(u_sun.w - 1.0, 0.0)) return 1.0;       /* w - 1: how far the camera went since the last picture */
+    }
+    return 0.0;
+}
+/* Water behind the map: where the map has no more squares there is one plain colour behind it. True for that, with its place on the map. */
+float watery(vec3 c) { return smoothstep(0.05, 0.14, min(c.g, c.b) - c.r) * smoothstep(-0.22, -0.12, c.b - c.g); }
+bool sea(vec2 uv, vec3 c, out vec3 p) {
+    vec3 eye = vec3(u_place0.w, u_place1.w, u_place2.w), way = vec3(u_place0.z, u_place1.z, u_place2.z) + vec3(u_place0.x, u_place1.x, u_place2.x) * (uv.x - u_proj.y) * u_proj.w * u_proj.x - vec3(u_place0.y, u_place1.y, u_place2.y) * (uv.y - u_proj.z) * u_proj.x;
+    p = eye - way * eye.z / min(way.z, -1e-4);
+    if (way.z > -1e-3 || watery(c) < 0.5) return false;
+    float same = 0.0;
+    for (int i = 0; i < 12; ++i) {                    /* a sky has shades, a window or a bar in it is small */
+        float a = float(i) * 2.3999632, r = 0.10 * sqrt((float(i) + 0.5) / 12.0);
+        vec2 off = r * vec2(cos(a) / u_proj.w, sin(a)), at = uv + off;
+        if (at.x < 0.0 || at.x > 1.0) at.x = uv.x - off.x;
+        if (at.y < 0.0 || at.y > 1.0) at.y = uv.y - off.y;
+        if (texture(u_mask, at).r > 0.5) continue;
+        vec3 d = abs(texture(u_tex, at).rgb - c);
+        if (max(d.r, max(d.g, d.b)) > 0.02) return false;
+        same += 1.0;
+    }
+    return same > 2.0;
+}
+const float SEA = 254.0 / 255.0;      /* one pass tells the next: this is such water */
+)GLSL";
+const char kSun[] = R"GLSL(
+vec3 place(vec2 uv, float sz) {
+    vec4 v = vec4((uv.x - u_proj.y) * u_proj.w * u_proj.x * sz, -(uv.y - u_proj.z) * u_proj.x * sz, sz, 1.0);
+    return vec3(dot(u_place0, v), dot(u_place1, v), dot(u_place2, v));
+}
+const float U = 2.0;                  /* the distance counts in the game's own units, a place on the map in halves of them */
+float far(vec2 uv) { return texture(u_depth, uv).r; }
+float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec3 to_sun(vec3 p) { vec4 q = vec4(p, 1.0); return vec3(dot(u_shade0, q), dot(u_shade1, q), dot(u_shade2, q)); }
+void main() {
+    vec3 c = texture(u_tex, v_uv).rgb;
+    float sz = far(v_uv), drawn = texture(u_mask, v_uv).r;
+    vec2 dx = vec2(u_rcp.x, 0.0), dy = vec2(0.0, u_rcp.y);
+    /* A dot at the rim of a figure is a mix of it and what lies behind, and the two get different light: take the colour from further in. */
+    if (u_sun.w > 0.5) {
+        float gap = 40.0 * U;
+        vec4 off = step(vec4(gap), abs(vec4(far(v_uv + dx), far(v_uv - dx), far(v_uv + dy), far(v_uv - dy)) - sz));
+        vec2 in_ = (off.xy == vec2(1.0) ? 0.0 : off.y - off.x) * dx + (off.zw == vec2(1.0) ? 0.0 : off.w - off.z) * dy;
+        if (in_ != vec2(0.0) && abs(far(v_uv + in_) - sz) < gap) c = texture(u_tex, v_uv + in_).rgb;
+    }
+    vec3 water;
+    bool behind = sz <= 0.0 || drawn < 0.5, sea_ = u_sun.w > 0.5 && behind && (sea(v_uv, c, water) || abs(texture(u_tex, v_uv).a - SEA) < 0.001);
+    if (u_sun.w < 0.5 || (behind && !sea_)) { o = vec4(c, 1.0); return; }
+    if (sea_) sz = length(water - vec3(u_place0.w, u_place1.w, u_place2.w)) / length(place(v_uv, 1.0) - place(v_uv, 0.0));
+    vec3 p = place(v_uv, sz), eye = vec3(u_place0.w, u_place1.w, u_place2.w);
+    /* the slope here: over a stretch, because the distances can come in coarser steps than the dots of the window. For a flat piece 1 / distance is a straight line. */
+    vec2 wx = dx * 7.0, wy = dy * 7.0;
+    float i0 = 1.0 / sz, r0 = far(v_uv + wx), l0 = far(v_uv - wx), b0 = far(v_uv + wy), t0 = far(v_uv - wy);
+    float gr = r0 > 0.0 ? 1.0 / r0 - i0 : 9.0, gl = l0 > 0.0 ? i0 - 1.0 / l0 : 9.0, gb = b0 > 0.0 ? 1.0 / b0 - i0 : 9.0, gt = t0 > 0.0 ? i0 - 1.0 / t0 : 9.0;
+    float tol = i0 * 0.004;
+    float sx = abs(gr - gl) < tol ? 0.5 * (gr + gl) : abs(gr) < abs(gl) ? gr : gl, sy = abs(gb - gt) < tol ? 0.5 * (gb + gt) : abs(gb) < abs(gt) ? gb : gt;
+    vec3 n = normalize(cross(place(v_uv + wy, 1.0 / (i0 + sy)) - p, place(v_uv + wx, 1.0 / (i0 + sx)) - p));
+    if (sea_ || max(abs(sx), abs(sy)) > 1.0) n = vec3(0.0, 0.0, 1.0);        /* a gap too small to tell: ground */
+    people();
+    float level = min(max(abs(r0 - sz), abs(far(v_uv + dx * 3.0) - sz)), max(abs(l0 - sz), abs(far(v_uv - dx * 3.0) - sz)));
+    float flat_ = max(person(v_uv, sz), g_who[8].w != 0.0 ? step(level, 1.0) * smoothstep(0.30, 0.18, abs(n.z)) : 0.0);     /* where there are more than nine, the others are known by standing upright */
+    float open_ = sea_ ? 1.0 : texture(u_open, (p.xy + 64.0) / 32768.0).g;
+    if (sea_) flat_ = 0.0;
+    float per = 1.0 / length(u_shade2.xyz), a = noise(gl_FragCoord.xy) * 6.2831853;
+
+    vec3 s = to_sun(p);
+    vec2 wide = vec2(length(u_shade0.xyz), length(u_shade1.xyz)) * mix(6.0, 26.0, flat_);
+    float light = 0.0, near = mix(22.0, 9.0, clamp(dot(n, -u_sun.xyz) * 1.4, 0.0, 1.0));      /* a slanting piece needs more room before it shades itself */
+    for (int i = 0; i < 24; ++i) {
+        float r = sqrt((float(i) + 0.5) / 24.0), t = float(i) * 2.3999632 + a;
+        float behind = (s.z - texture(u_sunmap, s.xy + r * wide * vec2(cos(t), sin(t))).r) * per;
+        light += mix(max(step(behind, near), smoothstep(1150.0, 1500.0, behind)), max(exp(-max(behind - 6.0, 0.0) * 0.012), smoothstep(1150.0, 1500.0, behind)), flat_);
+    }
+    light /= 24.0;
+    /* characters are not in the sun's picture: each stands as an upright card that is turned to the sun, in the shape it has on the screen */
+    if (flat_ < 0.5 && light > 0.01) {
+        mat3 back = inverse(transpose(mat3(u_place0.xyz, u_place1.xyz, u_place2.xyz)));
+        vec2 away = normalize(u_sun.xy), side = vec2(-away.y, away.x);
+        vec2 right = normalize(vec2(u_place0.x, u_place1.x));
+        if (dot(side, right) < 0.0) side = -side;
+        for (int i = 0; i < 9; ++i) {
+            vec4 w = g_who[i];
+            if (w.w < 1.0) continue;                      /* w: how wide they are to one side; less than 0 for those without a shadow */
+            vec2 d = p.xy - w.xy;
+            float t = dot(d, away) / length(u_sun.xy), u = dot(d, side), h = p.z - w.z - u_sun.z * t;
+            if (t < 0.0 || h > 170.0 || abs(u) > w.w * 1.15 || h < -20.0) continue;
+            float hit = 0.0, soft = 1.0 + t * 0.03;
+            for (int k = 0; k < 8; ++k) {
+                float r = sqrt((float(k) + 0.5) / 8.0) * soft * 3.0, g = float(k) * 2.3999632 + a;
+                vec3 at = vec3(w.xy + right * (u + r * cos(g)), w.z + max(h, 0.0) + r * sin(g));
+                vec3 v = back * (at - eye);
+                vec2 uv = vec2(v.x / (v.z * u_proj.x * u_proj.w) + u_proj.y, u_proj.z - v.y / (v.z * u_proj.x));
+                float z = far(uv);
+                hit += smoothstep(48.0 * U, 26.0 * U, abs(v.z - 20.0 * U - z)) * step(w.z + 4.0, place(uv, z).z);      /* a rider and a horse are two pictures, not quite at the same place */
+            }
+            light *= 1.0 - hit / 8.0 * smoothstep(w.w * 1.15, w.w * 0.85, abs(u));        /* who stands close by has a shadow of their own */
+        }
+    }
+    float nl = mix(clamp(dot(n, -u_sun.xyz) * 1.25, 0.0, 1.0), 0.82, flat_);
+    light = max(light * mix(0.35, 1.0, nl), 0.14 * flat_);          /* people in the shade stay easy to see */
+
+    /* where two things meet it is darker */
+    float dark = 0.0, reach = 70.0, uvr = reach * U / (sz * u_proj.x);
+    for (int i = 0; i < 12; ++i) {
+        float r = (float(i) + 0.5) / 12.0, t = float(i) * 2.3999632 + a;
+        vec2 uv = v_uv + r * uvr * vec2(cos(t) / u_proj.w, sin(t));
+        float z = far(uv);
+        if (z <= 0.0) continue;
+        vec3 d = place(uv, z) - p;
+        float l = length(d) + 0.01;
+        dark += max(0.0, dot(n, d) / l - 0.12) * smoothstep(1.6, 0.4, l / reach);
+    }
+    dark = clamp(1.0 - (1.0 - flat_) * dark / 12.0 * 2.2, 0.35, 1.0);
+
+    /* light in the air */
+    vec3 way = normalize(eye - p);
+    float air = 0.0, span = 900.0, step_ = span / 20.0, begin = noise(gl_FragCoord.yx + 17.0);
+    for (int i = 0; i < 20; ++i) {
+        vec3 at = p + way * (float(i) + begin) * step_;
+        vec3 m = to_sun(at);
+        float behind = (m.z - texture(u_sunmap, m.xy).r) * per;
+        air += max(step(behind, 20.0), smoothstep(1150.0, 1500.0, behind)) * exp(-float(i) * 0.05);
+    }
+    air /= 12.6;
+
+    vec3 l = pow(c, vec3(2.2));
+    vec3 sun = vec3(1.40, 1.17, 0.84), sky = vec3(0.17, 0.24, 0.39);
+    vec3 inside = l * mix(1.0, dark, 0.75);      /* no sun here: only darker in the corners */
+    l *= sky * dark + sun * light * mix(1.0, dark, 0.5);
+    l += vec3(1.0, 0.84, 0.56) * 0.014 * air * air * smoothstep(0.02, 0.30, max(c.r, max(c.g, c.b)));      /* the black rim of a map stays black */
+    l *= 1.12;
+    l = l * (1.0 + l * 0.10) / (1.0 + 0.55 * l);
+    l = mix(inside, l, open_);
+    o = vec4(pow(clamp(l, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}
+)GLSL";
