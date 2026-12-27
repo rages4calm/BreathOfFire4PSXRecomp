@@ -1,13 +1,29 @@
 /* Picture packs, and the HD pictures the Companion makes from the player's disc. The toolkit finds and draws the new pictures; this tells it which folder to take them from. */
 #include "bof4_options.h"
 #include "gpu_hd_textures.h"
+#include "mod_plugins.h"
 
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
 
+/* A spell darkens the place, a scene fades: the game then writes other colours into the sets it shows, 32 rows of 256 that go to rows
+ * 240 and 496 of video memory, and keeps the real ones beside them. With those the HD pictures stay, drawn as dark as the game wants them. */
+static int real_colours(int x, int y, int count, const uint16_t *shown, uint16_t *real) {
+    constexpr uint32_t kReal = 0x80036000, kShown = 0x8003A000;
+    const int row = y >= 496 ? y - 480 : y >= 240 && y < 256 ? y - 240 : -1;
+    if (row < 0 || x + count > 256) return 0;
+    const uint32_t at = (uint32_t)(row * 256 + x) * 2;
+    for (int i = 0; i < count; ++i) if (psx_mod_read_half(kShown + at + i * 2) != shown[i]) return 0;          /* sent from somewhere else */
+    /* Whether a colour is see-through is not part of the darkening; launcher/hd has a name for each way (Forms). */
+    for (int i = 0; i < count; ++i) real[i] = (uint16_t)((psx_mod_read_half(kReal + at + i * 2) & 0x7FFF) | (shown[i] & 0x8000));
+    return 1;
+}
+
 void bof4_pictures_step(void) {
+    static const bool told = (gpu_hd_textures_set_palette_source(real_colours), true);
+    (void)told;
     static unsigned seen = ~0u;
     static std::string shown = "off0";
     if (seen == bof4_options_generation) return;

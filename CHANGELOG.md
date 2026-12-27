@@ -8,7 +8,7 @@ Not released yet. The first version, for Windows and Linux, and an Android app t
 - **Breath of Fire IV Companion**, the launcher: choose your disc, change every option, set keys and controller, back up saves, make a problem report.
 - **Settings in the game:** press Esc, or both sticks on a controller. The same options as in the launcher, and save states. It opens where you left it. Quick save and quick load can have a button of the controller each.
 - **Picture:** 3D up to 16 times as sharp, steady 3D, smooth edges, texture filters, old-screen looks, brightness and colour. Widescreen up to 48:9 that shows more of every map and battle and lets the great spells fill the whole screen, and smooth motion at 60 pictures a second.
-- **HD pictures** with four times the detail, made on your PC from your own disc. Windows and Linux only.
+- **HD pictures** with four times the detail, made on your PC from your own disc. They stay while a spell darkens the place or a scene fades. Windows and Linux only.
 - **Sunlight and shadows, living grass and water, wind in the trees:** three switches of their own, for places under the open sky. They need a good graphics card. Not on Android.
 - **Camera:** turn it freely with the right stick, and see through walls that hide you.
 - **Comfort:** faster battles, text and loading, enemy HP, saving anywhere, running without holding the button, skipping the opening, clearer descriptions, a bag that sorts itself, yes and back buttons the way you like them, less flashing, and filters for people who see colours differently.
