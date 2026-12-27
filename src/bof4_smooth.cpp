@@ -23,6 +23,8 @@
 #include "mod_plugins.h"
 #include "pgxp.h"
 
+extern "C" int gpu_texture_correction_enabled(void);      /* gpu.h: straight textures are on */
+
 namespace {
 
 constexpr uint32_t kScratch = 0x1F800000;
@@ -422,7 +424,7 @@ PGXPNativeWord exact_place(uint32_t record) {
 void exact_corners(const PGXPNativeWord &place, uint32_t record, uint32_t first, uint32_t end, bool upright) {
     uint32_t piece = psx_mod_read_word(record + 0x20) + (uint16_t)half(record + 0x2E);
     const int pieces = psx_mod_read_byte(piece++), flip = psx_mod_read_byte(record + 0xD);
-    const bool sized = psx_mod_read_byte(record + 0xF) != 0;
+    const bool sized = psx_mod_read_byte(record + 0xF) != 0, straight = gpu_texture_correction_enabled();
     const int64_t wide = sized ? (int32_t)psx_mod_read_word(record + 0x10) : 65536, tall = sized ? (int32_t)psx_mod_read_word(record + 0x14) : 65536;
     for (int i = 0; i < pieces && first + 40 <= end; i++, piece += 7, first += 40) {
         const int x = (int8_t)psx_mod_read_byte(piece), y = (int8_t)psx_mod_read_byte(piece + 1);
@@ -440,6 +442,14 @@ void exact_corners(const PGXPNativeWord &place, uint32_t record, uint32_t first,
             if (upright)                               /* the light has to know where they stand */
                 if ((corner.word.z = bof4_light_far(corner.word.y16 / 65536.0, place.word.y16 / 65536.0, place.word.z))) corner.word.flags |= PGXP_F_VZ;
             pgxp_native_publish_words(&at, &corner, 1);
+        }
+        /* A mirrored picture counts its dots downwards, from the last one to the one before the first: that suits the console, which looks at
+         * the corner of a dot. For flat pictures the renderer puts that right, for those with a distance it does not: everybody who looks
+         * right stood a dot too far left, with a sliver of the next picture on the sheet beside him. */
+        for (uint32_t side = 0; side < 2; side++) {
+            uint8_t place_[4], last = 0;
+            for (uint32_t k = 0; k < 4; k++) last = std::max(last, place_[k] = psx_mod_read_byte(first + 12 + 8 * k + side));
+            if (upright && straight && flip >> side & 1 && last < 255) for (uint32_t k = 0; k < 4; k++) psx_mod_write_byte(first + 12 + 8 * k + side, (uint8_t)(place_[k] + 1));
         }
         /* An exact picture counts as part of the 3D world, which gets the console's dot pattern. Where no colour is laid over it,
          * it can say that it wants its own colours as they are: the same picture, without dots. */

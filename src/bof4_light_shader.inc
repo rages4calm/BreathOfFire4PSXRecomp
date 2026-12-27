@@ -8,8 +8,12 @@ float person(vec2 uv, float sz) {
     vec3 eye = vec3(u_place0.w, u_place1.w, u_place2.w), way = vec3(u_place0.z, u_place1.z, u_place2.z) + vec3(u_place0.x, u_place1.x, u_place2.x) * (uv.x - u_proj.y) * u_proj.w * u_proj.x - vec3(u_place0.y, u_place1.y, u_place2.y) * (uv.y - u_proj.z) * u_proj.x;
     vec2 right = normalize(vec2(u_place0.x, u_place1.x)), on = vec2(-right.y, right.x);
     vec3 p = eye + way * sz;
+    vec2 up = vec2(0.0, sign(-u_place2.y) * 0.34 / 240.0);       /* a third of a dot of the old picture. The ground and roofs get farther away upwards, someone who stands there does not */
+    float above = texture(u_depth, uv + up).r - sz, below = sz - texture(u_depth, uv - up).r;
+    if (min(above, below) > 0.2 && max(above, below) < 12.0) return 0.0;
     for (int i = 0; i < 9; ++i) {
         vec4 w = g_who[i];
+        if (p.z - w.z > 3.4 * abs(w.w) + 12.0) continue;       /* a roof over somebody's head */
         if (abs(w.w) < 1.0 || abs(dot(p.xy - w.xy, right)) > abs(w.w) * 1.2 || abs(p.z - w.z) < 3.0) continue;        /* at the height of the feet it can just as well be the ground */
         if (abs(dot(w.xy - eye.xy, on) / dot(way.xy, on) - 40.0 - sz) < 12.0 + 0.6 * max(u_sun.w - 1.0, 0.0)) return 1.0;       /* w - 1: how far the camera went since the last picture */
     }
@@ -45,16 +49,26 @@ const float U = 2.0;                  /* the distance counts in the game's own u
 float far(vec2 uv) { return texture(u_depth, uv).r; }
 float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec3 to_sun(vec3 p) { vec4 q = vec4(p, 1.0); return vec3(dot(u_shade0, q), dot(u_shade1, q), dot(u_shade2, q)); }
+/* how 1 / distance changes over seven dots, from this side or from that one: the likely one, and the other one */
+vec2 slope_(vec2 uv, vec2 step_, float i0, float dots) {
+    float a = far(uv + step_ * dots), b = far(uv - step_ * dots);
+    float up = a > 0.0 ? 1.0 / a - i0 : 9.0, down = b > 0.0 ? i0 - 1.0 / b : 9.0;
+    return (abs(up - down) < i0 * 0.004 ? vec2(0.5 * (up + down)) : abs(up) < abs(down) ? vec2(up, down) : vec2(down, up)) * 7.0 / dots;
+}
+vec2 slope(vec2 uv, vec2 step_, float i0) {
+    vec2 wide = slope_(uv, step_, i0, 7.0), close = slope_(uv, step_, i0, 2.0);
+    return abs(wide.x) > abs(close.x) * 2.5 + i0 * 0.02 ? close.xx : wide;         /* a strip narrower than that, with other things on both sides */
+}
 void main() {
     vec3 c = texture(u_tex, v_uv).rgb;
     float sz = far(v_uv), drawn = texture(u_mask, v_uv).r;
     vec2 dx = vec2(u_rcp.x, 0.0), dy = vec2(0.0, u_rcp.y);
     /* A dot at the rim of a figure is a mix of it and what lies behind, and the two get different light: take the colour from further in. */
-    if (u_sun.w > 0.5) {
+    if (u_sun.w > 0.5 && drawn > 0.5) {
         float gap = 40.0 * U;
         vec4 off = step(vec4(gap), abs(vec4(far(v_uv + dx), far(v_uv - dx), far(v_uv + dy), far(v_uv - dy)) - sz));
         vec2 in_ = (off.xy == vec2(1.0) ? 0.0 : off.y - off.x) * dx + (off.zw == vec2(1.0) ? 0.0 : off.w - off.z) * dy;
-        if (in_ != vec2(0.0) && abs(far(v_uv + in_) - sz) < gap) c = texture(u_tex, v_uv + in_).rgb;
+        if (in_ != vec2(0.0) && abs(far(v_uv + in_) - sz) < gap && texture(u_mask, v_uv + in_).r > 0.5) c = texture(u_tex, v_uv + in_).rgb;
     }
     vec3 water;
     bool behind = sz <= 0.0 || drawn < 0.5, sea_ = u_sun.w > 0.5 && behind && (sea(v_uv, c, water) || abs(texture(u_tex, v_uv).a - SEA) < 0.001);
@@ -62,23 +76,25 @@ void main() {
     if (sea_) sz = length(water - vec3(u_place0.w, u_place1.w, u_place2.w)) / length(place(v_uv, 1.0) - place(v_uv, 0.0));
     vec3 p = place(v_uv, sz), eye = vec3(u_place0.w, u_place1.w, u_place2.w);
     /* the slope here: over a stretch, because the distances can come in coarser steps than the dots of the window. For a flat piece 1 / distance is a straight line. */
-    vec2 wx = dx * 7.0, wy = dy * 7.0;
-    float i0 = 1.0 / sz, r0 = far(v_uv + wx), l0 = far(v_uv - wx), b0 = far(v_uv + wy), t0 = far(v_uv - wy);
-    float gr = r0 > 0.0 ? 1.0 / r0 - i0 : 9.0, gl = l0 > 0.0 ? i0 - 1.0 / l0 : 9.0, gb = b0 > 0.0 ? 1.0 / b0 - i0 : 9.0, gt = t0 > 0.0 ? i0 - 1.0 / t0 : 9.0;
-    float tol = i0 * 0.004;
-    float sx = abs(gr - gl) < tol ? 0.5 * (gr + gl) : abs(gr) < abs(gl) ? gr : gl, sy = abs(gb - gt) < tol ? 0.5 * (gb + gt) : abs(gb) < abs(gt) ? gb : gt;
-    vec3 n = normalize(cross(place(v_uv + wy, 1.0 / (i0 + sy)) - p, place(v_uv + wx, 1.0 / (i0 + sx)) - p));
-    if (sea_ || max(abs(sx), abs(sy)) > 1.0) n = vec3(0.0, 0.0, 1.0);        /* a gap too small to tell: ground */
+    float i0 = 1.0 / sz, r0 = far(v_uv + dx * 7.0), l0 = far(v_uv - dx * 7.0);
+    vec2 sx = slope(v_uv, dx, i0), sy = slope(v_uv, dy, i0);
+    vec3 n, up = vec3(0.0, 0.0, 1.0);
+    float ground = -1.0;
+    for (int i = 3; i >= 0; --i) {
+        float x = i % 2 == 0 ? sx.x : sx.y, y = i < 2 ? sy.x : sy.y;
+        n = sea_ || max(abs(x), abs(y)) > 1.0 ? up : normalize(cross(place(v_uv + dy * 7.0, 1.0 / (i0 + y)) - p, place(v_uv + dx * 7.0, 1.0 / (i0 + x)) - p));      /* a gap too small to tell: ground */
+        if (i == 0 || max(abs(x), abs(y)) < i0 * 0.05) ground = max(ground, n.z);         /* at the foot of a wall a dot can be both */
+    }
     people();
     float level = min(max(abs(r0 - sz), abs(far(v_uv + dx * 3.0) - sz)), max(abs(l0 - sz), abs(far(v_uv - dx * 3.0) - sz)));
-    float flat_ = max(person(v_uv, sz), g_who[8].w != 0.0 ? step(level, 1.0) * smoothstep(0.30, 0.18, abs(n.z)) : 0.0);     /* where there are more than nine, the others are known by standing upright */
+    float flat_ = max(person(v_uv, sz), g_who[8].w != 0.0 ? step(level, 1.0) * smoothstep(0.30, 0.18, abs(n.z)) * step(ground, 0.5) : 0.0);     /* where there are more than nine, the others are known by standing upright */
     float open_ = sea_ ? 1.0 : texture(u_open, (p.xy + 64.0) / 32768.0).g;
     if (sea_) flat_ = 0.0;
     float per = 1.0 / length(u_shade2.xyz), a = noise(gl_FragCoord.xy) * 6.2831853;
 
-    vec3 s = to_sun(p);
+    vec3 s = to_sun(p + vec3(normalize(u_sun.xy), 0.0) * 5.0 * smoothstep(0.6, 0.9, ground));     /* right at the foot of a wall the ground is behind it, but by less than "near" */
     vec2 wide = vec2(length(u_shade0.xyz), length(u_shade1.xyz)) * mix(6.0, 26.0, flat_);
-    float light = 0.0, near = mix(22.0, 9.0, clamp(dot(n, -u_sun.xyz) * 1.4, 0.0, 1.0));      /* a slanting piece needs more room before it shades itself */
+    float light = 0.0, near = mix(22.0, 9.0, clamp(max(dot(n, -u_sun.xyz) * 1.4, smoothstep(0.6, 0.9, ground)), 0.0, 1.0));      /* a slanting piece needs more room before it shades itself */
     for (int i = 0; i < 24; ++i) {
         float r = sqrt((float(i) + 0.5) / 24.0), t = float(i) * 2.3999632 + a;
         float behind = (s.z - texture(u_sunmap, s.xy + r * wide * vec2(cos(t), sin(t))).r) * per;
