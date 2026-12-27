@@ -33,7 +33,7 @@ EXE = "BreathOfFire4PSXRecomp" + ("" if LINUX else ".exe")
 LAUNCHER = "Breath of Fire IV Companion" + ("" if LINUX else ".exe")
 
 GAME = [EXE, "BreathOfFire4PSXRecomp.execution.json", "libSDL3.so.0" if LINUX else "SDL3.dll", "game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
-PLAYERS = {"settings.toml", "bof4.ini", "input.ini", "keybinds.ini"}      # an update must not replace these
+PLAYERS = {"settings.toml", "bof4.ini", "input.ini", "controller-mappings.txt", "keybinds.ini"}      # an update must not replace these
 DISC = {".cue", ".bin", ".chd", ".iso", ".img", ".mcd", ".mcr", ".srm", ".sav", ".pst", ".ppf", ".xdelta", ".ips",
         ".bps", ".emi", ".str", ".xa", ".c", ".pdb", ".log", ".psxrpl"}
 

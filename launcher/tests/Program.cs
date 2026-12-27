@@ -729,7 +729,7 @@ try
         Fill(old, "0.1.0");
         var player = new Dictionary<string, string>
         {
-            ["settings.toml"] = "settings_format = 2\n", ["bof4.ini"] = "[play]\nspeed = 2\n", ["input.ini"] = "[mapping]\ncross = b\n", ["keybinds.ini"] = "[player1]\ncross = J\n",
+            ["settings.toml"] = "settings_format = 2\n", ["bof4.ini"] = "[play]\nspeed = 2\n", ["input.ini"] = "[mapping]\ncross = b\n", ["controller-mappings.txt"] = "# made up\n", ["keybinds.ini"] = "[player1]\ncross = J\n",
             ["saves/card1.mcd"] = "card one", ["saves/card2.mcd"] = "card two", ["saves/openbios/state_1.pst"] = "a state",
         };
         foreach (var (name, text) in player)

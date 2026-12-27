@@ -207,6 +207,9 @@ struct FirstSettings {
     FirstSettings() {
         keep_log();
         std::error_code ignored;
+        /* The launcher's guided setup for a controller SDL does not know. SDL reads the file as it starts, so it is named here. */
+        if (std::filesystem::exists(in_folder("controller-mappings.txt"), ignored))
+            SDL_SetHint("SDL_GAMECONTROLLERCONFIG_FILE", (std::string(bof4_folder()) + "controller-mappings.txt").c_str());
         for (const char *name : {"pictures", "music"}) std::filesystem::create_directories(in_folder(name), ignored);    /* where packs go, there to be found */
         std::string text;
         if (psx::read_player_file(in_folder("settings.toml"), text) == psx::PlayerFile::Unreadable || !text.empty()) return;

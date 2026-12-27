@@ -16,7 +16,7 @@ import zipfile
 GAME, COMPANION = "BreathOfFire4PSXRecomp.exe", "Breath of Fire IV Companion.exe"
 STATES = "BreathOfFire4PSXRecomp.execution.json"             # says which save states that program can load
 LIST = "diagnostics/files-of-the-release.txt"
-MINE = {"settings.toml", "bof4.ini", "input.ini", "keybinds.ini"}
+MINE = {"settings.toml", "bof4.ini", "input.ini", "controller-mappings.txt", "keybinds.ini"}
 MINE_FOLDERS = {"saves", "diagnostics", "logs", "mods", "music", "pictures", "speedrun"}
 
 
