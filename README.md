@@ -349,7 +349,11 @@ plain disc on the **Disc** page and add the hack on **Hacks & languages**.
 **Is this an emulator?** Not in the usual sense. The game's code was translated to C and compiled into a normal program. A small part still runs in a built-in
 interpreter, and the console's picture and sound chips are recreated in software.
 
+**Why not just use an emulator?** Use one if you like it. This one is made for a single game and knows it: a map and a guide that read your game, a camera you can turn, battles and spells made for wide screens, a randomizer.
+
 **Windows warns about an unknown publisher.** The programs are not signed. Compare the download with the `.sha256` file on the release page, then choose **More info**, **Run anyway**.
+
+**My antivirus reports something.** The programs are new and not signed, and such programs are sometimes reported by mistake. The source is here, and every download has a `.sha256` file to compare with. Windows Defender found nothing in the downloads of 0.1.0. If your antivirus still complains and you are not sure, don't run it.
 
 **The Companion does not start.** Install the .NET 8 **Desktop** Runtime, x64 ([link](https://dotnet.microsoft.com/download/dotnet/8.0)). And unzip the whole download first; it cannot run inside the zip.
 
@@ -359,7 +363,7 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **The sound crackles.** Choose a longer **Sound delay** on the page **Sound**.
 
-**Is there a version for Android, Mac or Steam Deck?** Android: yes, but nobody has run it yet: [what to know first](#android). The Linux version is for the Steam Deck too, and nobody has tried it on one yet. There is none for Mac.
+**Is there a version for Android, Mac or Steam Deck?** Android: yes, but nobody has run it yet: [what to know first](#android). The Linux version is for the Steam Deck too, and nobody has tried it on one yet. There is none for Mac, iPhone or consoles.
 
 **How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay. On Android, download the new APK from the [releases page](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest) and install it over the old one.
 
@@ -377,6 +381,8 @@ a copy** does the opposite. Save states from emulators don't work.
 **I switched on the randomizer, a hack or a room, and my saves are gone.** They are safe. Each of these has saves of its own. Switch it off and yours are back.
 
 ### Playing
+
+**Do I have to play with HD pictures, new trees or cheats?** No. Everything is off until you turn it on, each with its own switch, and one press brings the original back. The HD pictures and the new trees don't even exist until you make them on the page **Picture** of the Companion.
 
 **Everything looks like the original. Where are the features?** All but the faster loading are off until you turn them on. Press **Esc**.
 
@@ -431,7 +437,7 @@ where you were and paste it. Folder names, room and slot names are taken out, an
 
 **Is it legal?** No file of the game is included. You bring your own disc.
 
-**Was AI used?** Yes. The code, tools and documents were written with Claude. The game's pictures, music and text are Capcom's originals, read from your own disc.
+**Was AI used?** Yes. The code, tools and documents were written with Claude. The [HD pictures](docs/HD.md), if you choose to make them, are enlarged by an AI upscaler on your own PC. The game's pictures, music and text are Capcom's originals, read from your own disc.
 
 **Are there more of these?** Yes: [Breath of Fire](https://github.com/rages4calm/BreathOfFireSNESRecomp), [Breath of Fire II](https://github.com/rages4calm/BreathOfFire2SNESRecomp) and [Breath of Fire III](https://github.com/rages4calm/BreathOfFire3PSXRecomp).
 
