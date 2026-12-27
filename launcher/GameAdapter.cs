@@ -119,7 +119,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         ["comfort.loading"] = OptionValue.From("original"), ["comfort.transitions"] = OptionValue.From("original"), ["video.fast_boot"] = OptionValue.From(false),
     };
-    private static bool IsButton(string id) => id.StartsWith("hotkeys.", StringComparison.Ordinal) && id.EndsWith("_pad", StringComparison.Ordinal);
+    private static bool IsButton(string id) => id == "game.map_button" || id.StartsWith("hotkeys.", StringComparison.Ordinal) && id.EndsWith("_pad", StringComparison.Ordinal);
     public IReadOnlyList<OptionPreset> Presets => new[]
     {
         new OptionPreset("original", "Original", "Every option as on the PlayStation, the waiting too. Keys and controllers stay as they are.",

@@ -150,7 +150,8 @@ their scripts at once; they wait for each other through one shared step number.
 |---|---|---|
 | `0D` | 3 | says this text of the map |
 | `46`, `0C` | 1 | waits for the text to be read |
-| `17`, `19 n`, `18 n`, `16 n n` | 1, 2, 2, 3 | the step number: one more; set it; wait for it |
+| `17`, `19 n`, `18 n` | 1, 2, 2 | the step number (`8011B7A4`): one more; set it; wait until it is exactly n |
+| `16 n n` | 3 | waits until the camera's way (command `03`) has exactly n steps left (`8011A92A`) |
 | `C0 n`, `C5 n n`, `C1`, `C2`, `C3` | 2, 3, 1, 1, 1 | waits so many ticks; one; seven; fifteen |
 | `0E n` | 2 | goes on n bytes from here |
 | `38` ... `3A n`; `38` ... `3B` | 1, 2, 1 | does this n times; for ever |
@@ -158,7 +159,8 @@ their scripts at once; they wait for each other through one shared step number.
 | `08`, `09` | 3 | this movement of the body |
 | `0F n` | 2 | calls function n of the map's own list |
 | `D0` to `D5`, `D6` | 3, 6 | turns to face something |
-| `03`, `11`, `20` to `23`, `2D` | 15, 7, 1 or 2, 10 | walks |
+| `03` | 15 | the camera goes there: place, angles, how near, in how many steps (`801E16D0` moves it) |
+| `11`, `20` to `23`, `2D` | 7, 1 or 2, 10 | walks |
 | `40 n n` | 3 | plays this sound |
 | `5B`, `47` | 9 | goes to another map; asks for it to be loaded |
 | `89` | 2 | goes to the world map |
@@ -168,6 +170,12 @@ their scripts at once; they wait for each other through one shared step number.
 | `F3 0E a b`, `F0 0E a b` | 4 | what follows is only for as long as story bit a.b is not set; once it is. Then `FC`: otherwise, `FD`: end |
 | `F0 0A n` | 3 | only when character n leads |
 | `02`, `C4`, `C6` to `CF` | 1 | the object is gone; the script ends |
+
+The step number is compared for equality (`801DCEBC`). Whoever comes to an `18 n` after somebody else has counted on from n waits for ever. In the game
+as sold the people who talk take long enough; with faster text they don't, so then `src/bof4_comfort.cpp` lets a script go on that came late.
+
+How fast somebody goes is their +0x4F: `80174954` has the ticks for a square, 32, 16, 8 (3: walks), 4 (4: runs) and 2 (5: catches up). `801D930C` says
+whether a step is a run; bit 3 of +0xD4 makes that run a 5 **(ours)**.
 
 To see a scene without playing up to it, go to its map and give the command that starts it, `49 n` or the map's own `0F n`:
 write it to free memory, for example `0x801F8200`, and point the script of any person there to it.
@@ -196,15 +204,17 @@ b, `FC` else, `FD` end; `F8` which of these, `F9` this one, `FA` any other, `FB`
 `801E1288` answers a question: 7 the section, 14 a story bit (two bytes), 4 the island the party went ashore on, 15 to 19 an
 item in the bag. The other lengths are in `tools/robot/chests.py`.
 
-A chest is record 9, ten bytes: number, 0, x, z, direction, kind (0 item, 1 weapon, 2 armor, 3 accessory, 255 money), which
-one, how many, 0. Money is the last two together. On the map it is a person of type 9 with the number at +8 and the contents
-from +9. `801D3944` opens it: it sets bit number of `8011B63C` and adds one to `8011B688`. There are 167 with a number of their
-own, between 0 and 171; 255 is one that has none.
-Some stand on two maps, before and after something has happened there; they share the number and hold the same.
+A chest is record 9, ten bytes: number, floor, x, z, direction, kind (0 item, 1 weapon, 2 armor, 3 accessory, 255 money),
+which one, how many, look (0 a chest, 2 a bag; a chest stays when it is open, a bag is gone). Money is which one and how many
+together. On the map it is a person of type 9 with the number at +8 and the contents from +9. `801D3944` opens it: it sets bit
+number of `8011B63C` and adds one to `8011B688`. There are 167 with a number of their own, between 0 and 171; 255 is one that
+has none. Some stand on two maps, before and after something has happened there; they share the number and hold the same.
 
-A hiding place is a record of eight bytes: x, z, direction and length of the edge, kind (0 to 3, or money together with the next
-byte), which one, number, and how many in the low half of the last byte. The high half of that byte says what it is: 0 a thing, 0x10
-money, from 0x20 on a text or a script. `801D29F8` finds it and `801D2BF4` gives it, and sets bit number of `8011B65C`. There are 39.
+A map's lists begin with the ways out (+0x00 of its header) and the hiding places (+0x14), one list for each section. A hiding
+place is a record of eight bytes: x, z, direction and length of the edge, kind (0 to 3, or money together with the next byte),
+which one, number, and how many in the low half of the last byte. The high half of that byte says what it is: 0 a thing, 0x10
+money, from 0x20 on a text or a script. `801D29F8` finds it and `801D2BF4` gives it, and sets bit number of `8011B65C`. There
+are 39.
 
 ### Snakes, beams and logs **(ours)**
 
@@ -375,6 +385,8 @@ Kwanso (map `0x23C`) by its south side: a step of the story can hang on the way 
 `SCE19` does the same twice: leaving Astana for the world (map `0x100A`, x 5, z 18 to 20) after the farewell from Elina starts
 the talk in map `0x233` and the night in the tent, and a strip in the streets of Chedo (map `0x1032`, x 57, z 10 to 15) starts
 the last scene there.
+`tools/robot/story.json` has 170 of the story's bits in the order they are set, with what a player does until then. The areas come in the
+order 0, 2, 4, 3, 1, 5, 7, 6, 8, 9, 10 to 19, 22, 23 **(ours)**.
 
 **The Imperial Castle.** Three charms open its sealed doors and lie in the bag of important things (`8011B598`): Blue `15`,
 Yellow `16`, Red `17`. The statue in map 4A1 gives the blue one after its fight; the code that hands over the yellow one is in
@@ -405,7 +417,8 @@ last two are written only when a combo ends (in `BATTLE/BTLMOVE.EMI`), so they s
 | Function | What | Seen in |
 |---|---|---|
 | `801AF694`, `801AF6FC` | a shop: copies its list of goods, looks up a price. Which shop is at `8011A909`; the 41 lists of 32 bytes are at `801AF9A8` **(ours)** | shop only |
-| `80195210`, `801E25E0` | an inn: everyone healthy again; waiting for the answer to a question | inn |
+| `80195210`, `801E25E0` | an inn: everyone healthy again; one tick of the night, in the tent too: at +1 of its record 2 while the melody plays. `8011B697` is 2 for a night the story sends **(ours)** | inn, tent |
+| `8013CD80`, `8011CCD4` | the player of melodies and speech from the disc: one tick; its record, +1 what it does (3 plays), +8 the sector where it ends **(ours)** | inn, scenes |
 | `801F1428` | Sarai: offers to the man who sells what he knows | broker only |
 | `801F0F7C` | Sandflier Valley: is something buried under this shovel? The list of places and finds is in the code **(ours)** | dig only |
 | `801F0E54`, `801F0F94` | the woods by Kyria: an apple on a stump brings a beast that leaves a trail; the first waits for the beast, the second lights up its tracks one after the other **(ours)** | stump; trail |
@@ -516,6 +529,9 @@ In battle `80140B2C` says everything. Who called it tells what it is: `801C36D0`
 
 A button's name is never written out: a text always shows the sign out of the font, at 1002, 182 in video memory, circle,
 cross, triangle and square in a row, three words wide and 11 high. The world map's help has signs of its own **(ours)**.
+
+`801C35CC` shows the first of four messages in a battle: at `8011DFD8`, 8 bytes each, the text (-1: none) and the steps it still stands (45 as a rule,
+-1: until something else takes it away). While one is up, bit 1 of `8011DEE7` makes the battle wait **(ours)**.
 
 ## Menus
 
@@ -778,6 +794,8 @@ Great spells hide the place of the fight. First they store the last picture in t
 32x24 that fly apart, eighty of 32x30 that turn over (208), or eight times as tall (100). What they show instead is made exactly for the old
 picture: shades of colour and textured quads from 0 to 320, a ground of 300 sprites of 16x16 (9), or one of 512 triangles that can break (24).
 `src/bof4_spells.cpp` makes these wider. Clouds that pass by (70) are the same piece twice, side by side **(ours)**.
+A single cloud that ends at the old edge is made wider, but only one that never stands anywhere else: a light that sways (71) touches the
+edge for a picture now and then, and was wide in those **(ours)**.
 
 Colours: `80036000` has 32 rows of 256, which go to rows 240 to 255 and 496 to 511 of video memory. The map's pieces use
 whole rows. Rows 501 to 503 are always empty **(ours)**.
@@ -827,7 +845,7 @@ everything fits except doors, chests and monsters, which are things of their own
 as many as the byte at `80138170` says. Each may be moved: two halves for each at +0xA0 of the camera's record.
 
 **Layer:** +2 number of rows, +4 the table of rows (first x, count, first tile), +8 the tiles, +0xC the table for cells with many walls
-(count, first wall), +0x10 the walls. A cell is 256 units wide; its corner is at cell · 256 − 64. y goes down.
+(count, first wall), +0x10 the walls. A cell is 256 units wide, as much as two steps; its corner is at cell · 256 − 64. y goes up.
 
 **Tile,** 16 bytes. First word: bit 0 has ground, bit 1 mirrored, bits 2 and 3 turned, bit 4 see-through, bit 5 far back; byte 2 has the
 number of its colours and picture page (low half) and of its size; byte 3 the place in the picture, divided by 16. With ground the
@@ -836,7 +854,17 @@ four corners, divided by 16. The other two: a colour for each corner.
 
 **Wall,** 32 bytes: four corners with three signed bytes each, times 16. The fourth byte is the number of colours and page at the first corner and
 flags at the second (bit 4 see-through, bit 5 far back). Then four places in the picture and four colours. **Model:** the number of faces, and from +8 on
-24 bytes for each. The numbers for colours and page go through the table at `0x1F800114`.
+24 bytes for each. The numbers for colours and page go through a table of 32 at +0xE0 of the camera's record (`80138248`): the low half is the place
+of the colours, the high half the picture page, and its bits 5 and 6 say how something see-through mixes. While the map is drawn a copy lies at
+`0x1F800114`; at other times something else may be there.
+
+**How a piece is drawn** (`80143958`, `80144800`, `80145D90`): only if its first triangle turns one way or its second the other, so the backs of
+walls are left out. A tile's picture is turned by bits 2 and 3 (which corner of the ground gets its first corner) and mirrored by bit 1. The colours
+of the corners have five bits each with red on top, and 16 leaves the picture as it is. A model's colours are 8 bytes for each face at C + (u16 at
+C + 4 + 2 · set), C being the file + (u32 at +0x128). With bit 2 of its flags a model is hidden from some sides: the byte at +0xB has a bit for each
+eighth of a turn, asked with ((turn + 0x100) & 0xFFF) >> 9 (`80149EE0`).
+
+`src/bof4_scene.cpp` reads all of this too, for the map in the Guide.
 
 **Room:** the map may have 1,024 pieces in a picture (`0x1F800076`), 1,496 where byte +0x82 of the camera's record is set. `0x1F800064`
 counts them, `0x1F80006C` is where the next one goes. At 1,024 the drawers go on at `0x1F800080`. Kyria at 48:9 needs up to 1,842, so in
@@ -897,6 +925,7 @@ the memory still holds packets of the pictures before, even of other maps: only 
 | `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed; at the wharf `801F2604`, a word for each jar and barrel **(ours)** |
 | `8011B63C` | which chests are open, one bit each **(ours)** |
 | `8011B65C` | which hiding places have been found, one bit each **(ours)** |
+| `8011B674`, `8011B678` | not the game's: a mark and the number of this playthrough, for the files of the map. The bits of the hiding places would reach to here, but there are 39 of them. In 240 saves nothing else was ever in these bytes |
 | `8011936D` | the world map: 3 while walking, 5 with the big map open **(ours)** |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |

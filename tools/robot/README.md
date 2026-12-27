@@ -11,6 +11,7 @@ remote control and reads the game's own memory, so it knows where it is and what
 | `bof4.py` | The `Game` class: buttons, walking, talking, doors, the world map, fights, camping, saving, loading, pictures |
 | `first_save.py` | Plays from power-on to the first save, closes the game, starts it again, loads and compares |
 | `explore.py` | Plays on from a saved state without being told how: talks to everyone, looks everywhere, takes every way out, and saves a state whenever the story moves |
+| `story.json` | The steps of the story in their order, found by `explore.py`, with a hint for each. `tools/gen_guide.py` makes the page Guide's "What to do next" from it |
 | `ground.py` | Where one can walk: the game's own rules for a step, stairs, ledges and stepping stones |
 | `minigames.py` | The games within the game |
 | `mips.py` | Runs one of the game's functions on a copy of its memory, to ask it things such as how high the ground is |
@@ -20,6 +21,7 @@ remote control and reads the game's own memory, so it knows where it is and what
 | `comfort.py` | Random battles, experience and money: every setting of these options against the same moment as shipped |
 | `eyes.py` | Watches the game move: walks about in every saved state and holds each picture against the one before and after it. Finds what flickers, tears or jerks, which no still picture shows |
 | `wide.py` | Plays the same steps in the original picture and in a wide one and compares the middle, which has to be the same. Finds what is missing, black or in the wrong place |
+| `spells.py` | Casts every great spell in a wide picture and finds what comes and goes at the sides |
 | `sweep.py` | From every saved state: talks to everyone, takes every way out, and does it again with nearly every option switched on. Finds what freezes |
 | `auto_save.py` | Closes the game by its window and starts it again: is it the same moment, and does a changed memory card or a broken file start normally? |
 | `tour.py` | Visits every map of the disc and takes a picture, to see that a picture option works everywhere |

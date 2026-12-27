@@ -59,13 +59,13 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Text speed | **Original** · Fast · Instant | How fast people talk. Original is what you choose in the game's own menu. Pauses in a scene stay as they were written. |
 | Enemy HP | **Original** · Always a bar · Bar and number | What you see of an enemy while you choose whom to attack. The game shows a bar, and a ? for some. |
 | Loading | Original · **Fast** | Fast leaves out the wait for the disc drive, so the start, doors, menus and battles come sooner. Speech and movies keep their time. Original waits as long as the PlayStation did. The game counts on while it waits, so random battles can come at other steps. |
-| Transitions | Original · **Quick** | Quick makes the dark at doors and around the menu shorter. Scenes of the story keep their time. |
+| Transitions | Original · **Quick** | Quick makes the dark at doors and around the menu shorter and turns pages faster, and a button ends messages in battle and the night at an inn or in the tent. Scenes of the story keep their time. |
 | Descriptions | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
 | Masters' lessons | **Visit them** · From the Guide | From the Guide: when you have what a master asks for and somebody studies there, the page Guide of this menu gives you the lesson without the walk. You have to have met the master. |
 | Shift | **As in the game** · From the start | The game's own way to travel at once: SELECT on the world map, then a place where the party has been. It is taught late, in Shyde. From the start: it is open from the beginning, for places you have been to since this is on, as far as the open roads lead. |
-| Chests left | **Say nothing** · Tell me | Says how many chests are still shut when you walk into a place. The Guide has the count for every place. |
+| Chests left | **Say nothing** · Where they go for good · On every map | Says how many chests are still shut when you walk into a place. Where they go for good: only where the story closes the place or takes the chests away later. The Guide has the count for every place. |
 | Opening | **Play** · Skip | Skip goes straight to the title. Any button also ends the opening movie while it plays. |
-| Running | **Hold the button** · Always | Always runs without holding the button; holding it walks instead. |
+| Running | **Hold the button** · Always · Always, twice as fast | Always runs without holding the button; holding it walks instead. |
 | Save anywhere | **Off** · On | Save in the game's own menu works wherever that menu opens, not only on the world map. Save states work everywhere without this. |
 | Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons by who carries them, armor by kind, the strongest first, everything else in the game's own order. |
 | Reduce flashing | **Off** · On | Darkens the picture when a large part of it flashes. Lowers the risk for people sensitive to light, but cannot promise the game is safe. |
@@ -88,7 +88,8 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 |---|---|---|
 | Mouse | **Off** · On | Point at a line in any of the game's menus, or at an enemy, and click. A right click goes back. On a map, click to talk or act, hold the left button to walk and right click for the menu. The wheel turns the camera, scrolls lists and changes numbers. |
 | Yes and back buttons | **As on the disc** · Cross yes, circle back · Circle yes, cross back | Which buttons choose and go back. The American game uses cross and triangle, the Japanese one circle and cross. The third button takes over what is left, and every button sign in the game changes with them. |
-| Guide | **Off** · In this menu · Also tell me | A page in this menu that reads your game: your game points, which dragons and masters you have, where the others are and what they ask for. It can also tell you when a master has something new to teach. |
+| Guide | **Off** · In this menu · Also tell me | Two pages in this menu that read your game. Guide: what to do next, your game points, which dragons and masters you have, where the others are and what they ask for. Map: every place you have seen, with its chests and ways out. The M key opens the map at once. It can also say what is next after loading, and when a master has something new to teach. |
+| Map button | **Off** · Press the left stick · Press the right stick | Opens the map at once when you press a stick of the controller, and closes it again. On a keyboard the M key does that, unless you gave M to another button. |
 | Lifetime numbers | **Off** · On | Counts battles, enemies, steps, fish and more, for each save and for all you ever play. A page in the settings menu shows them. |
 | Speedrun timer | **Off** · Real time · Game time · Both | Times a run and splits at each fight of the story. Real time is the clock on the wall, game time counts the console's own frames. |
 | Timer starts with | **A new game** · Any save | Loading a save during a run goes on with it. A save state, rewinding or anything on the page Cheats, Shift from the start or lessons from the Guide makes a run practice: it still times but sets no record. |
@@ -114,7 +115,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 |---|---|---|
 | Random battles | None · A quarter · Half · **Original** · Twice · 4 times | How often enemies attack while you walk. Bosses and battles of the story always happen. |
 | Experience | None · **Original** · 2x · 4x · 8x · 16x | How much experience a battle gives. |
-| The fallen learn too | **Off** · On | Whoever is down when a battle is won gets experience as if they stood. The others get no less. Those who waited behind always learn, that is the game's own way. |
+| The fallen learn too | **Nothing** · Half a share · A full share | What somebody who is down when a battle is won still learns from it. The others get no less. Those who waited behind always learn, that is the game's own way. |
 | Zenny | None · **Original** · 2x · 4x · 8x · 16x | How much money a battle gives. |
 | Party health | **Original** · Full after every battle · Nobody falls | Full HP after every battle, or nobody can be knocked out at all. The few battles that the story decides keep their own rules. |
 | AP | **Original** · Never runs out | AP is always full, so magic, skills and dragon forms can be used without end, in battle and in the menu. |

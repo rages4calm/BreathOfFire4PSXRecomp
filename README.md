@@ -11,14 +11,12 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 
 **Discord:** `chrono.trigger` (project author) · [**R.A.I.D. — Retro AI Development**](https://discord.gg/Ad9BwSzctP)
 
-<!-- PICTURE WANTED: docs/images/ultrawide-town.jpg and docs/images/ultrawide-battle.jpg (docs/images/README.md has the list). Take the comment signs away when they are there.
 <p align="center">
   <img src="docs/images/ultrawide-town.jpg" alt="A town in 32:9 ultrawide" width="98%">
 </p>
 <p align="center">
   <img src="docs/images/ultrawide-battle.jpg" alt="A great spell in battle, in 32:9" width="98%">
 </p>
--->
 
 > **You need your own disc of the game.** No game data, BIOS, music, hack or translation is in this repository or in any release.
 
@@ -132,25 +130,22 @@ More in [docs/LINUX.md](docs/LINUX.md).
 
 **RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with most of the settings. Add the unzipped folder there as a build of your own.
 
-<!-- PICTURE WANTED: docs/images/original-and-enhanced.jpg and docs/images/new-graphics.jpg. Take the comment signs away when they are there.
 ## The original and this, at the same spot
 
 <p align="center">
   <img src="docs/images/original-and-enhanced.jpg" alt="The same place twice: the original picture on the left, 16:9 with sharp 3D on the right" width="98%">
 </p>
 <p align="center">
-  <img src="docs/images/new-graphics.jpg" alt="The same place twice: the original on the left, HD pictures, sunlight and living grass on the right" width="98%">
+  <img src="docs/images/new-graphics.jpg" alt="Two places, each twice: the original on the left, HD pictures, new trees and plants, sunlight and living grass on the right" width="98%">
   <br><b>With <a href="docs/HD.md">HD pictures</a> and the <a href="docs/GRAPHICS.md">new graphics</a>.</b> Each is a switch, and off until you turn it on. Windows and Linux.
 </p>
 
 At the sides you see more of the real map, never a stretched or mirrored one.
--->
 
 ## The in-game menu: press Esc
 
 Changes show at once. The menu has nearly everything the launcher has; choosing files and changing keys are in the launcher only.
 
-<!-- PICTURE WANTED: docs/images/esc-picture.png, esc-comfort.png, esc-guide.png, esc-saves.png. Take the comment signs away when they are there.
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/images/esc-picture.png" alt="In-game settings: Picture"><br><b>Picture</b></td>
@@ -158,10 +153,12 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/esc-guide.png" alt="In-game settings: Guide"><br><b>Guide</b></td>
-    <td width="50%" align="center"><img src="docs/images/esc-saves.png" alt="In-game settings: Save states"><br><b>Save states</b></td>
+    <td width="50%" align="center"><img src="docs/images/esc-map.png" alt="In-game settings: Map"><br><b>Map</b></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/images/esc-saves.png" alt="In-game settings: Save states" width="50%"><br><b>Save states</b></td>
   </tr>
 </table>
--->
 
 **[Every setting, its choices and what it does](docs/SETTINGS.md)**
 
@@ -174,15 +171,11 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 | **Play** | [Always run](#play) · save anywhere · travel with Shift from the start · a bag that sorts itself · mouse |
 | **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds and thefts · any item or skill |
 | **Saving and time** | [12 save states with pictures](#saving-and-time) · quick save · auto save when you leave · rewind · fast-forward · speedrun timer · lifetime numbers |
-| **Help** | [A guide that reads your game](#help) · lessons without the walk · help with the small games · clear descriptions · enemy HP · chests left |
+| **Help** | [A guide that reads your game](#help) and says what to do next · a map of every place you have seen · lessons without the walk · help with the small games · clear descriptions · enemy HP · chests left |
 | **Uncut** | [Two cut scenes, Scias's skill Identify and the Dengeki Store](#uncut), in English |
 | **New games** | [Whole hacks and translations](#new-ways-to-play) · randomizer · Archipelago multiworld |
 | **Sound and reading** | [Music packs](#sound-and-reading) · jukebox with all 96 songs · text read aloud · large captions |
 | **Services** | [RetroAchievements](docs/RETROACHIEVEMENTS.md) (Casual) · updates with one button · save backups · memory cards from emulators |
-
-<!-- BEING BUILT. When one of these is in, move its line to the place named here and take it out of this list; when the last one is gone, delete the paragraph.
-     Map: to "Help". What to do next: to "Help", in the line about the Guide. -->
-**Being built, not in yet:** a **map** of every place in the in-game settings · **what to do next** in the guide
 
 ### Picture
 
@@ -193,9 +186,8 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 - **Looks:** curved television, arcade monitor, handheld, painted, scanlines, a soft glow, brightness and colour.
 - **Comfort for the eyes:** less flashing, and filters for red-, green- and blue-blind players.
 
-<!-- PICTURE WANTED: docs/images/ultrawide-world.jpg, spell.jpg, camera.jpg, looks.jpg. Take the comment signs away when they are there.
 <p align="center">
-  <img src="docs/images/ultrawide-world.jpg" alt="The world map in 32:9" width="98%">
+  <img src="docs/images/ultrawide-forest.jpg" alt="A wood in 32:9, with HD pictures, new trees, sunlight and grass" width="98%">
 </p>
 <table>
   <tr>
@@ -206,18 +198,17 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 <p align="center">
   <img src="docs/images/looks.jpg" alt="The same place with no look, as on a curved television and as on a handheld" width="98%">
 </p>
--->
 
 ### Less waiting
 
-The PlayStation read everything from a disc, bit by bit, behind a black picture. Here the start, doors, menus and battles come sooner and the fades are shorter, from the first start.
+The PlayStation read everything from a disc, bit by bit, behind a black picture. Here the start, doors, menus and battles come sooner and the fades are shorter, from the first start. A button also ends the messages after a battle and the night at an inn.
 
 - **Loading** and **Transitions** on the page **Comfort** (**Esc**) bring the original waiting back, each on its own. Speech, movies and story scenes keep their own pace either way.
 - **Opening: Skip** goes straight to the title.
 
 ### Play
 
-- **Always run.** The original makes you hold the button.
+- **Always run.** The original makes you hold the button. Twice as fast, if you like.
 - **Text** fast or instant, **battles** 2x to 4x. The music keeps its speed.
 - **Save anywhere** in the game's own menu, not only on the world map.
 - **Shift from the start:** the game's own way to travel at once is taught late. Here it can be open from the beginning, for places you have been to.
@@ -254,17 +245,16 @@ While Party health, AP, Enemies, Max stats, Small games pay or Add items and ski
 
 ### Help
 
-- **Guide** in the settings menu, off until you switch it on (page **Game**). It reads your own game: game points, dragons and masters, where they are and what they ask for, the 167 chests by place, and what can be lost for good at this point of the story.
+- **Guide** in the settings menu, off until you switch it on (page **Game**). It reads your own game: **what to do next** in the story, game points, dragons and masters, where they are and what they ask for, the 167 chests by place, and what can be lost for good at this point of the story.
+- **Map** of every place you have seen, drawn from the game's own ground and houses and turned the way you look: where you stand, the ways out, chests and the hiding places you found. It fills in as you walk. Press **M**, or a stick of the controller if you choose one; it comes with the Guide.
 - **Masters' lessons** from the Guide, once you have met the master and have what they ask for.
-- **Chests left:** the game says how many are still shut when you walk into a place.
+- **Chests left:** the game says how many are still shut when you walk into a place, or only where they go for good later.
 - **Small games**, such as the crane, the raft or the tavern in Sarai: play them, be told how, or let five of them play themselves.
 - **Enemy HP** as a bar or a number, and **descriptions** that tell what a weapon or a piece of armor keeps to itself.
 
-<!-- PICTURE WANTED: docs/images/enemy-hp.jpg. Take the comment signs away when it is there.
 <p align="center">
   <img src="docs/images/enemy-hp.jpg" alt="A battle where the enemy's HP shows as a number" width="80%">
 </p>
--->
 
 ### Uncut
 
@@ -430,7 +420,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 ### The project
 
-**Is it finished?** No. This is the first public version. Everything on this page is in it, except what is marked as being built, but no person has played it from start to finish.
+**Is it finished?** No. This is the first public version. Everything on this page is in it, but no person has played it from start to finish.
 
 **I found a bug.** Thank you! Companion, **Tools**, **Problem report** writes a text file with the game's log and your settings and opens it. Then [open an issue](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new/choose), say
 where you were and paste it. Folder names, room and slot names are taken out, and nothing is ever sent by itself. **Please never attach disc files.**

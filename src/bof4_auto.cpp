@@ -8,6 +8,7 @@
  * than the auto save, and going back to the older moment would invite saving over it. */
 #include "bof4_auto.h"
 #include "bof4_lifetime.h"
+#include "bof4_map.h"
 #include "bof4_options.h"
 #include "host_osd.h"
 #include "host_overlay.h"
@@ -198,6 +199,7 @@ void bof4_auto_step() {
     const int mode = psx_mod_read_half(kMode), file = psx_mod_read_half(kFile);
     s_stepped = now();
     if (first) { first = false; start(); }
+    if (static bool written = false; written != s_away) { written = s_away; if (written) bof4_map_close(); }        /* a phone may end the app without another word */
     if (!mode || file == kLogo || file == kTitle) s_playing = false;
     else if (mode == FIELD || mode == BATTLE) s_playing = true;
     if (s_do == SAVING || s_do == LOADING) end();

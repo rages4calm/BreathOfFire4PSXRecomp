@@ -5,6 +5,7 @@
 #include "bof4_auto.h"
 #include "bof4_chests.h"
 #include "bof4_lifetime.h"
+#include "bof4_map.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "bof4_playtest.h"
@@ -26,7 +27,8 @@ int vsync(CPUState *cpu) {
     bof4_menu_step();
     bof4_pictures_step();
     bof4_loading_step();
-    if (cpu->gpr[31] == kFrameWait) bof4_camera_step(), bof4_buttons_step(cpu), bof4_walls_step(cpu), bof4_cheats_step(), bof4_guide_step(), bof4_chests_step(), bof4_minigames_step(), bof4_jukebox_step(cpu), bof4_ap_field();
+    bof4_guide_wait();
+    if (cpu->gpr[31] == kFrameWait) bof4_camera_step(), bof4_buttons_step(cpu), bof4_walls_step(cpu), bof4_cheats_step(), bof4_guide_step(), bof4_map_step(), bof4_chests_step(), bof4_minigames_step(), bof4_jukebox_step(cpu), bof4_ap_field();
     bof4_rando_step();
     bof4_ap_step();
     bof4_music_step();

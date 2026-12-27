@@ -9,7 +9,7 @@ Companion and in the in-game settings (**Esc**; on a controller the guide button
 | walk in peace | **Random battles:** None. Bosses and battles of the story still happen | Cheats |
 | meet enemies faster to level up | **Random battles:** Twice or 4 times | Cheats |
 | level up faster | **Experience:** 2x to 16x | Cheats |
-| keep the fallen from falling behind | **The fallen learn too:** On | Cheats |
+| keep the fallen from falling behind | **The fallen learn too:** Half a share or A full share | Cheats |
 | get rich | **Zenny:** 2x to 16x | Cheats |
 | start every battle healthy | **Party health:** Full after every battle | Cheats |
 | never lose a battle | **Party health:** Nobody falls. Whoever is hit has full HP again | Cheats |
@@ -30,7 +30,8 @@ Companion and in the in-game settings (**Esc**; on a controller the guide button
 | travel at once | **Shift:** From the start, to places you have been to since it is on | Comfort |
 | see enemy HP | **Enemy HP:** Always a bar, or Bar and number | Comfort |
 | know where dragons and masters are | **Guide**, in the in-game settings | Game |
-| find every chest | **Chests left**, and the list of places in the **Guide** | Comfort, Game |
+| find every chest | **Chests left**, and the list of places and the **Map** in the **Guide** | Comfort, Game |
+| know where the story goes on | **Guide**: what to do next | Game |
 | study with masters without walking back | the masters in the **Guide**, once you have met them and have what they ask for | Game |
 | not play the small games | **Small games:** Play themselves. That is the tavern and the broker in Sarai, the wheel at the Dam, the crane, and the contest on the mast; the others tell you how | Game |
 

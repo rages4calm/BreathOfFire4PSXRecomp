@@ -2,11 +2,9 @@
 
 Four switches make the maps look as if they had been made today. They are on the page **Picture** of the Companion and in the game's own settings (Esc). All are off until you turn them on, and each works without the others, so you can mix them and compare on the spot.
 
-<!-- PICTURE WANTED: docs/images/new-graphics.jpg. Take the comment signs away when it is there.
-![The same place twice: the original on the left, everything on the right](images/new-graphics.jpg)
+![Two places, each twice: the original on the left, everything on the right](images/new-graphics.jpg)
 
 Left the original, right all switches and the HD pictures.
--->
 
 | Switch | What it does | Where |
 |---|---|---|

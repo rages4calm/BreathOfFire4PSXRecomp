@@ -1,0 +1,66 @@
+/* The option "Transitions", as far as it is not about fades (those are in bof4_loading.cpp): where one only waits, a button ends the
+ * wait. That is a message in a battle, which stands for a second and a half, and the night at an inn or in the tent, which lasts as
+ * long as its melody. And the empty box between two pages of a conversation is there for a moment only. The scenes of the story
+ * keep their own time: people, music and pictures belong together there. */
+#include "bof4_options.h"
+#include "cpu_state.h"
+#include "func_override.h"
+#include "mod_plugins.h"
+
+namespace {
+
+constexpr uint32_t kPressed = 0x80116D3A;              /* the buttons that were just pressed */
+
+constexpr uint32_t kPage = 0x8014D274, kBox = 0x8011DECC;              /* the box waits for the button that turns the page; then its state is 1, and it stays empty for the steps at +6 */
+
+constexpr uint32_t kMessages = 0x801C35CC, kList = 0x8011DFD8; /* shows the first of four messages: its text (-1: none), the steps left (-1: until something else takes it away) */
+constexpr uint32_t kMessagesCode[] = {0x3C028012, 0x9442DEE4, 0x27BDFFD8, 0xAFBF0020};
+
+/* A night. The record it gets: +1 how far it is, 2 while the melody plays; kWho 2: a night the story sends. The melody comes from the
+ * disc and ends when the disc has got as far as kMelodyEnd, so that is how it is ended here too: its player then comes to rest by itself. */
+constexpr uint32_t kNight = 0x801E25E0, kWho = 0x8011B697, kMelodyEnd = 0x8011CCDC;
+constexpr uint32_t kNightCode[] = {0x27BDFFE0, 0xAFB00010, 0x00808021, 0xAFBF001C};
+
+bool quick() {
+    static unsigned seen = ~0u;
+    static bool is = false;
+    if (seen != bof4_options_generation) {
+        seen = bof4_options_generation;
+        is = bof4_option_index("comfort.transitions") == 1;
+    }
+    return is;
+}
+bool pressed() { return quick() && psx_mod_read_half(kPressed); }
+
+int page(CPUState *cpu) {
+    if (!quick()) return 0;
+    func_override_call_original(cpu);
+    const uint32_t box = psx_mod_read_word(kBox);
+    if (psx_mod_read_byte(box) == 1 && psx_mod_read_byte(box + 6) == 8) psx_mod_write_byte(box + 6, 2);
+    return 1;
+}
+
+int message(CPUState *) {
+    if (!pressed()) return 0;
+    for (uint32_t at = kList; at < kList + 32; at += 8) {
+        if (psx_mod_read_word(at) == 0xFFFFFFFFu) continue;
+        if (const int32_t left = (int32_t)psx_mod_read_word(at + 4); left > 1) psx_mod_write_word(at + 4, 1);
+        break;
+    }
+    return 0;
+}
+
+int night(CPUState *cpu) {
+    if (psx_mod_read_byte(cpu->gpr[4] + 1) == 2 && psx_mod_read_byte(kWho) != 2 && pressed()) psx_mod_write_word(kMelodyEnd, 0);
+    return 0;
+}
+
+struct Register {
+    Register() {
+        func_override_add("bof4.quick.page", kPage, page, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.quick.message", kMessages, message, kMessagesCode, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.quick.night", kNight, night, kNightCode, 4, FO_CREDIT_SELF);
+    }
+} s_register;
+
+}  // namespace

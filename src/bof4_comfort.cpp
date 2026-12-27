@@ -3,7 +3,10 @@
  *
  * Which bytes hold these numbers is from the documentation of bof4-recomp. */
 #include <algorithm>
+#include <bitset>
 #include <cstdint>
+#include <cstdio>
+#include <iterator>
 #include <utility>
 
 #include "bof4_options.h"
@@ -15,7 +18,7 @@
 namespace {
 
 constexpr uint32_t kCountStep = 0x801D728C, kLeader = 0x801172AF;    /* somebody took a step; 1 when that means a battle. Who leads */
-constexpr uint32_t kDash = 0x801D930C, kDashButton = 0x80116D8C, kHolds = 0xE6;    /* (who): does this step go fast; which button that is; what this one holds */
+constexpr uint32_t kDash = 0x801D930C, kDashButton = 0x80116D8C, kHolds = 0xE6, kHow = 0xD4, kLeads = 0x801172AF;    /* (who): does this step go fast; which button that is; what this one holds; how they go; who leads */
 constexpr uint32_t kWon = 0x801CCA50, kFade = 0x8011C99E;        /* a won battle: waits until the fade is over (4), then counts once */
 constexpr uint32_t kExp = 0x8011DF48, kZenny = 0x8011DF4C;       /* what the battle gives */
 constexpr uint32_t kShare = 0x801CDDB0, kShares = 0x801C8390;    /* shares the experience out; one word for each of six places */
@@ -31,6 +34,9 @@ constexpr uint32_t kBegins = 0x8013A15C;               /* what it does first the
 constexpr uint32_t kClock = 0x8018F150;                /* one step of the play time, and of the time left where there is a limit */
 constexpr uint32_t kLetters = 0x8014C884, kBox = 0x8011DECC;     /* prints the next letters; the message box that is open */
 constexpr uint32_t kPace = 0x8011AD74, kPaces = 0x801745FC;      /* the text speed chosen in the game's menu; for each: steps between letters, and at +3 whether the next follows at once */
+constexpr uint32_t kScript = 0x801DC798, kNextWord = 0xB0;       /* (who): goes on with somebody's script; where in it they are */
+constexpr uint32_t kStepNumber = 0x8011B7A4, kMap = 0x8011C944;  /* what the scripts of a scene keep step by; which map this is */
+constexpr uint32_t kCameraLeft = 0x8011A92A, kFieldState = 0x80114870;       /* how many steps the camera's way still takes; 2: a message is open */
 constexpr uint32_t kEnemyBar = 0x801C2924, kWindow = 0x8011DE24; /* the bar beside an enemy that is chosen; its window: +8 and +10 where, +12 whose */
 constexpr uint32_t kEnemies = 0x801C6EC0, kEnemy = 0x1C8;        /* six of them: +0xB0 the HP left, +0x11D whether the bar is shown and not a ? */
 constexpr uint32_t kPrint = 0x80140A78, kNumber = 0x80141104, kFormat = 0x801AA660, kText = 0x8011A64C, kPacket = 0x80116CC0;
@@ -74,14 +80,17 @@ int count_step(CPUState *cpu) {
     return 1;
 }
 
-/* Always running: the button means the opposite. Where nobody can run, that stays so. */
+/* Always running: the button means the opposite. Where nobody can run, that stays so. Only for the one who leads: the others run when
+ * the game finds that they fell behind, and it presses the button for them. Twice as fast: the game has such a step, two ticks to a
+ * square, for somebody who is very far behind; +0xD4, bit 3 asks for it. */
 int dash(CPUState *cpu) {
     if (!s_run.now()) return 0;
     const uint32_t at = cpu->gpr[4] + kHolds;
     const uint8_t holds = psx_mod_read_byte(at);
-    psx_mod_write_byte(at, holds ^ psx_mod_read_byte(kDashButton));
+    if (psx_mod_read_byte(cpu->gpr[4] + 1) == psx_mod_read_byte(kLeads)) psx_mod_write_byte(at, holds ^ psx_mod_read_byte(kDashButton));
     func_override_call_original(cpu);
     psx_mod_write_byte(at, holds);
+    if (const uint32_t how = at - kHolds + kHow; s_run.now() == 2 && cpu->gpr[2] & 0xFF) psx_mod_write_half(how, psx_mod_read_half(how) | 8);
     return 1;
 }
 
@@ -94,7 +103,7 @@ int won(CPUState *) {
     return 0;
 }
 
-/* Whoever is down gets what they would have as one of those standing. Not when one alone takes it all, which a piece of
+/* Whoever is down gets what they would have as one of those standing, or half of it. Not when one alone takes it all, which a piece of
  * equipment can do. */
 void teach_the_fallen() {
     const int members = std::min<int>(psx_mod_read_byte(kMembers), 6);
@@ -116,7 +125,7 @@ void teach_the_fallen() {
     }
     if (!weight) return;
     for (int i = 0; i < members; i++)
-        if (who[i].down) psx_mod_write_word(kShares + 4 * i, share * less(who[i].level) / weight);
+        if (who[i].down) psx_mod_write_word(kShares + 4 * i, share * less(who[i].level) / weight / (s_fallen.now() == 1 ? 2 : 1));
 }
 
 /* The shares are worked out from what the battle gives as shipped and multiplied afterwards: the game's own sum has no room
@@ -169,6 +178,64 @@ int letters(CPUState *cpu) {
     }
     psx_mod_write_byte(wait, waits);
     psx_mod_write_byte(more, goes_on);
+    return 1;
+}
+
+/* A scene is several people, things and a camera, each with a script of its own (docs/FUNCTIONS.md). They keep step by one number:
+ * command 17 adds one to it when somebody is done, 18 waits until it is exactly n, 19 sets it. With faster text the talking is
+ * over sooner and adds one again while somebody else is still on the way. That one then waits for a number that has passed, and the
+ * scene never goes on. So with faster text a script that was running before its number came, and finds that it has been and gone,
+ * goes on. The number going back, another map or another script begin a new count.
+ * Command 16 waits the same way until the camera has exactly n steps left. Whoever comes too late for that has to wait for the next way
+ * of the camera, and some scripts mean just that. So only after five seconds in which nobody talks and the camera stands still. */
+struct Count {
+    uint8_t now = 0, first = 0;
+    uint32_t round = 1, map = ~0u;
+    std::bitset<256> been;
+    void look(bool one_by_one) {
+        const uint32_t here = psx_mod_read_half(kMap);
+        const uint8_t is = psx_mod_read_byte(kStepNumber);
+        if (here != map || is < now) { map = here; ++round; been.reset(); first = is; }
+        else if (one_by_one) for (unsigned n = now; n < is; ++n) been.set(n);
+        been.set(now = is);
+    }
+} s_count;
+struct Follower { uint32_t who = 0, next = 0, round = 0; uint8_t at = 0, waits = 0; } s_followers[64];     /* where each script stopped last, and the last number it is known to have kept step with */
+unsigned s_next_follower;
+
+int script(CPUState *cpu) {
+    if (!s_text.now()) return 0;
+    constexpr uint8_t kWait = 0x18, kWaitCamera = 0x16;
+    const uint32_t who = cpu->gpr[4], next = psx_mod_read_word(who + kNextWord);
+    Follower *f = std::find_if(std::begin(s_followers), std::end(s_followers), [who](const Follower &one) { return one.who == who; });
+    if (f == std::end(s_followers)) f = &s_followers[s_next_follower++ % std::size(s_followers)], *f = {who};
+    s_count.look(false);
+    if (f->next != next) f->at = s_count.now;              /* somebody gave it another script */
+    else if (f->round != s_count.round) f->at = s_count.first;
+    f->round = s_count.round;
+    if (psx_mod_read_byte(next) == kWait) {
+        const uint8_t wanted = psx_mod_read_byte(next + 1);
+        const bool late = s_count.now > wanted && s_count.been[wanted] && f->at < wanted;
+        if (late || s_count.now == wanted) f->at = wanted;
+        if (late) {
+            std::fprintf(stderr, "[bof4] scene: a script came late for step %u, it is %u by now\n", wanted, s_count.now);
+            psx_mod_write_word(who + kNextWord, next + 2);
+        }
+    }
+    const bool stuck = f->next == next && psx_mod_read_byte(next) == kWaitCamera && (psx_mod_read_byte(next + 1) | psx_mod_read_byte(next + 2)) && !psx_mod_read_half(kCameraLeft) && psx_mod_read_byte(kFieldState) != 2;
+    f->waits = stuck ? f->waits + 1 : 0;
+    if (f->waits >= 150) {
+        std::fprintf(stderr, "[bof4] scene: a script came late for the camera\n");
+        psx_mod_write_word(who + kNextWord, next + 3);
+        f->waits = 0;
+    }
+    const uint8_t before = s_count.now;
+    func_override_call_original(cpu);
+    s_count.look(true);
+    const uint32_t end = psx_mod_read_word(who + kNextWord);
+    if (s_count.now != before || end < next || end > next + 0x100) f->at = s_count.now;      /* it counted itself, or went back in its script or on to another */
+    f->round = s_count.round;
+    f->next = end;
     return 1;
 }
 
@@ -273,7 +340,7 @@ int near_only(CPUState *cpu) {        /* for whatever looks at where the party h
 /* The first words of each: this code is loaded from the disc when it is needed, and other code can stand in its place. */
 constexpr uint32_t kDashIs[] = {0x3C028011, 0x944372AA, 0x27BDFFE8, 0xAFB00010}, kCountStepIs[] = {0x3C028011, 0x944272AA, 0x27BDFFE8, 0xAFB00010}, kShareIs[] = {0x00003021, 0x3C028012, 0x2444DED4, 0x90830008},
                    kWonIs[] = {0x27BDFFE0, 0xAFBF001C, 0xAFB20018, 0xAFB10014}, kClockIs[] = {0x3C028012, 0x2445A94C, 0x8CA70444, 0x240203E7},
-                   kEnemyBarIs[] = {0x27BDFFD8, 0xAFB20020, 0x3C128012, 0x8E47DE24},
+                   kScriptIs[] = {0x27BDFFB0, 0xAFB20030, 0x00809021, 0xAFBF004C}, kEnemyBarIs[] = {0x27BDFFD8, 0xAFB20020, 0x3C128012, 0x8E47DE24},
                    kKnowsShiftIs[] = {0x3C028011, 0x904272AE, 0x27BDFFE8, 0x30420002}, kShiftToIs[] = {0x27BDFFE8, 0x34038000, 0xAFBF0014, 0xAFB00010},
                    kShiftListIs[] = {0x27BDFFD0, 0xAFB3001C, 0x00809821, 0x3C028010}, kDotsIs[] = {0x27BDFFD8, 0xAFB40020, 0x0080A021, 0xAFBF0024}, kDotsWideIs[] = {0x27BDFFB0, 0xAFB60040, 0x0080B021, 0x26C4000C},
                    kPlaceIs[] = {0x27BDFFD8, 0x24020805, 0xA7A20000, 0x3402FFFF};
@@ -297,6 +364,7 @@ struct Register {
         func_override_add_guarded("bof4.comfort.won", kWon, won, kWonIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.clock", kClock, clock_step, kClockIs, 4, FO_CREDIT_SELF);
         func_override_add("bof4.comfort.letters", kLetters, letters, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.comfort.script", kScript, script, kScriptIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.enemy", kEnemyBar, enemy_bar, kEnemyBarIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.save", kPlace, place, kPlaceIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.comfort.shift", kKnowsShift, knows_shift, kKnowsShiftIs, 4, FO_CREDIT_SELF);

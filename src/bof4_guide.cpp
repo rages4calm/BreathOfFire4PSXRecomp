@@ -12,6 +12,7 @@
 
 #include "bof4_chests.h"
 #include "bof4_give.h"
+#include "bof4_map.h"
 #include "bof4_options.h"
 #include "bof4_rando.h"
 #include "host_osd.h"
@@ -26,9 +27,11 @@ constexpr uint32_t kBall = 0x8011B6E4, kHelpers = 0x8011B72C, kCombo = 0x8011B73
 constexpr uint32_t kStory = 0x8011B7D0, kRyu = 0x8011B8D8, kFou = 0x8011B8FC, kFish = 0x8011B95C, kRaces = 0x8011B9AC, kFaeries = 0x8011B9FC;
 constexpr uint32_t kNames = 0x80021800;                        /* names by kind and number: see 80193704 */
 constexpr uint32_t kParty = 0x8011AD88, kSkills = 0x8011B5C8, kLearned = 0x2E;         /* who walks along; a bit for each skill from 84 on; where a character keeps eight of them */
+constexpr uint32_t kFile = 0x8011C998, kDoing = 0x80114870, kBusy = 0x801172AA;
+constexpr int kLogo = 571, kTitle = 572;               /* the files of the logo and the title screen */
 constexpr int kField = 2, kSkill = 4, kAccessory = 3, kFirstSkill = 84;
 
-enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING, CHESTS, LESSON = 100 };       /* LESSON and the master: who learns it */
+enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING, CHESTS, PLACES = kGuidePlaces, LESSON = 100 };       /* LESSON and the master: who learns it */
 
 int byte(uint32_t at) { return psx_mod_read_byte(at); }
 int half(uint32_t at) { return psx_mod_read_half(at); }
@@ -353,6 +356,25 @@ std::vector<Bof4GuideRow> chests() {
     return rows;
 }
 
+/* ---- where the party has been (bof4_map.cpp) ---- */
+std::vector<Bof4GuideRow> places_seen() {
+    std::vector<Bof4GuideRow> rows;
+    for (const auto &[name, place] : bof4_map_places()) rows.push_back({name, "", "Shows its map.", true, kGuidePlace + place});
+    return rows;
+}
+
+/* ---- where the story goes on ---- */
+struct Step { int area, bit; const char *hint; };
+constexpr Step kSteps[] = {
+#include "bof4_guide_steps.inc"
+};
+/* The step after the last one that is done. Not the first open one: some bits of the story are cleared again, or never set. */
+std::string next_step() {
+    size_t at = 0;
+    for (size_t i = 0; i < std::size(kSteps); ++i) if (story(kSteps[i].area, kSteps[i].bit)) at = i + 1;
+    for (; at < std::size(kSteps); ++at) if (kSteps[at].hint) return kSteps[at].hint;
+    return "Only the end is left. Masters, dragons and fish wait for as long as you do not go there.";
+}
 /* ---- a word when something is ready ---- */
 unsigned s_seen = 0;
 int s_on = 0, s_clock = 0, s_marks = -1;
@@ -374,6 +396,19 @@ struct Register {
 bool bof4_guide_on() { return bof4_option_index("game.guide") > 0 || from_here(); }
 int bof4_guide_before(int list) { return list > LESSON ? MASTERS : FIRST; }
 std::string bof4_guide_do(int what) { return learn(-what / 16, -what % 16 - 1); }
+
+/* What to do next as a message, once the party has walked freely for a moment after a game was started or loaded. */
+void bof4_guide_wait() {
+    static int quiet = 0;
+    static bool told = false;
+    const int file = half(kFile);
+    if (!half(kMode) || file == kLogo || file == kTitle) { told = false; quiet = 0; return; }
+    if (told) return;
+    if (half(kMode) != kField || byte(kDoing) || byte(kBusy) & 0x40 || !running()) { quiet = 0; return; }
+    if (++quiet < 90) return;
+    told = true;
+    if (bof4_option_index("game.guide") == 2) host_osd_push(next_step().c_str(), 9000);
+}
 
 void bof4_guide_step() {
     if (s_seen != bof4_options_generation) { s_seen = bof4_options_generation; s_on = bof4_option_index("game.guide") == 2; }
@@ -401,6 +436,7 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     case GAMES: return games();
     case CLOSING: return closing();
     case CHESTS: return chests();
+    case PLACES: return places_seen();
     default: if (list > LESSON) return learners(list - LESSON); break;
     }
     int forms = 0, help = 0, met = 0;
@@ -408,6 +444,7 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     for (const Helper &h : kHelpers7) help += half(kHelpers) >> 2 * h.bit & 1;
     for (int n = 1; n <= kMasterCount; ++n) met += bit(kMet, n);
     const int points = word(kPoints), marks = earned(), may = marks - grown();
+    rows.push_back({"What to do next", "", next_step()});
     std::string how = "Small games bring them. At 10,000, 20,000, 35,000 and 50,000 one of Ryu's dragons from the crystals can grow, for good.";
     if (may > 0) how += may == 1 ? " One can grow now: take its form in a battle." : " " + std::to_string(may) + " can grow now: take their form in a battle.";
     else if (marks < 4) how += " " + number(kMarks[marks] - points) + " to go to the next.";
@@ -420,5 +457,6 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     int open = 0, chests = 0;
     for (const Place &p : kPlaces) open += opened(p), chests += (int)p.chests.size();
     rows.push_back({"Chests", of(open, chests), "How many you have opened in each place. The setting Chests left, on the page Comfort, tells you as you walk in.", true, CHESTS});
+    if (const auto been = bof4_map_places(); bof4_map_on() && !been.empty()) rows.push_back({"Places you have been", std::to_string(been.size()), "Look at the map of any of them.", true, PLACES});
     return rows;
 }

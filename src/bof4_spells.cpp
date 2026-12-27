@@ -222,6 +222,18 @@ void stretch(const Piece *from, const Piece *to, int margin, int left = 0, int r
     }
 }
 
+/* A cloud that is cut at the old edge stands still beside it. A piece that also stands elsewhere (a glow that sways, a planet that comes
+ * closer) only happens to end there for a moment, and must not grow and shrink again. */
+std::unordered_map<uint64_t, int> s_stands;
+bool stands(const Piece &p) {
+    if (moved(p)) return true;
+    constexpr int kSways = -1;
+    const int where = p.x[0] * 0x10000 + (p.x[1] & 0xFFFF);
+    const auto piece = s_stands.try_emplace(((uint64_t)p.page << 2 | (p.code >> 1 & 1)) << 32 | psx_mod_read_word(p.at + 8), where).first;
+    if (piece->second != where) piece->second = kSways;
+    return piece->second != kSways;
+}
+
 /* A painting larger than a page of the video memory is two pieces or more side by side, and each may have colours of its own: the last of them. */
 const Piece *painting(const Piece *from, const Piece *last) {
     if (from->sprite()) return nullptr;
@@ -322,6 +334,7 @@ void bof4_spells_send(uint32_t list, int place) {
     const int margin = psx_mod_widescreen_view_x_margin();
     if (margin <= 0) return s_moved.clear();
     if (s_moved.size() > 20000) s_moved.clear();
+    if (place) s_stands.clear();                       /* the next spell */
     static std::vector<Piece> all;
     all.clear();
     read_list(list, margin, all);
@@ -368,7 +381,7 @@ void bof4_spells_send(uint32_t list, int place) {
                 /* Single clouds, cut where the old picture ends. */
                 if (!place && !p->sprite())
                     for (const Piece *q = p; q <= to; q++)
-                        if ((q->x[0] == 0) != (q->x[1] == 320) && q->x[1] - q->x[0] >= 80 && q->y[2] - q->y[0] >= 48) stretch(q, q, margin);
+                        if (q->x[1] - q->x[0] >= 80 && q->y[2] - q->y[0] >= 48 && stands(*q) && (q->x[0] == 0) != (q->x[1] == 320)) stretch(q, q, margin);
                 continue;
             }
             const Group ground(solid, end);
