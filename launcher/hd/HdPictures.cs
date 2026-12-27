@@ -182,10 +182,17 @@ public sealed class HdPictures
 
     internal static bool Has(byte[] dots, int dot) => dot >> 3 < dots.Length && (dots[dot >> 3] >> (dot & 7) & 1) != 0;
 
+    /// <summary>
+    /// The name of a piece with nothing in it (2048 times 0). Every set of colours has one, and a page is full of them: the toolkit looks at
+    /// 4096 pictures for one drawn piece and then gives up. There is nothing to enlarge, so they are left out.
+    /// </summary>
+    private const string Blank = "-211d551610b7f84a-";
+
     /// <param name="dots">Which dots are enlarged in this picture, a bit each; without it all are. The others are only filled in.</param>
     /// <param name="twin">The same picture under another name too. A hard link where the disk can do that, so it takes no room twice.</param>
     internal void Save(string name, byte[] picture, int width, int height, byte[]? dots = null, string? twin = null)
     {
+        if (name.Contains(Blank, StringComparison.Ordinal)) return;
         string path = Path.Combine(replacements, name), part = path + ".part";
         var entry = known.GetOrAdd(name, _ => new());
         var linked = twin is null || twin == name;

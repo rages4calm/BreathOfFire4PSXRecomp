@@ -531,13 +531,48 @@ void sky() {
  *
  * Letters, numbers and icons are pictures too, and the next text may well have as many e's as this one. The frame around what is
  * chosen jumps from line to line and is as long as each of them. So letters, the parts of windows and upright rectangles of one colour
- * glide only together: at least four the same way, as when a window moves. */
+ * glide only together: at least four the same way, as when a window moves.
+ *
+ * The sea or the ground of a great spell is many squares with the same picture. It runs on and jumps back a step where nobody can see it.
+ * Then some squares seem to glide back and the others went too far for that, so black gaps opened between them. Such squares that
+ * touch glide together or not at all. */
 constexpr uint32_t kLetters = 0x00F, kWindows = 0x00D;     /* the pages with letters and icons, and with the parts of windows */
 constexpr uint32_t kNumbersFrom = 184, kNumbersTo = 220;   /* the numbers that jump up in a fight, on the first of the two */
 constexpr int kTogether = 4;
+constexpr size_t kPattern = 8;                             /* so many with the same picture are a pattern */
+
+struct Loose { uint32_t at, end; int corners, x[4], y[4]; bool text, window, stays; };
+struct Tile { Loose *now; const Loose *was; };             /* a square of a pattern, and where it was, if it was anywhere near */
+
+void keep_whole(std::vector<Tile> &tiles) {
+    const auto place = [](const Loose &l, int c) { return (uint32_t)l.x[c] << 16 | (uint16_t)l.y[c]; };
+    std::unordered_map<uint32_t, std::vector<std::pair<size_t, int>>> meet;
+    std::vector<size_t> next;
+    for (size_t i = 0; i < tiles.size(); i++) {
+        for (int c = 0; c < tiles[i].now->corners; c++) meet[place(*tiles[i].now, c)].push_back({i, c});
+        if (!tiles[i].was) tiles[i].now->stays = true, next.push_back(i);
+    }
+    const auto way = [&](const std::pair<size_t, int> &p) {        /* that this corner of it goes */
+        const Tile &t = tiles[p.first];
+        return t.now->stays ? Spot{0, 0} : Spot{t.now->x[p.second] - t.was->x[p.second], t.now->y[p.second] - t.was->y[p.second]};
+    };
+    const auto stay = [&](size_t i) { if (!tiles[i].now->stays) tiles[i].now->stays = true, next.push_back(i); };
+    const auto look = [&](const std::vector<std::pair<size_t, int>> &here) {
+        const Spot first = way(here[0]);
+        for (const auto &p : here) {
+            const Spot w = way(p);
+            if (std::abs(w.x - first.x) > 1 || std::abs(w.y - first.y) > 1) { for (const auto &q : here) stay(q.first); return; }
+        }
+    };
+    for (const auto &[at, here] : meet) look(here);
+    while (!next.empty()) {
+        const Loose &one = *tiles[next.back()].now;
+        next.pop_back();
+        for (int c = 0; c < one.corners; c++) look(meet[place(one, c)]);
+    }
+}
 
 void rest(uint32_t list) {
-    struct Loose { uint32_t at, end; int corners, x[4], y[4]; bool text, window; };
     using Kinds = std::unordered_map<uint64_t, std::vector<Loose>>;
     static Kinds before;
     Kinds now;
@@ -585,22 +620,32 @@ void rest(uint32_t list) {
         for (int c = 1; c < a.corners; c++) if (a.x[c] - b.x[c] != a.x[0] - b.x[0] || a.y[c] - b.y[c] != a.y[0] - b.y[0]) return kBent;
         return (uint32_t)(a.x[0] - b.x[0]) << 16 | (uint16_t)(a.y[0] - b.y[0]);
     };
+    static std::vector<Tile> tiles;
+    tiles.clear();
     bool grows = false;                                    /* a window opens or closes: then its parts do not go the same way */
     for (auto &[kind, all] : now) {
         std::sort(all.begin(), all.end(), [](const Loose &a, const Loose &b) { return a.at < b.at; });       /* as they were written */
         const auto it = before.find(kind);
-        if (it == before.end() || it->second.size() != all.size()) { grows |= all[0].window; continue; }
+        const bool pattern = all.size() >= kPattern && !all[0].text;
+        if (it == before.end() || it->second.size() != all.size()) {
+            grows |= all[0].window;
+            if (pattern) for (Loose &one : all) tiles.push_back({&one, nullptr});
+            continue;
+        }
         bool near = true;
         for (size_t i = 0; i < all.size() && near; i++)
             for (int c = 0; c < all[i].corners; c++)
                 near &= std::abs(all[i].x[c] - it->second[i].x[c]) <= kFar && std::abs(all[i].y[c] - it->second[i].y[c]) <= kFar;
+        if (pattern) for (size_t i = 0; i < all.size(); i++) tiles.push_back({&all[i], near ? &it->second[i] : nullptr});
         if (!near) continue;
         same.push_back({kind, &all, &it->second});
         for (size_t i = 0; i < all.size(); i++) if (all[i].text) { const uint32_t w = way(all[i], it->second[i]); ways[w]++; grows |= all[i].window && w == kBent; }
     }
+    keep_whole(tiles);
     for (const Same &s : same)
         for (size_t i = 0; i < s.all->size(); i++) {
             const Loose &one = (*s.all)[i];
+            if (one.stays) continue;
             if (one.text) if (const uint32_t w = way(one, (*s.was)[i]); w && (w == kBent || grows || ways[w] < kTogether)) continue;
             psx_mod_draw_owner_range(one.at, one.end, GUESSED | mix(s.kind, (uint32_t)i) >> 4, 0);
         }

@@ -160,18 +160,50 @@ bool at_the_edge(const Piece &p) {
     return false;
 }
 
+bool lies_on(const Piece &a, const Piece &b) {
+    return a.corners == b.corners && std::equal(a.x, a.x + a.corners, b.x) && std::equal(a.y, a.y + a.corners, b.y);
+}
+
+/* Level pieces in the same colours from here on, all solid or all see-through: stars and the planet before them are two things. */
+const Piece *row(const Piece *from, const Piece *last) {
+    const Piece *to = from;
+    while (to < last && to[1].level() && to[1].colours() == from->colours() && (!((to[1].code ^ from->code) & 2) || lies_on(to[1], *to))) to++;
+    return to;
+}
+
+/* Columns side by side without a gap, each filled without one: they need not begin at the same height (a sky full of stars). */
+bool in_columns(const Piece *from, const Piece *to, const Group &g) {
+    struct Column { int left, right, top, bottom; double area; };
+    std::vector<Column> all;
+    for (const Piece *p = from; p <= to; p++) {
+        const int right = p->x[1], top = p->y[0], bottom = p->y[p->corners == 2 ? 1 : 2];
+        const auto c = std::find_if(all.begin(), all.end(), [&](const Column &a) { return a.left == p->x[0] && a.right == right; });
+        if (c == all.end()) all.push_back({p->x[0], right, top, bottom, p->area()});
+        else c->top = std::min(c->top, top), c->bottom = std::max(c->bottom, bottom), c->area += p->area();
+    }
+    if (all.size() < 4) return false;
+    std::sort(all.begin(), all.end(), [](const Column &a, const Column &b) { return a.left < b.left; });
+    int at = g.left;
+    for (const Column &c : all) {
+        if (c.left != at || c.bottom - c.top < 60 || std::abs(c.area - (double)(c.right - c.left) * (c.bottom - c.top)) > 1) return false;
+        at = c.right;
+    }
+    return true;
+}
+
 /* The background these pieces begin with, if they do: its last piece. Those of a figure may follow right after. A second picture that lies
  * exactly on a piece (the clouds of a planet) belongs to it. */
 const Piece *background(const Group &g) {
     const Piece *end = nullptr;
     Group part(g.first, g.first);
     for (const Piece *p = g.first; p <= g.last && p->level() && p->colours() == g.first->colours(); p++) {
-        if (p != g.first && p->corners == p[-1].corners && std::equal(p->x, p->x + p->corners, p[-1].x) && std::equal(p->y, p->y + p->corners, p[-1].y)) {
+        if (p != g.first && lies_on(*p, p[-1])) {
             if (end == p - 1) end = p;
             continue;
         }
         if (p != g.first) part.add(*p);
         if (part.across() && std::abs(part.area / ((double)(part.right - part.left) * (part.bottom - part.top)) - 1) < 0.002) end = p;
+        else if (part.across() && !p->sprite() && p == g.last && in_columns(g.first, p, part)) end = p;
     }
     return end;
 }
@@ -244,7 +276,9 @@ bool go_on(const Piece *from, const Piece *to, int margin) {
                 if (same(r)) { if (r->x[0] == right) right = r->x[1]; if (r->x[1] == left) left = r->x[0]; }
         if (right - left < 2 * width || left > 0 || right < 320) continue;
         done.push_back(p), any = true;
-        Room room(to->packet);
+        const Piece *last = p;                         /* other clouds may pass in front of these */
+        for (const Piece *q = p; q <= to; q++) if (same(q)) last = q;
+        Room room(last->packet);
         const auto put = [&](int x) {
             uint32_t w[9];
             for (int i = 0; i < 9; i++) w[i] = word(*p, i);
@@ -307,9 +341,17 @@ void bof4_spells_send(uint32_t list, int place) {
             continue;
         }
         for (const Piece *p = g.first, *to; p <= g.last; p = to + 1) {
-            for (to = p; to < g.last && p->level() && to[1].level() && to[1].colours() == p->colours();) to++;
+            to = p->level() ? row(p, g.last) : p;
             if (!p->level() || (!p->sprite() && go_on(p, to, margin))) continue;
-            const Piece *end = background(Group(p, to));
+            const Piece *end = background(Group(p, to)), *solid = p;
+            if (!end && p->code & 2 && to < g.last && to[1].level() && to[1].colours() == p->colours()) {
+                /* The air around a planet is see-through and drawn before it. */
+                const Piece *next_to = row(to + 1, g.last), *planet = background(Group(to + 1, next_to));
+                if (planet) {
+                    const Group air(p, to), ground(to + 1, planet);
+                    if (air.left >= ground.left && air.right <= ground.right) solid = to + 1, to = next_to, end = planet;
+                }
+            }
             if (!end) {
                 /* Single clouds, cut where the old picture ends. */
                 if (!place && !p->sprite())
@@ -317,7 +359,7 @@ void bof4_spells_send(uint32_t list, int place) {
                         if ((q->x[0] == 0) != (q->x[1] == 320) && q->x[1] - q->x[0] >= 80 && q->y[2] - q->y[0] >= 48) stretch(q, q, margin);
                 continue;
             }
-            const Group ground(p, end);
+            const Group ground(solid, end);
             p->sprite() ? widen_tiles(ground, margin) : stretch(p, end, margin, ground.left, ground.right);
         }
     }
