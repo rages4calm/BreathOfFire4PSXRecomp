@@ -3,11 +3,16 @@
  * The toolkit's drive can hand over the same sectors, in the same order, without the time a real one needs to turn, seek and
  * read. Speech, music from the disc and movies keep their own time; the toolkit sees to that. But the game puts each sector
  * on a queue of 23, which it empties once in every step; when the queue is full, it starts the file over. So the drive
- * races while there is room and goes back to its own speed when there is little, and a file that had to start over gets no
- * more hurry. And while the screen is dark for a map to load, the game goes on with its next step as soon as there is something to do.
+ * races while there is room and goes back to its own speed when there is little. A file with sounds has a head for each set of
+ * them, and the game remembers only one: with two of them on the queue it takes the second for the first, and starts over. So the
+ * drive also waits until the head has been read, and at the end of a set until its sounds are in the sound chip. A file that had to
+ * start over, for whatever reason, gets no more hurry. And while the screen is dark for a map to load, the game goes on with its next
+ * step as soon as there is something to do.
  *
  * Quick transitions: the fades at a door and around the menu take half as many steps, and at a door the game does not wait for
  * the music to fade out over 16 steps. Fades that belong to a scene, a battle or an inn keep their time. */
+#include <cstdio>
+
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "cdrom.h"
@@ -18,9 +23,11 @@
 namespace {
 
 constexpr uint32_t kLoad = 0x8013B6F4, kSector = 0x8013B86C;           /* (file); a sector is there: what the drive calls */
-constexpr uint32_t kFullQueue = 0x8013B964, kFullQueueToo = 0x8013B89C;       /* where these calls of kLoad come back to: a full queue, a bad sector */
-constexpr uint32_t kFile = 0x8011C998, kFirst = kFile + 4, kNext = kFile + 5, kState = kFile + 6, kIdle = kFile + 0x14, kQueue = kFile + 0x1C;       /* a byte for each place on the queue, 0x80: free */
+constexpr uint32_t kFullQueue = 0x8013B964, kBadSector = 0x8013B89C, kBadSounds = 0x8013C608;       /* where these calls of kLoad come back to; the last also when no sector came for long */
+constexpr uint32_t kFile = 0x8011C998, kFirst = kFile + 4, kNext = kFile + 5, kState = kFile + 6, kIdle = kFile + 0x14, kQueue = kFile + 0x1C, kHeads = kFile + 0x34;       /* for each place on the queue a byte, 0x80: free; and a word, -1: a new set of sounds begins here */
+constexpr uint32_t kPartLeft = 0x8011CC98;             /* bytes of this part of the file that are still to come */
 constexpr uint32_t kMode = 0x80114850;
+constexpr uint8_t kSounds = 4;                         /* what is on a place of the queue: a piece of sounds */
 constexpr int kPlaces = 24, kRoom = 8;                 /* place 0 is for the file's first sector */
 constexpr int kRate = 12;                              /* sectors for each blank of the screen: with more than 16 the game misses some and reads the file again */
 enum { LOADING = 1, READING = 2 };
@@ -49,7 +56,11 @@ bool hurry(void) { return fast() || bof4_jukebox_waits(); }
 
 int load(CPUState *cpu) {
     const uint32_t file = cpu->gpr[4] & 0xFFFF, from = cpu->gpr[31];
-    s_careful = from == kFullQueue || from == kFullQueueToo ? file : ~0u;
+    s_careful = from == kFullQueue || from == kBadSector || from == kBadSounds ? file : ~0u;
+    if (s_careful == file) {
+        std::fprintf(stderr, "[bof4] loading: file %u starts over (%08x, reason %u), now at the drive's own speed\n", file, from, psx_mod_read_byte(kFile + 0x12));
+        cdrom_set_speed(1);
+    }
     bof4_jukebox_load(file);
     return 0;
 }
@@ -61,7 +72,14 @@ int sector(CPUState *) {
         room++;
         if (++place == kPlaces) place = 1;
     }
-    cdrom_set_speed(room > kRoom && psx_mod_read_half(kFile) != s_careful ? 0 : 1);
+    bool head = false, sounds = false;
+    for (uint32_t i = 0; i < (uint32_t)kPlaces; i++) {
+        if (psx_mod_read_byte(kQueue + i) != kSounds) continue;
+        sounds = true;
+        head |= psx_mod_read_word(kHeads + 4 * i) == ~0u;
+    }
+    const bool ends = sounds && psx_mod_read_word(kPartLeft) <= 4 * 2048;
+    cdrom_set_speed(room > kRoom && !head && !ends && psx_mod_read_half(kFile) != s_careful ? 0 : 1);
     return 0;
 }
 
@@ -104,8 +122,13 @@ void bof4_loading_step(void) {
 }
 
 int bof4_loading_blanks(void) {
-    if (!fast() || psx_mod_read_half(kMode) != LOADING) return -1;
-    psx_mod_write_half(kIdle, 0);                      /* steps without a new sector: at 300, which is 10 seconds as a rule, the game starts the file over */
+    static uint32_t was = 0;
+    static int calm = 0;
+    if (!fast() || psx_mod_read_half(kMode) != LOADING) { calm = 0; return -1; }
+    const uint32_t now = psx_mod_read_word(kFile) ^ psx_mod_read_word(kFirst);
+    calm = now == was ? calm + 1 : 0;
+    was = now;
+    if (calm < 600) psx_mod_write_half(kIdle, 0);      /* steps without a new sector: at 300, which is 10 seconds as a rule, the game starts the file over. These steps are shorter */
     const uint32_t first = psx_mod_read_byte(kFirst);
     return psx_mod_read_byte(kState) == READING && psx_mod_read_byte(kQueue + first) & 0x80 ? 1 : 0;       /* without any pause the drive gets no turn */
 }

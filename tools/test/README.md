@@ -18,3 +18,9 @@ Everything goes into `diagnostics`. A mark's pictures need OpenGL, the picture t
 | `check_playtest.py` | Tests all of this: hidden, silent, in about 20 seconds |
 
 Marks and save states hold game data. Keep them out of this repository.
+
+# Before every release
+
+`start.py FOLDER DISC` starts the finished program from power-on the way a player does, hidden and silent: the opening has to play and a new
+game has to reach its first place, as it comes, wide, with fast text and with the disc's own pace. `--every 0` (1, 2 ...) goes through all
+options, eight at a time. Version 0.1.0 went out without this, and a new game stayed black.

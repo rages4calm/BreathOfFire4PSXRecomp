@@ -432,6 +432,17 @@ int panorama(CPUState *) {
     s_panorama = true;
     return 0;
 }
+
+/* The desert's sky in the opening is a ring of three pieces. The game makes a list of the three and then draws four from it: the last
+ * is whatever is left there. The old picture never reaches as far as that one, a wide one does. */
+constexpr uint32_t kThreeSkies = 0x801F199C, kThreeSkiesIs[] = {0x3C028011, 0x90426FAC, 0x27BDFF98, 0xAFBF0064};
+bool s_three_skies;
+
+int three_skies(CPUState *) {
+    s_three_skies = true;
+    return 0;
+}
+
 void widen_panorama(uint32_t after, int margin) {
     const int turn = (psx_mod_read_half(kCamera + 0x26) & 0xFFF) >> 2, from = -0x60 - (turn & 0x7F), top = half(kPanoramaHeight), side = margin + 64 * more();
     Room room(after);
@@ -637,6 +648,7 @@ struct Register {
         func_override_add("bof4.picture.backdrop", kAddPiece, add_piece, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.rim", kRim, rim, kRimIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.panorama", kPanorama, panorama, kPanoramaIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.picture.three_skies", kThreeSkies, three_skies, kThreeSkiesIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.swirl", kSwirl, swirl, kSwirlIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.sea", kSea, sea, kSeaIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.poison", kPoison, poison, kPoisonIs, 4, FO_CREDIT_SELF);
@@ -727,7 +739,7 @@ void bof4_picture_send(uint32_t list) {
             s_glow.clear();
             s_carpets.clear();
             s_backdrop.clear();
-            s_panorama = false;
+            s_panorama = s_three_skies = false;
             return;
         }
     }
@@ -755,7 +767,7 @@ void bof4_picture_send(uint32_t list) {
                 if (margin > 0 && !bof4_moon(at + 4)) widen_quad(at, code, margin);
                 if (code == 0x2C) from = from ? from : at, to = at;
             } else if (code == 0x64) {
-                if (!(mode[0] & 0x1FF) && !psx_mod_read_word(at + 12)) {       /* the opening's sky has an empty piece behind the last */
+                if (s_three_skies && sky.size() == 3) {        /* the fourth */
                     psx_mod_write_word(at, psx_mod_read_word(at) & 0xFFFFFF);
                     continue;
                 }
@@ -769,7 +781,7 @@ void bof4_picture_send(uint32_t list) {
         if (s_panorama && !sky.empty()) widen_panorama(sky.back().at, margin);
         else if (!sky.empty()) widen_sky(sky, margin);
     }
-    s_panorama = false;
+    s_panorama = s_three_skies = false;
     s_backdrop.clear();
     if (s_fight) bof4_spells_send(list, map_on_screen());
 }

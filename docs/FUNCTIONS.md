@@ -39,6 +39,8 @@ The game thinks once every two frames. One loop around `0x8018F42C` calls the fu
 | `8016F384` | next random number. The main loop asks for one every tick, so one tick more or less changes everything random after it |
 | `8013B6F4` | load a file from the disc, by number |
 | `8013B86C`, `8013C3E8` | a sector is there: put it on the queue; once a tick: take everything off the queue. It has 24 places; when it is full, or a sector is bad, the file is loaded again from its start **(ours)** |
+| `8013C608` | in the second of these: sounds could not be read, or no sector came for 300 ticks: the file starts over as well. `8011C9AA` says why: 98 the body of a sound set, 99 its head. The game remembers one head only (`8011C9CC`, a word for each place of the queue, -1: a new set begins), so a file with two sets, such as 573, the start of a new game, must not come faster than it is read |
+| `801CCEA0`, `801CCFE0` | in the opening's own code: wait for a movie's first picture; the next one. Both ask the drive how it is (command 1) for every picture, and the library wipes the drive's last word away before it asks (`80164384`). `801CD458` takes a picture's sectors from the ring, `801CF280` and on are the player's state **(ours)** |
 | `8018DE00`, `8018E068` | a map is there: fade in; doors, the menu and the way back: the music fades out over 16 ticks (`80116BD4`), the picture goes dark, then the map is loaded **(ours)** |
 | `8013EA54`, `8013F2D4` | play a sound, stop a sound |
 | `8013B2C4`, `8013AFA4` | reads the controllers; what one of them sent, a 0 for every pressed button. The result is at `80116D36`, held, and `80116D3A`, just pressed **(ours)** |
@@ -817,6 +819,8 @@ Four more things a wide picture has to mind **(ours)**:
 - **The world map's sky** (`801F4EE0`, in the world map's own code) is a ring of eight parts of 128 dots around the camera. The game draws five
   of them, each a strip of plain colour from a texture window of 16 dots, the clouds, and for parts 3 and 4 a mountain top.
   `801F7558` has the place of each part's picture, `801F760A` how high the sky stands.
+- **The desert's sky in the opening** (`801F199C`, map `081E`) is a ring of three pieces of 256 dots. Their order is a list of three on the
+  stack, but the game draws four from it. The fourth is whatever lies behind the list, always to the right of the old picture **(ours)**.
 - **Water a map lays itself.** Two maps have code of their own that lays squares on the ground around the middle of the view, and leaves out each
   square that is not in the old picture. The sea around the ship (map `081F`): `801F2C78` lays 10 by 10 squares of 0x200, half of the map's units,
   and is called four times, for the place below the camera and for three of the eight around it; a table of a sine at scratchpad `1F800200` gives

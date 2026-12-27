@@ -27,6 +27,7 @@ remote control and reads the game's own memory, so it knows where it is and what
 | `tour.py` | Visits every map of the disc and takes a picture, to see that a picture option works everywhere |
 | `atlas.py` | Reads from the disc which map leads where |
 | `chests.py` | Reads every chest from the disc: number, place, contents. Checks the list in the Guide |
+| `new_game.py` | Plays a new game from power-on to where one can walk, with any settings, and says where it stops if it does |
 | `boot.py` | Starts the game and takes a picture every so often |
 
 `explore.py` knows no walkthrough. It has general rules instead: what it has not seen yet comes first, then things that

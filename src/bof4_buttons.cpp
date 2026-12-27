@@ -17,15 +17,18 @@
 #include "bof4_options.h"
 #include "bof4_touch.h"
 #include "bof4_voice.h"
+#include "cdrom.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "gpu.h"
 #include "mod_plugins.h"
+#include "psx_cycles.h"
 
 namespace {
 
 constexpr uint32_t kPadRead = 0x8013AFA4, kButtons = 3;               /* (, controller): what it sent, a 0 for every pressed button */
 constexpr uint32_t kFile = 0x8011C998, kLogo = 571, kTitle = 572;      /* the file that was loaded last; the title brings the movie with it */
+constexpr uint32_t kMovieBegins = 0x801CCEA0;                          /* waits for the first picture of a movie; begins like the next */
 constexpr uint32_t kMovie = 0x801CCFE0, kMovieOver = 0x801CF29C, kPressed = 0x80116D3A;       /* one picture of a movie; 1 when that was the last; the buttons just pressed */
 constexpr uint32_t kMovieIs[] = {0x27BDFFD8, 0x24040001, 0x00002821, 0x3C06801D};
 constexpr uint16_t START = 1 << 3, STICKS = 3 << 1;
@@ -75,7 +78,47 @@ uint16_t logo(uint32_t at, uint16_t touch) {
     return begins ? START : 0;
 }
 
+/* For every picture of a movie the game asks the drive how it is, and wipes away what the drive has just said before it asks. The toolkit
+ * holds the word of a sector back for 5000 cycles, so one picture in fifty lost a sector: it was never shown, and the one before it turned
+ * black. The same happens to a sector that comes with the answer, 22000 to 30000 cycles after the game asked. So the game asks a
+ * little later (a third of a millisecond at most) when a sector would fall into one of these two. */
+void ask_between_sectors() {
+    constexpr uint32_t DRIVE = 1u << 2, WORD = 5000, ANSWER = 21000, HEARD = 33000;
+    const uint32_t left = cdrom_cycles_to_irq(DRIVE);
+    if (left > ANSWER && left < HEARD) psx_advance_cycles(left - ANSWER);
+    for (int i = 0; i < 2; i++) {                      /* the sector; its word */
+        const uint32_t soon = cdrom_cycles_to_irq(DRIVE);
+        if (!soon || soon > WORD) return;
+        psx_advance_cycles(soon);
+    }
+}
+
+/* The first picture is copied to video memory before the screen changes to a movie's colours. The toolkit shows only what was copied after
+ * that and paints the rest black, for four blanks. One column of the picture, copied onto itself, makes it count. */
+void count_first_picture() {
+    constexpr uint32_t COLUMN = 479, ROWS = 240;       /* the last one: 320 pixels of three bytes */
+    GpuDisplayInfo shown;
+    gpu_get_display_info(&shown);
+    gpu_write_gp0(0xA0000000);
+    gpu_write_gp0(shown.display_y << 16 | COLUMN);
+    gpu_write_gp0(ROWS << 16 | 1);
+    for (uint32_t y = 0; y < ROWS; y += 2)
+        gpu_write_gp0(gpu_vram_peek(COLUMN, (int)(shown.display_y + y)) | (uint32_t)gpu_vram_peek(COLUMN, (int)(shown.display_y + y + 1)) << 16);
+}
+
+bool s_first;                                          /* the first picture of a movie is next */
+
+int movie_begins(CPUState *) {
+    ask_between_sectors();
+    s_first = true;
+    return 0;
+}
+
 int movie(CPUState *) {
+    ask_between_sectors();
+    if (s_first && gpu_display_is_depth24()) count_first_picture();
+    s_first = false;
+    psx_mod_set_guest_cycle_scale_gate(0);             /* it counts how long the disc takes: at the console's own speed, whatever came before it */
     if (psx_mod_read_half(kFile) == kTitle && (skip() || psx_mod_read_half(kPressed))) psx_mod_write_word(kMovieOver, 1);
     return 0;
 }
@@ -223,6 +266,7 @@ void world(CPUState *cpu) {
 struct Register {
     Register() {
         func_override_add("bof4.buttons", kPadRead, pad_read, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.buttons.movie_begins", kMovieBegins, movie_begins, kMovieIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.buttons.movie", kMovie, movie, kMovieIs, 4, FO_CREDIT_SELF);
     }
 } s_register;

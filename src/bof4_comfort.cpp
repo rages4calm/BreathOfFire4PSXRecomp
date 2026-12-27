@@ -185,7 +185,8 @@ int letters(CPUState *cpu) {
  * command 17 adds one to it when somebody is done, 18 waits until it is exactly n, 19 sets it. With faster text the talking is
  * over sooner and adds one again while somebody else is still on the way. That one then waits for a number that has passed, and the
  * scene never goes on. So with faster text a script that was running before its number came, and finds that it has been and gone,
- * goes on. The number going back, another map or another script begin a new count.
+ * goes on. The number going back, another map or another script begin a new count. A number that is set far ahead has not passed those
+ * between: the very first scene is set to 50 before it begins to count at 1.
  * Command 16 waits the same way until the camera has exactly n steps left. Whoever comes too late for that has to wait for the next way
  * of the camera, and some scripts mean just that. So only after five seconds in which nobody talks and the camera stands still. */
 struct Count {
@@ -196,7 +197,7 @@ struct Count {
         const uint32_t here = psx_mod_read_half(kMap);
         const uint8_t is = psx_mod_read_byte(kStepNumber);
         if (here != map || is < now) { map = here; ++round; been.reset(); first = is; }
-        else if (one_by_one) for (unsigned n = now; n < is; ++n) been.set(n);
+        else if (one_by_one && is - now <= 4) for (unsigned n = now; n < is; ++n) been.set(n);
         been.set(now = is);
     }
 } s_count;
@@ -351,8 +352,9 @@ int begins(CPUState *) {
     if (mode != was && s_bag.now() && (mode == 3 || mode == 5 || mode == 7)) sort_bag();        /* the menu, a battle, a shop */
     was = mode;
     /* A wider picture has more in it. The console needs longer for that than it has, and the game would run slower: Kyria at two thirds
-     * of its speed at 16:9, at half of it at 48:9. */
-    if (pace() > 1 || psx_mod_widescreen_view_x_margin() > 0) psx_mod_set_guest_cycle_scale_gate(1);
+     * of its speed at 16:9, at half of it at 48:9. Not in the opening, which is never wide: its movie counts how long the disc takes and
+     * would give up too early, again and again. */
+    if (mode && (pace() > 1 || psx_mod_widescreen_view_x_margin() > 0)) psx_mod_set_guest_cycle_scale_gate(1);
     return 0;
 }
 

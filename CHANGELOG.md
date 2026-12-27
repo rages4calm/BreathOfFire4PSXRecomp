@@ -1,5 +1,15 @@
 # Changes in each version
 
+## 0.1.1
+
+Repairs of what players found in the first hours. Thank you for telling!
+
+- **A new game** could stay black for good after you gave the hero his name. It happened with **Loading** on Fast, which is how the game comes.
+- **Wide picture:** the game stopped after the Capcom logo, before the opening. It did so with every shape but the original one.
+- **Text speed** on Fast or Instant: in the first scene, the two on the sandflier just stood there and nobody spoke.
+- **The opening** lost about one picture in fifty, and the one before it turned black for a moment.
+- **Wide picture:** in the first scene, a strip of wrong colours stood at the left of the desert's sky.
+
 ## 0.1.0
 
 The first version, for Windows and Linux, and an Android app that nobody has run yet.
