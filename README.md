@@ -29,7 +29,7 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 
 > ### <img src="docs/images/button-cross.svg" width="26" alt=""> Speed: will it run on my phone?
 >
-> It needs **Android 8 or newer on a 64-bit ARM phone**, tablet or handheld. **Nobody has run the app yet.** It is built, and its parts were tested on a computer. That is all we know, so you may be the first:
+> It needs **Android 8 or newer on a 64-bit ARM phone**, tablet or handheld. **The app is new.** A first player had 0.1.0 running on a phone: it starts, but the picture stayed white after the Capcom logo. 0.1.1 should repair that: the same fault is gone on the computer, but nobody has tried it on a phone yet. So please tell us how yours does:
 >
 > | Device | What we know |
 > |---|---|
@@ -81,7 +81,7 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 | | Supported? | How |
 |---|---|---|
 | **Windows 10 and 11** (64-bit) | **Yes** | [Quick start](#quick-start) |
-| **Linux** (64-bit), Steam Deck | **Yes, new: please test** | The programs start on six distributions in our tests. Nobody has played it on Linux or on a Steam Deck yet: [docs/LINUX.md](docs/LINUX.md) |
+| **Linux** (64-bit), Steam Deck | **Yes, new: please test** | The programs start on six distributions in our tests. A first player had 0.1.0 running on a ROG Ally with SteamOS. Nobody has told us about a Steam Deck yet: [docs/LINUX.md](docs/LINUX.md) |
 | **Android 8 or newer** (64-bit ARM) | **Built, never run: please test** | [Speed, settings, mods, languages](#android) |
 | **Mac** | **No** | |
 | **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
@@ -357,13 +357,15 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **The Companion does not start.** Install the .NET 8 **Desktop** Runtime, x64 ([link](https://dotnet.microsoft.com/download/dotnet/8.0)). And unzip the whole download first; it cannot run inside the zip.
 
+**The picture stays white after the Capcom logo, or black after I name the hero.** Both were faults of 0.1.0. Update to 0.1.1 or newer; your saves and settings stay.
+
 **The game does not start, or the window stays black.** Update your graphics driver; the game needs OpenGL 3.3. Then make a [problem report](#the-project).
 
 **It runs slowly.** Turn off **Sunlight and shadows** and **Living grass and water** first, then lower **3D sharpness**, then turn off **Smooth motion**. If that does not help, send a [problem report](#the-project): it says how fast the game ran and where it was slow.
 
 **The sound crackles.** Choose a longer **Sound delay** on the page **Sound**.
 
-**Is there a version for Android, Mac or Steam Deck?** Android: yes, but nobody has run it yet: [what to know first](#android). The Linux version is for the Steam Deck too, and nobody has tried it on one yet. There is none for Mac, iPhone or consoles.
+**Is there a version for Android, Mac or Steam Deck?** Android: yes, but it is new and hardly tried on phones yet: [what to know first](#android). The Linux version is for the Steam Deck too, and nobody has tried it on one yet. There is none for Mac, iPhone or consoles.
 
 **How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay. On Android, download the new APK from the [releases page](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest) and install it over the old one.
 

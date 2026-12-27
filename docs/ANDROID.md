@@ -2,7 +2,7 @@
 
 The same game and the same Companion, as an app. You need your own **Breath of Fire IV (USA)** PlayStation disc as a file, as on Windows. Nothing of the game is included.
 
-**Nobody has run this app yet, not on a phone and not in an emulator.** It is built, its parts are tested on a computer, and that is all we know. If you try it, please
+**This app is new and hardly tried on phones yet.** A first player had 0.1.0 running: it starts, but the picture stayed white after the Capcom logo. 0.1.1 should repair that: the same fault is gone on the computer, but nobody has tried it on a phone yet. If you try it, please
 [say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues), with the name of the phone.
 
 1. Copy your disc to the phone or tablet: a `.chd`, or the big `.bin` file (Track 1).
