@@ -569,7 +569,7 @@ void tail(bool empty) {
 
 int send(CPUState *cpu) {
     bof4_walls_send(cpu, cpu->gpr[4]);
-    bof4_picture_send();
+    bof4_picture_send(cpu->gpr[4]);
     psx_mod_draw_owner_range(0, 0, 0, 0);              /* names nothing: it only says that this game gives names */
     tail(psx_mod_draw_interpolation_active());
     if (!psx_mod_draw_interpolation_active()) return 0;

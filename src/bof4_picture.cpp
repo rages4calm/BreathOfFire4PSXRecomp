@@ -20,7 +20,7 @@
 
 namespace {
 
-enum { GOING = 1 };
+enum { GOING = 1, FIGHT = 5 };
 constexpr uint32_t kMode = 0x80114850;
 constexpr uint32_t kCamera = 0x80138168;               /* +0x7C how far the view reaches to the front and back, +0x7E to the sides */
 constexpr double kRound = 6.283185307179586 / 0x1000;  /* one of the game's angles */
@@ -37,6 +37,10 @@ bool s_turning;                                        /* a fight begins, and it
 
 /* Only maps get the wide view (battles are fought on them): the title, the menus and the movies are made for 4:3. */
 int map_on_screen(void) { return s_sent - s_drawn <= 2; }
+
+/* Great spells hide the place and show one of their own. The picture must not shrink for that and grow again in the middle of a fight. */
+bool s_fight;                                              /* a fight whose place has been seen */
+int wide_scene(void) { return map_on_screen() || s_fight; }
 
 int layer(CPUState *) {
     s_drawn = s_sent;
@@ -168,19 +172,20 @@ int model_reach(CPUState *) {
 }
 
 /* The world map lies in a ring of darkness, which ends a little beyond the old picture. Its outer part, black all over,
- * reaches twice as far for a wide one. */
+ * reaches twice as far for a wide one, three times for one as wide as three screens. */
 constexpr uint32_t kRim = 0x801F3CB8, kPacket = 0x80116CC0, kFade = 36;    /* in the world map's own code; the next free packet */
 constexpr uint32_t kRimIs[] = {0x3C028011, 0x90426FAC, 0x27BDFFB8, 0xAFBF0044};
 
 int rim(CPUState *cpu) {
-    if (psx_mod_widescreen_view_x_margin() <= 0) return 0;
+    const int margin = psx_mod_widescreen_view_x_margin(), beyond = margin > 320 ? 2 : 1;
+    if (margin <= 0) return 0;
     uint32_t at = psx_mod_read_word(kPacket) + 12;     /* first the drawing mode, then 32 times the shade and the black part */
     func_override_call_original(cpu);
     for (const uint32_t end = psx_mod_read_word(kPacket); at + kFade <= end; at += kFade) {
         if (psx_mod_read_byte(at + 7) != 0x3A || (psx_mod_read_word(at + 20) & 0xFFFFFF) != 0xFFFFFF) continue;
         for (const uint32_t corner : {at + 24, at + 32}) {
-            psx_mod_write_half(corner, (uint16_t)(2 * half(corner) - 160));
-            psx_mod_write_half(corner + 2, (uint16_t)(2 * half(corner + 2) - 120));
+            psx_mod_write_half(corner, (uint16_t)(half(corner) + beyond * (half(corner) - 160)));
+            psx_mod_write_half(corner + 2, (uint16_t)(half(corner + 2) + beyond * (half(corner + 2) - 120)));
         }
     }
     return 1;
@@ -327,6 +332,7 @@ void widen_row(uint32_t from, uint32_t to, int margin) {
         for (int i = 4; i < 40; i += 4) psx_mod_write_word(to + i, psx_mod_read_word(from + i));
         for (int i = 0; i < 4; i++) psx_mod_write_half(to + 8 + 8 * i, (uint16_t)(corner(from, i) + on));
     }
+    if (width(to) < width(from) && corner(from, 0) == 0 && psx_mod_read_word(to + 12) != psx_mod_read_word(from + 12)) return;       /* one picture, larger than a page: see bof4_spells.cpp */
     for (const auto &[at, way] : {std::pair<uint32_t, int>{from, -1}, {to, 1}}) {
         const int upper = way * (corner(at, 1) - corner(at, 0)), lower = way * (corner(at, 3) - corner(at, 2));
         if (upper * way <= 0) return;
@@ -463,8 +469,9 @@ struct Register {
 
 }  // namespace
 
-void bof4_picture_send(void) {
+void bof4_picture_send(uint32_t list) {
     if (++s_sent - s_drawn < 4 && (s_turning || psx_mod_read_half(kMode) == GOING)) s_drawn = s_sent - 1;      /* on the way to the next map */
+    s_fight = psx_mod_read_half(kMode) == FIGHT && (s_fight || map_on_screen());
     const int margin = psx_mod_widescreen_view_x_margin();
     s_sky.assign(1, {});
     if (map_on_screen() && (margin > 0 || more())) for (const Carpet &c : s_carpets) widen_carpet(c, margin);
@@ -503,6 +510,7 @@ void bof4_picture_send(void) {
         if (!sky.empty()) widen_sky(sky, margin);
     }
     s_backdrop.clear();
+    if (s_fight) bof4_spells_send(list, map_on_screen());
 }
 
 const std::vector<std::vector<Bof4Sky>> &bof4_picture_sky(void) { return s_sky; }
@@ -510,7 +518,7 @@ const std::vector<std::vector<Bof4Sky>> &bof4_picture_sky(void) { return s_sky; 
 void bof4_picture_step(void) {
     static unsigned seen = ~0u;
     static char now[8] = "4:3";
-    psx_mod_set_world_scene_predicate(map_on_screen);
+    psx_mod_set_world_scene_predicate(wide_scene);
     if (seen == bof4_options_generation) return;
     seen = bof4_options_generation;
     const char *shape = bof4_option_get("picture.shape");

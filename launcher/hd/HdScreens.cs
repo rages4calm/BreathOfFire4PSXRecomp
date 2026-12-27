@@ -160,24 +160,33 @@ internal static partial class HdSource
         var area = new Area(common, mine);
         var colours = new List<ushort[]> { area.Colours };
         foreach (var file in sheet.Also) if (disc.Get(file) is { } other) colours.Add(new Area(common, HdDisc.Parts(other).Where(part => part.Type == 0).ToList()).Colours);
+        var size = sheet.Few ? 16 : 256;
+        Flat(area, sheet, colours.SelectMany(from => (sheet.Beside ? new[] { sheet.Colours } : sheet.Colours.Select(row => new[] { row })).Select(rows => (rows.Select(row => from.AsSpan(row * 16, size).ToArray()).ToArray(), Array.Empty<ushort[]>()))), unit, pack);
+    }
+
+    /// <param name="looks">The colours it is drawn with: usually one set, or several for parts side by side. Then the same colours again, which only differ in what is marked as see-through.</param>
+    private static void Flat(Area area, ScreenSheet sheet, IEnumerable<(ushort[][] Beside, ushort[][] Forms)> looks, HdPictures.Unit unit, HdPictures pack)
+    {
         int each = sheet.Few ? 4 : 2, width = sheet.Wide * each, high = sheet.High, size = sheet.Few ? 16 : 256;
         var dots = new byte[width * high];
         for (var y = 0; y < high; y++) for (var x = 0; x < width; x++) dots[y * width + x] = (byte)(area.Memory[(sheet.Y + y) * 1024 + sheet.X + x / each] >> (16 / each * (x % each)) & (size - 1));
         var seen = new HashSet<string>();
-        foreach (var (from, rows) in colours.SelectMany(from => (sheet.Beside ? new[] { sheet.Colours } : sheet.Colours.Select(row => new[] { row })).Select(rows => (from, rows))))
+        foreach (var (palettes, forms) in looks)
         {
-            var palettes = rows.Select(row => from.AsSpan(row * 16, size).ToArray()).ToArray();
             var part = width / palettes.Length;
             if (palettes.All(palette => palette.Distinct().Count() < 3) || !seen.Add(string.Concat(palettes.Select(palette => Xxh3.Name(Bytes(palette)))))) continue;
             ushort Of(int x, int y) => palettes[x / part][dots[y * width + x]];
-            var pieces = new List<(int X, int Y, string Name)>();
+            var pieces = new List<(int X, int Y, (string Name, ushort[] Colours)[] Pictures)>();
             for (var y = 0; y < high; y += 32)
                 for (var x = 0; x < width; x += 32 * each)
                 {
                     var some = false;
                     for (var j = 0; j < 32 && !some; j++) for (var i = 0; i < 32 * each && !some; i++) some = Of(x + i, y + j) != 0;
-                    var name = $"P{(sheet.Few ? 4 : 8)}-{Xxh3.Name(area.Words(sheet.X + x / each, sheet.Y + y, 32, 32))}-{Xxh3.Name(Bytes(palettes[x / part]))}-32x32-0-0-{32 * each}x32-P0-{size - 1}.png";
-                    if (some && pack.Enlarged("texupload-" + name).Length == 0) pieces.Add((x, y, name));
+                    if (!some) continue;
+                    var source = Xxh3.Name(area.Words(sheet.X + x / each, sheet.Y + y, 32, 32));
+                    var pictures = forms.Prepend(palettes[x / part]).Select(colours => (Name: $"P{(sheet.Few ? 4 : 8)}-{source}-{Xxh3.Name(Bytes(colours))}-32x32-0-0-{32 * each}x32-P0-{size - 1}.png", Colours: colours))
+                        .Where(picture => pack.Enlarged("texupload-" + picture.Name).Length == 0).ToArray();
+                    if (pictures.Length > 0) pieces.Add((x, y, pictures));
                 }
             if (pieces.Count == 0) continue;
             var rgba = new byte[width * high * 4];
@@ -193,9 +202,8 @@ internal static partial class HdSource
                 var inside = HdArt.Outline(solid, width, high);
                 ByPiece(grid, apart, big, rgba, solid, inside, width, high);
                 var wide = 32 * each * 4;
-                foreach (var (px, py, name) in pieces)
+                foreach (var (px, py, pictures) in pieces)
                 {
-                    var palette = palettes[px / part];
                     var picture = new byte[wide * 128 * 4];
                     for (var y = 0; y < 128; y++)
                         for (var x = 0; x < wide; x++)
@@ -204,14 +212,26 @@ internal static partial class HdSource
                             Array.Copy(big, at * 3, picture, to, 3);
                             picture[to + 3] = (byte)(inside[at] ? 255 : 0);
                         }
-                    if (palette.Any(colour => colour >= 0x8000))
+                    var saved = new Dictionary<string, string>();           // the same picture under several names is one file
+                    void Keep(string name, string look, byte[] what) { if (saved.TryAdd(look, name)) pack.Save(name, what, wide, 128); else pack.Save(saved[look], what, wide, 128, twin: name); }
+                    foreach (var (name, palette) in pictures)
                     {
-                        var some = (byte[])picture.Clone();
-                        SeeThrough(some, 32 * each, 32, (x, y) => dots[(py + y) * width + px + x], palette);
-                        pack.Save("texupload-ST" + name, some, wide, 128);
-                        pack.Save("texupload-" + name, picture, wide, 128);
+                        var (whole, look) = (picture, "");
+                        if (palette[0] == 0x8000)                           // what was empty is black now
+                        {
+                            (whole, look) = ((byte[])picture.Clone(), "black ");
+                            for (var i = 0; i < whole.Length; i += 4) if (whole[i + 3] == 0) (whole[i], whole[i + 1], whole[i + 2], whole[i + 3]) = (0, 0, 0, 255);
+                        }
+                        var marks = palette.Any(colour => colour >= 0x8000) ? string.Concat(palette.Select(colour => colour >= 0x8000 || colour == 0 ? '1' : '0')) : "";
+                        if (marks == "") Keep("texupload-ST" + name, look, whole);
+                        else
+                        {
+                            var some = (byte[])whole.Clone();
+                            SeeThrough(some, 32 * each, 32, (x, y) => dots[(py + y) * width + px + x], palette);
+                            Keep("texupload-ST" + name, look + marks, some);
+                        }
+                        Keep("texupload-" + name, look, whole);
                     }
-                    else pack.Save("texupload-ST" + name, picture, wide, 128, twin: "texupload-" + name);
                 }
                 big = Array.Empty<byte>();
                 Array.Clear(apart);

@@ -233,8 +233,7 @@ class Game:
         raise Stuck(f"state {op} never happened")
 
     def _slot_file(self):
-        found = sorted(self.work.rglob("*.pst"), key=lambda p: p.stat().st_mtime)
-        found = [p for p in found if p.parent.name not in ("states", "diagnostics")]      # those are ours, and a tester's marks
+        found = sorted((self.work / "cards").rglob("*.pst"), key=lambda p: p.stat().st_mtime)     # not in data: a hundred thousand HD pictures may lie there
         if not found:
             raise Stuck("no state file")
         return found[-1]
@@ -244,7 +243,7 @@ class Game:
         shutil.copy2(self._slot_file(), self.work / "states" / f"{name}.pst")
 
     def load(self, name):
-        if not any(p.parent.name not in ("states", "diagnostics") for p in self.work.rglob("*.pst")):
+        if not any((self.work / "cards").rglob("*.pst")):
             self._slot("save")          # makes the slot file, so its place is known
         shutil.copy2(self.work / "states" / f"{name}.pst", self._slot_file())
         self._slot("load")

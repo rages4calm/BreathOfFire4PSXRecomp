@@ -1,6 +1,6 @@
 # HD pictures
 
-People, monsters, bosses, dragons, places, faces, menus and letters with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
+People, monsters, bosses, dragons, places, skies, spells, faces, menus and letters with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
 
 **For Windows and Linux.** The app for Android does not have it.
 
@@ -15,14 +15,14 @@ You do this once. An update of the game keeps them.
 ## What you need
 
 - **A graphics card with Vulkan** and a recent driver. Almost every card of the last ten years has it. On Linux, the packages `libvulkan1` and `libgomp1` too (Fedora and Arch: `vulkan-loader`, and `libgomp` or `gcc-libs`); most systems have them.
-- **Room on the drive:** about 5 GB, and 6 GB while they are made.
+- **Room on the drive:** about 8 GB, and 9 GB while they are made.
 - **Time:** about 20 minutes on a fast card (an RTX 5070), and longer on others. The card is busy meanwhile, so don't play at the same time.
 - **Your disc as `.cue` with its `.bin` files.** The Companion cannot look inside a `.chd`.
 - **The OpenGL renderer**, which is the standard one.
 
 ## What stays as it was
 
-- Movies, and the effects of spells.
+- Movies, and the few spells that are drawn without any picture.
 - With a hack or a translation: whatever it drew itself. Everything it left alone is HD.
 
 ## If you don't like them

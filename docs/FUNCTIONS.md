@@ -581,7 +581,7 @@ again. +0xE6 is how well it takes a blade, a shot, magic and a dragon's attack, 
 2 and 3 as usual, 4 and more strong; for holy (+0xEE) these begin at 4 and 6 instead **(ours)**.
 
 One of the party (`0x801C79B8`, 0x1A4 bytes each, six places): byte 0, bit 0 the place is taken; +0xA4 who it is; +0xAE bit
-0x8000 down; +0xB0 health, +0xB4 AP, +0xB8 the AP that come back by resting; +0xD4 and +0xD8 the most of both. The saved
+0x8000 down; +0xB0 health, +0xB4 AP, +0xB8 the AP that come back by resting; +0xD4 and +0xD8 the most of both; +0x138 what it is about to do (6 a skill), +0x139 to whom, +0x13A which skill. The saved
 record of each character (`0x8011A94C`, 0x98 bytes each) has health at +0x14, AP at +0x18, and the most at +0x38 and +0x3C.
 The numbers a battle works with are two blocks: now at +0xD4, before any magic at +0xF8; power, defense, agility and wisdom
 are at +0xA to +0x10 of a block. An enemy carries two things at +0x124 and +0x128 (kind, which) with the chance as a third
@@ -771,8 +771,13 @@ Some pictures are made from the picture before. `8018FEC4` draws the turn into a
 again, turned a little more each time and in one colour (`8011DED9`: bit 1 the enemies are first, red; bit 0 the party is,
 green; otherwise blue). Seven spells (files `MAGIC002`, `032`, `043`, `083`, `205`, `209`, and one more in `SCE00`) lay 24
 columns of 16 dots of the last picture over the new one for their glow; the last four columns are beyond the screen and show
-whatever lies there in memory. In wide pictures the sides of the first sink into the same colour, and the tiles of the
-second are carried on into the sides **(ours)**.
+whatever lies there in memory. In wide pictures both are carried on into the sides **(ours)**.
+
+Great spells hide the place of the fight. First they store the last picture in two halves of 160x240 with copies in video memory (spell
+65: to (320, 256) and (512, 256); spell 68: to (352, 256) and (512, 256)), then they show it as two sprites, or as a hundred squares of
+32x24 that fly apart, eighty of 32x30 that turn over (208), or eight times as tall (100). What they show instead is made exactly for the old
+picture: shades of colour and textured quads from 0 to 320, a ground of 300 sprites of 16x16 (9), or one of 512 triangles that can break (24).
+`src/bof4_spells.cpp` makes these wider. Clouds that pass by (70) are the same piece twice, side by side **(ours)**.
 
 Colours: `80036000` has 32 rows of 256, which go to rows 240 to 255 and 496 to 511 of video memory. The map's pieces use
 whole rows. Rows 501 to 503 are always empty **(ours)**.
@@ -789,9 +794,14 @@ from 0x800 on, each at a multiple of 2,048. What a part is:
 - **Kind 3: pictures**, in squares of 32 words by 32 rows. The address says where in video memory: bits 24 to 29 how far right (times 32
   words), bits 16 to 20 how far down (times 32), bits 8 to 13 how many squares side by side.
 - **Kind 0 at `0x80036000` + 0x200 n: colours** for row 240 + n, sixteen sets of 16 or one of 256; from `0x80038000` on for row 496 + n.
-- **Kind 0 at `0x80069800`**: the map. +0xE4 32 pages (bit 7: 256 colours), +0x104 their 32 colours.
+- **Kind 0 at `0x80069800`**: the map. +0xE4 32 pages (bits 0 to 3 times 64 words, bit 4 times 256 rows, bit 6 the second 16 rows of colours,
+  bit 7: 256 colours), +0x104 their 32 colours (low half the row, high half times 16). Skies are often pages that no floor or wall uses, or not
+  in the list at all.
 - **Kind 0 at `0x8004E000`: who is there**: how many, then 8 bytes each: number, first set of colours, 256 colours or 16, page, first row.
 - **Kind 0 at `0x8003E000`: their movements**: frames of pieces of 7 bytes: x, y, u, v, width, height, mirrored.
+
+Spells are 202 files `BMAGIC/MAGICnnn.EMI`, by the number of the skill; 122 have pictures. One two squares wide has 16 colours, others 256
+(but not `020` and `021`). Its colours stand right before or after it in the file.
 
 People come packed; `8013B57C` puts them in line: width, height, how (0 plain, 1 five bits a dot, unpacked by `8013B30C`, 2 Lempel-Ziv with a
 window of 512 bytes, `8013B404`). Those of the party are in `PLAYER` and `BPLAYER`.

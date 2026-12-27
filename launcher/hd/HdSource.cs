@@ -11,12 +11,13 @@ internal static partial class HdSource
     public static IEnumerable<string> Units(HdDisc disc)
     {
         var files = disc.Names.Where(name => Regex.IsMatch(name, @"^BIN/(PLAYER|BPLAYER|WORLD|BWORLD)/[A-Z0-9_]+\.EMI$")).OrderBy(name => name, StringComparer.Ordinal).ToLookup(name => name.Contains("PLAYER/", StringComparison.Ordinal));
-        return files[true].OrderBy(name => name.StartsWith("BIN/PLAYER", StringComparison.Ordinal) ? 0 : 1).Concat(ScreenUnits(disc)).Concat(files[false]);
+        return files[true].OrderBy(name => name.StartsWith("BIN/PLAYER", StringComparison.Ordinal) ? 0 : 1).Concat(ScreenUnits(disc)).Concat(SpellUnits(disc)).Concat(files[false]);
     }
 
     public static HdPictures.Unit Read(HdDisc disc, string name, HdPictures pack)
     {
         if (name.StartsWith(Screens, StringComparison.Ordinal)) return ReadScreens(disc, name, pack);
+        if (name.StartsWith(Spells, StringComparison.Ordinal)) return ReadSpell(disc, name, pack);
         var unit = new HdPictures.Unit(name, new(), new());
         var parts = HdDisc.Parts(disc.Get(name)!);
         if (name.Contains("PLAYER/", StringComparison.Ordinal)) { Party(parts, unit, pack); return unit; }
@@ -42,7 +43,11 @@ internal static partial class HdSource
         public Area(params List<HdDisc.Part>[] files)
         {
             foreach (var (type, address, data) in files.SelectMany(parts => parts))
-                if (type == 3) Load(Memory, address, data);
+                if (type == 3)
+                {
+                    Load(Memory, address, data);
+                    if ((address >> 16 & 31) == 0) for (int x = (int)(address >> 24 & 63) * 32, wide = (int)(address >> 8 & 63), end = Math.Min(1024, x + wide * 32); x < end; x++) figures[x] = wide > 4;
+                }
                 else if (type != 0) continue;
                 else if (address is >= 0x80036000 and < 0x8003a000) { var at = (int)(address - 0x80036000); Buffer.BlockCopy(data, 0, Colours, at, Math.Min(data.Length & ~1, Colours.Length * 2 - at)); }
                 else if (address == 0x8003e000) Figures = data;
@@ -67,6 +72,10 @@ internal static partial class HdSource
                 if (x + 32 <= 1024 && y + 32 <= 512) for (var row = 0; row < 32; row++) Buffer.BlockCopy(data, i * 2048 + row * 64, memory, ((y + row) * 1024 + x) * 2, 64);
             }
         }
+
+        private readonly bool[] figures = new bool[1024];
+        /// <summary>Whether the sheet of who stands here lies there: it is one of more than 128 words, in the upper half.</summary>
+        public bool IsFigures(int x) => figures[x];
 
         public byte[] Words(int x, int y, int width, int height)
         {
@@ -579,17 +588,47 @@ internal static partial class HdSource
         }
     }
 
+    /// <summary>
+    /// The pages a map names, whether something on it shows them or not. And those it does not name, in the colours it does not name
+    /// either: only the place's program knows about them, and there are never many.
+    /// </summary>
+    private static IEnumerable<Bank> Backdrops(Area area, byte[] map)
+    {
+        var named = Enumerable.Range(0, 32).Where(i => map[0xe4 + i] != 0 || map[0x104 + i] != 0).Select(i => BankOf(map, i)).Distinct().ToArray();
+        foreach (var bank in named) yield return bank;
+        var rows = Enumerable.Range(0, 16).Where(row => named.All(bank => bank.Colours / 256 != row) && area.Colours.AsSpan(row * 256, 256).ToArray() is var all && all.Distinct().Count() >= 100).ToArray();
+        if (rows.Length == 0) yield break;
+        bool Free(int x, int y) => !named.Any(bank => bank.Y == y && x < bank.X + (bank.Few ? 64 : 128) && x + 64 > bank.X) && area.Words(x, y, 64, 256).Distinct().Count() > 2;
+        foreach (var top in new[] { 256, 0 })
+            for (var x = top == 0 ? 512 : 320; x <= 832; x += 64)
+                if (Free(x, top) && Free(x + 64, top) && !(top == 0 && area.IsFigures(x)))
+                {
+                    foreach (var row in rows) yield return new(x, top, false, row * 256);
+                    x += 64;
+                }
+    }
+
+    /// <summary>Small moving things that only a place's program knows: their file, where they lie, their first colours and how many follow.</summary>
+    private static readonly (string File, int X, int Y, int Colours, int Count)[] Moving =
+    {
+        ("AREAD033.EMI", 640, 0, At(251), 8), ("AREAD121.EMI", 832, 256, At(250), 1), ("AREAD140.EMI", 704, 0, At(253), 1), ("AREAE029.EMI", 768, 0, At(505), 8),
+    };
+
     private static void Ground(Area area, HdPictures.Unit unit, HdPictures pack)
     {
         Dictionary<Bank, Page> all;
         try { all = Used(area.Map, area.Jointed); } catch (Exception error) when (error is IndexOutOfRangeException or ArgumentException) { return; }
         var planned = new Dictionary<string, byte[]>();
-        foreach (var (bank, page) in all)
+        foreach (var (bank, page) in all) Plan(bank, page, false);
+        // Then what no floor and no wall shows: skies, clouds, what lies behind it all.
+        if (area.Map is { } map) foreach (var bank in Backdrops(area, map).Concat(Moving.Where(each => unit.Name.EndsWith(each.File, StringComparison.Ordinal)).SelectMany(each => Rows(each.Colours, each.Count).Select(row => new Bank(each.X, each.Y, true, row * 16))))) Plan(bank, new(Enumerable.Repeat(true, 65536).ToArray(), new byte[65536]), true);
+
+        void Plan(Bank bank, Page page, bool rest)
         {
             var size = bank.Few ? 16 : 256;
-            if (bank.Colours + size > area.Colours.Length) continue;
+            if (bank.Colours + size > area.Colours.Length) return;
             var palette = area.Colours.AsSpan(bank.Colours, size).ToArray();
-            if (palette.All(c => c == 0)) continue;
+            if (palette.Distinct().Count() < (rest ? 3 : 2) && palette.All(c => c == 0 || rest)) return;
             var own = Xxh3.Name(Bytes(palette));
             int each = bank.Few ? 4 : 2, wide = 32 * each;
             var pieces = new List<(int X, int Y, string Name, byte[] Dots)>();
@@ -600,11 +639,12 @@ internal static partial class HdSource
                     if (mine.All(bits => bits == 0)) continue;
                     var name = $"P{(bank.Few ? 4 : 8)}-{Xxh3.Name(area.Words(bank.X + x * 32, bank.Y + y * 32, 32, 32))}-{own}-32x32-0-0-{wide}x32-P0-{size - 1}.png";
                     if (!planned.TryGetValue(name, out var done)) done = pack.Enlarged("texupload-" + name);
+                    if (rest && (done.Length > 0 || area.Words(bank.X + x * 32, bank.Y + y * 32, 32, 32).Distinct().Count() < 3)) continue;
                     if (!mine.Where((bits, at) => (bits & ~(at < done.Length ? done[at] : 0)) != 0).Any()) continue;
                     planned[name] = mine.Select((bits, at) => (byte)(bits | (at < done.Length ? done[at] : 0))).ToArray();
                     pieces.Add((x, y, name, mine));
                 }
-            if (pieces.Count == 0) continue;
+            if (pieces.Count == 0) return;
             var dots = new byte[65536];
             for (var y = 0; y < 256; y++)
                 for (var x = 0; x < 256 && bank.X + x / each < 1024; x++) { var word = area.Memory[(bank.Y + y) * 1024 + bank.X + x / each]; dots[y * 256 + x] = (byte)(bank.Few ? word >> (4 * (x & 3)) & 15 : word >> (8 * (x & 1)) & 255); }
