@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+constexpr int kGuidePlaces = 7, kGuidePlace = 1 << 24;      /* the list of places, and what a place in it opens: this and its number */
+
 struct Bof4GuideRow {
     std::string label, value, help;
     bool live = true;

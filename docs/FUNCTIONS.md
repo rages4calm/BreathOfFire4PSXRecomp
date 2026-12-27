@@ -204,15 +204,17 @@ b, `FC` else, `FD` end; `F8` which of these, `F9` this one, `FA` any other, `FB`
 `801E1288` answers a question: 7 the section, 14 a story bit (two bytes), 4 the island the party went ashore on, 15 to 19 an
 item in the bag. The other lengths are in `tools/robot/chests.py`.
 
-A chest is record 9, ten bytes: number, 0, x, z, direction, kind (0 item, 1 weapon, 2 armor, 3 accessory, 255 money), which
-one, how many, 0. Money is the last two together. On the map it is a person of type 9 with the number at +8 and the contents
-from +9. `801D3944` opens it: it sets bit number of `8011B63C` and adds one to `8011B688`. There are 167 with a number of their
-own, between 0 and 171; 255 is one that has none.
-Some stand on two maps, before and after something has happened there; they share the number and hold the same.
+A chest is record 9, ten bytes: number, floor, x, z, direction, kind (0 item, 1 weapon, 2 armor, 3 accessory, 255 money),
+which one, how many, look (0 a chest, 2 a bag; a chest stays when it is open, a bag is gone). Money is which one and how many
+together. On the map it is a person of type 9 with the number at +8 and the contents from +9. `801D3944` opens it: it sets bit
+number of `8011B63C` and adds one to `8011B688`. There are 167 with a number of their own, between 0 and 171; 255 is one that
+has none. Some stand on two maps, before and after something has happened there; they share the number and hold the same.
 
-A hiding place is a record of eight bytes: x, z, direction and length of the edge, kind (0 to 3, or money together with the next
-byte), which one, number, and how many in the low half of the last byte. The high half of that byte says what it is: 0 a thing, 0x10
-money, from 0x20 on a text or a script. `801D29F8` finds it and `801D2BF4` gives it, and sets bit number of `8011B65C`. There are 39.
+A map's lists begin with the ways out (+0x00 of its header) and the hiding places (+0x14), one list for each section. A hiding
+place is a record of eight bytes: x, z, direction and length of the edge, kind (0 to 3, or money together with the next byte),
+which one, number, and how many in the low half of the last byte. The high half of that byte says what it is: 0 a thing, 0x10
+money, from 0x20 on a text or a script. `801D29F8` finds it and `801D2BF4` gives it, and sets bit number of `8011B65C`. There
+are 39.
 
 ### Snakes, beams and logs **(ours)**
 
@@ -834,7 +836,7 @@ everything fits except doors, chests and monsters, which are things of their own
 as many as the byte at `80138170` says. Each may be moved: two halves for each at +0xA0 of the camera's record.
 
 **Layer:** +2 number of rows, +4 the table of rows (first x, count, first tile), +8 the tiles, +0xC the table for cells with many walls
-(count, first wall), +0x10 the walls. A cell is 256 units wide; its corner is at cell · 256 − 64. y goes down.
+(count, first wall), +0x10 the walls. A cell is 256 units wide, as much as two steps; its corner is at cell · 256 − 64. y goes up.
 
 **Tile,** 16 bytes. First word: bit 0 has ground, bit 1 mirrored, bits 2 and 3 turned, bit 4 see-through, bit 5 far back; byte 2 has the
 number of its colours and picture page (low half) and of its size; byte 3 the place in the picture, divided by 16. With ground the
@@ -843,7 +845,17 @@ four corners, divided by 16. The other two: a colour for each corner.
 
 **Wall,** 32 bytes: four corners with three signed bytes each, times 16. The fourth byte is the number of colours and page at the first corner and
 flags at the second (bit 4 see-through, bit 5 far back). Then four places in the picture and four colours. **Model:** the number of faces, and from +8 on
-24 bytes for each. The numbers for colours and page go through the table at `0x1F800114`.
+24 bytes for each. The numbers for colours and page go through a table of 32 at +0xE0 of the camera's record (`80138248`): the low half is the place
+of the colours, the high half the picture page, and its bits 5 and 6 say how something see-through mixes. While the map is drawn a copy lies at
+`0x1F800114`; at other times something else may be there.
+
+**How a piece is drawn** (`80143958`, `80144800`, `80145D90`): only if its first triangle turns one way or its second the other, so the backs of
+walls are left out. A tile's picture is turned by bits 2 and 3 (which corner of the ground gets its first corner) and mirrored by bit 1. The colours
+of the corners have five bits each with red on top, and 16 leaves the picture as it is. A model's colours are 8 bytes for each face at C + (u16 at
+C + 4 + 2 · set), C being the file + (u32 at +0x128). With bit 2 of its flags a model is hidden from some sides: the byte at +0xB has a bit for each
+eighth of a turn, asked with ((turn + 0x100) & 0xFFF) >> 9 (`80149EE0`).
+
+`src/bof4_scene.cpp` reads all of this too, for the map in the Guide.
 
 **Room:** the map may have 1,024 pieces in a picture (`0x1F800076`), 1,496 where byte +0x82 of the camera's record is set. `0x1F800064`
 counts them, `0x1F80006C` is where the next one goes. At 1,024 the drawers go on at `0x1F800080`. Kyria at 48:9 needs up to 1,842, so in
@@ -904,6 +916,7 @@ the memory still holds packets of the pictures before, even of other maps: only 
 | `8011B898` | what a map keeps for itself: the group that waits; at the dam's flywheel +2 it wants a push, +3 it got one, +4 strength left, +6 speed; at the wharf `801F2604`, a word for each jar and barrel **(ours)** |
 | `8011B63C` | which chests are open, one bit each **(ours)** |
 | `8011B65C` | which hiding places have been found, one bit each **(ours)** |
+| `8011B674`, `8011B678` | not the game's: a mark and the number of this playthrough, for the files of the map. The bits of the hiding places would reach to here, but there are 39 of them. In 240 saves nothing else was ever in these bytes |
 | `8011936D` | the world map: 3 while walking, 5 with the big map open **(ours)** |
 | `801172B0`, `801192CC` | people (32 of 200 bytes) and things (32 of 156 bytes) on the map |
 | `8013818E` | camera angle, 0x200 for each eighth of a turn |

@@ -15,6 +15,7 @@ Not released yet. The first version, for Windows and Linux, and an Android app t
 - **Mouse:** point and click in the menus, in shops and in battle; walk, talk and turn the camera with it. New, and only tried with a simulated mouse.
 - **Easier, if you want:** fewer random battles, more experience and money, health and AP that come back, items that stay, sure drops, the highest numbers in battle, enemies that fall in one hit.
 - **Guide** that reads your own game: game points, dragons, masters and chests. It can tell you how many chests a place still has, or only where they are gone for good later. Hints for the small games, five of which can play themselves.
+- **Map** of every place you have seen, drawn from the game's own ground and houses, turned the way you look: where you stand, the ways out, chests and the hiding places you found. It fills in as you walk, for each save on its own. Press M, or a stick of the controller if you choose one.
 - **Read aloud** by a voice of your computer, and captions.
 - **Your own music and pictures:** music packs with a jukebox of all 96 songs, and picture packs.
 - **Lifetime numbers** of each save and of everything you play, and a **speedrun timer** with splits.

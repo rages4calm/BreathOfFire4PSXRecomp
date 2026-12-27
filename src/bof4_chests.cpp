@@ -22,8 +22,9 @@ int byte(uint32_t at) { return psx_mod_read_byte(at); }
 bool memory(uint32_t at) { return at >= 0x80010000 && at < 0x80200000; }
 
 /* One question the list can ask, 801E1288. 0: no, 1: yes, 2: it depends on the room or on something else that changes. */
-int answer(int kind, uint32_t at) {
+int answer(int kind, uint32_t at, int section) {
     switch (kind) {
+    case 7: return section < 0 ? 2 : section == byte(at);
     case 0: return byte(0x8011B7C0) == byte(at);
     case 3: return byte(0x8011B7A5) == byte(at);
     case 4: return byte(0x8011B7B5) == byte(at);
@@ -36,8 +37,8 @@ int no(int a) { return a == 2 ? 2 : !a; }
 int either(int a, int b) { return a == 1 || b == 1 ? 1 : a == 2 || b == 2 ? 2 : 0; }
 
 /* The numbers of the chests on this map that can be there now. `gone`: those of them that stand there only until something happens in
- * the story, and on no other map later. */
-std::bitset<256> here(std::bitset<256> *gone = nullptr) {
+ * the story, and on no other map later. With a section only those of that part, and in `places` where they stand. */
+std::bitset<256> here(std::bitset<256> *gone = nullptr, int section = -1, std::vector<Bof4Chest> *places = nullptr) {
     constexpr uint8_t kRecord[] = {13, 13, 13, 13, 13, 13, 13, 12, 7, 10, 20, 20, 20, 3, 2, 2, 2, 2, 2, 2, 13, 13};
     constexpr int kChest = 9, kDeep = 16;
     std::bitset<256> found;
@@ -52,6 +53,7 @@ std::bitset<256> here(std::bitset<256> *gone = nullptr) {
             if (c >= (int)std::size(kRecord)) return {};
             if (c == kChest && level[deep].now && byte(at + 1) != kNoNumber) {
                 found.set((size_t)byte(at + 1));
+                if (places) places->push_back({byte(at + 1), byte(at + 2), byte(at + 3), byte(at + 4)});
                 bool goes = false;
                 for (int k = 1; k <= deep; ++k) goes |= level[k].until;
                 if (gone && goes) gone->set((size_t)byte(at + 1));
@@ -63,17 +65,17 @@ std::bitset<256> here(std::bitset<256> *gone = nullptr) {
         const bool now = level[deep].now;
         switch (c) {
         case 0xF0: case 0xF1: case 0xF2: case 0xF3: case 0xF4: case 0xF5: {
-            const int first = byte(at++), a = answer(first, at);
+            const int first = byte(at++), a = answer(first, at, section);
             at += (uint32_t)length(first);
             int b = 0;
-            if (c != 0xF0 && c != 0xF3) { const int second = byte(at++); b = answer(second, at); at += (uint32_t)length(second); }
+            if (c != 0xF0 && c != 0xF3) { const int second = byte(at++); b = answer(second, at, section); at += (uint32_t)length(second); }
             const int said = c == 0xF0 ? a : c == 0xF1 ? either(a, b) : c == 0xF2 ? either(a, no(b)) : c == 0xF3 ? no(a) : c == 0xF4 ? either(no(a), no(b)) : either(no(a), b);
             if (++deep >= kDeep) return {};
             level[deep] = {now, now && said, false, said, 0, c == 0xF3 && first == 14, c == 0xF0 && first == 14};
             break;
         }
         case 0xF8: { const int asks = byte(at++); if (++deep >= kDeep) return {}; level[deep] = {now, false, false, 0, asks, false, false}; break; }
-        case 0xF9: { const int said = answer(level[deep].asks, at); at += (uint32_t)length(level[deep].asks);
+        case 0xF9: { const int said = answer(level[deep].asks, at, section); at += (uint32_t)length(level[deep].asks);
                      level[deep].now = level[deep].outside && said && !level[deep].done; level[deep].done |= said == 1; break; }
         case 0xFA: level[deep].now = level[deep].outside && !level[deep].done; break;
         case 0xFB: level[deep].now = false; break;
@@ -115,6 +117,11 @@ struct Register {
 
 }  // namespace
 
+std::vector<Bof4Chest> bof4_chests_of(int section) {
+    std::vector<Bof4Chest> places;
+    if (here(nullptr, section, &places).none()) places.clear();
+    return places;
+}
 bool bof4_chest_opened(int number) { return byte(kOpened + (uint32_t)number / 8) >> (number & 7) & 1; }
 
 void bof4_chests_step() {

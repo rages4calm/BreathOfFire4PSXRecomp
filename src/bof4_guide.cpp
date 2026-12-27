@@ -12,6 +12,7 @@
 
 #include "bof4_chests.h"
 #include "bof4_give.h"
+#include "bof4_map.h"
 #include "bof4_options.h"
 #include "bof4_rando.h"
 #include "host_osd.h"
@@ -28,7 +29,7 @@ constexpr uint32_t kNames = 0x80021800;                        /* names by kind 
 constexpr uint32_t kParty = 0x8011AD88, kSkills = 0x8011B5C8, kLearned = 0x2E;         /* who walks along; a bit for each skill from 84 on; where a character keeps eight of them */
 constexpr int kField = 2, kSkill = 4, kAccessory = 3, kFirstSkill = 84;
 
-enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING, CHESTS, LESSON = 100 };       /* LESSON and the master: who learns it */
+enum List { FIRST, DRAGONS, HELPERS, MASTERS, GAMES, CLOSING, CHESTS, PLACES = kGuidePlaces, LESSON = 100 };       /* LESSON and the master: who learns it */
 
 int byte(uint32_t at) { return psx_mod_read_byte(at); }
 int half(uint32_t at) { return psx_mod_read_half(at); }
@@ -353,6 +354,13 @@ std::vector<Bof4GuideRow> chests() {
     return rows;
 }
 
+/* ---- where the party has been (bof4_map.cpp) ---- */
+std::vector<Bof4GuideRow> places_seen() {
+    std::vector<Bof4GuideRow> rows;
+    for (const auto &[name, place] : bof4_map_places()) rows.push_back({name, "", "Shows its map.", true, kGuidePlace + place});
+    return rows;
+}
+
 /* ---- a word when something is ready ---- */
 unsigned s_seen = 0;
 int s_on = 0, s_clock = 0, s_marks = -1;
@@ -401,6 +409,7 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     case GAMES: return games();
     case CLOSING: return closing();
     case CHESTS: return chests();
+    case PLACES: return places_seen();
     default: if (list > LESSON) return learners(list - LESSON); break;
     }
     int forms = 0, help = 0, met = 0;
@@ -420,5 +429,6 @@ std::vector<Bof4GuideRow> bof4_guide_rows(int list) {
     int open = 0, chests = 0;
     for (const Place &p : kPlaces) open += opened(p), chests += (int)p.chests.size();
     rows.push_back({"Chests", of(open, chests), "How many you have opened in each place. The setting Chests left, on the page Comfort, tells you as you walk in.", true, CHESTS});
+    if (const auto been = bof4_map_places(); bof4_map_on() && !been.empty()) rows.push_back({"Places you have been", std::to_string(been.size()), "Look at the map of any of them.", true, PLACES});
     return rows;
 }
