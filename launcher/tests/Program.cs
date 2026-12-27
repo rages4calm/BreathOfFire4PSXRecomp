@@ -272,6 +272,7 @@ try
         // The real files can be read.
         _ = new DiscCheck(GameOptions.Resource("game.toml"), new FileHashCache(Path.Combine(root, "x.json")));
 
+        Check(MenuSounds.Ensure(root, whole) is null && MenuSounds.Ensure(root, null) is null, "no menu sounds without the real disc");
         // Your own disc, read in place.
         foreach (var name in new[] { "BOF4_DISC" })
             if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } real)
@@ -283,6 +284,7 @@ try
                 await own.RunCheckAsync(profile, values, null, default);
                 Console.WriteLine($"{name}: {first} -> {time.Elapsed.TotalSeconds:0.0} s -> {own.CheckReady(profile, values)}");
                 if (name == "BOF4_DISC") Check(own.CheckReady(profile, values).Ready, "the real disc is right");
+                if (name == "BOF4_DISC") Check(MenuSounds.Ensure(Path.Combine(root, "sounds"), real) is { Accept: { } accept, Error: { } refused } && new FileInfo(accept).Length > 40000 && new FileInfo(refused).Length > 10000, "the menu sounds are found on it");
             }
     }
 
@@ -806,6 +808,8 @@ try
         foreach (var ground in new[] { theme.Background, theme.Surface })
             foreach (var ink in new[] { theme.Text, theme.Muted, theme.Accent })
                 Check(Contrast(ground, ink) >= 4.5, $"{ink} on {ground}: {Contrast(ground, ink):0.0}");
+        var look = Look.Theme(Path.Combine(root, "look"));
+        Check(File.Exists(look.Logo) && File.Exists(look.HeroImage), "the logo and the picture are in the launcher");
     }
     // ---- picture and music packs
     {
