@@ -44,6 +44,8 @@ constexpr int kFar = 48;                               /* a person or a guessed 
 
 int half(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
 
+enum { FIELD = 2, BATTLE = 5 };                            /* what kMode says */
+
 /* --- the map: ground, walls and models ------------------------------------------------------------------------------------ */
 uint32_t s_drawer, s_first;                            /* which of the three is at work; where the square before begins */
 uint64_t s_square;                                     /* and its name */
@@ -475,13 +477,22 @@ void sky() {
 
 /* Light, smoke, windows, a big monster and whatever else a map or a fight draws with code of its own. What is of one kind and shows the same picture
  * is written in the same order every time. So the first is the first and the second the second, as long as there are as many as
- * before and none went far. */
+ * before and none went far.
+ *
+ * Letters, numbers and icons are pictures too, and the next text may well have as many e's as this one. The frame around what is
+ * chosen jumps from line to line and is as long as each of them. So letters, the parts of windows and upright rectangles of one colour
+ * glide only together: at least four the same way, as when a window moves. */
+constexpr uint32_t kLetters = 0x00F, kWindows = 0x00D;     /* the pages with letters and icons, and with the parts of windows */
+constexpr uint32_t kNumbersFrom = 184, kNumbersTo = 220;   /* the numbers that jump up in a fight, on the first of the two */
+constexpr int kTogether = 4;
 
 void rest(uint32_t list) {
-    struct Loose { uint32_t at, end; int corners, x[4], y[4]; };
+    struct Loose { uint32_t at, end; int corners, x[4], y[4]; bool text; };
     using Kinds = std::unordered_map<uint64_t, std::vector<Loose>>;
     static Kinds before;
     Kinds now;
+    uint32_t page = 0;
+    const bool fight = psx_mod_read_half(kMode) == BATTLE;
     for (int i = 0; i < 20000; i++) {
         const uint32_t at = 0x80000000u | (list & 0xFFFFFC), tag = psx_mod_read_word(at), length = tag >> 24;
         const uint32_t code = length ? psx_mod_read_byte(at + 7) : 0;
@@ -492,21 +503,37 @@ void rest(uint32_t list) {
             for (uint32_t c = 1; c < 4; c++) psx_mod_write_word(at + 8 + 12 * c, place);
             psx_mod_write_half(at + 26, 5);
         }
+        if (code == 0xE1) page = psx_mod_read_word(at + 4) & 0x19F;
         if (code >= 0x20 && code < 0x80 && code >> 5 != 2 && !s_named.count(at)) {
             const bool shape = code < 0x40, picture = code & 4;
             const uint32_t step = shape ? 4 + (picture ? 4 : 0) + (code & 0x10 ? 4 : 0) : 0;
-            Loose one{at, at + 4 + 4 * length, shape ? 3 + (int)(code >> 3 & 1) : 1, {}, {}};
+            Loose one{at, at + 4 + 4 * length, shape ? 3 + (int)(code >> 3 & 1) : 1, {}, {}, false};
             uint64_t kind = mix(0x62, code & ~1u);
             for (int c = 0; c < one.corners; c++) {
                 const uint32_t corner = at + 8 + step * (uint32_t)c;
                 one.x[c] = half(corner), one.y[c] = half(corner + 2);
                 if (picture) kind = mix(kind, c < 2 || !shape ? psx_mod_read_word(corner + 4) : psx_mod_read_half(corner + 4));
             }
+            const uint32_t from = shape && picture ? psx_mod_read_half(at + 14 + step) & 0x19F : page;
+            if (picture) {
+                const uint32_t v = psx_mod_read_byte(at + 13);
+                one.text = from == kWindows || (from == kLetters && !(fight && v >= kNumbersFrom && v < kNumbersTo));
+            } else {
+                one.text = !shape || (one.corners == 4 && one.x[0] == one.x[2] && one.x[1] == one.x[3] && one.y[0] == one.y[1] && one.y[2] == one.y[3]);
+            }
             if (4 + 4 * length <= 56) now[kind].push_back(one);       /* longer: several in one packet */
         }
         if ((tag & 0xFFFFFF) == 0xFFFFFF) break;
         list = tag;
     }
+    struct Same { uint64_t kind; std::vector<Loose> *all; const std::vector<Loose> *was; };
+    std::vector<Same> same;
+    std::unordered_map<uint32_t, int> ways;                /* of letters, and how many go each */
+    constexpr uint32_t kBent = 0x80008000;                 /* not every corner goes the same way */
+    const auto way = [](const Loose &a, const Loose &b) {
+        for (int c = 1; c < a.corners; c++) if (a.x[c] - b.x[c] != a.x[0] - b.x[0] || a.y[c] - b.y[c] != a.y[0] - b.y[0]) return kBent;
+        return (uint32_t)(a.x[0] - b.x[0]) << 16 | (uint16_t)(a.y[0] - b.y[0]);
+    };
     for (auto &[kind, all] : now) {
         std::sort(all.begin(), all.end(), [](const Loose &a, const Loose &b) { return a.at < b.at; });       /* as they were written */
         const auto it = before.find(kind);
@@ -515,14 +542,21 @@ void rest(uint32_t list) {
         for (size_t i = 0; i < all.size() && near; i++)
             for (int c = 0; c < all[i].corners; c++)
                 near &= std::abs(all[i].x[c] - it->second[i].x[c]) <= kFar && std::abs(all[i].y[c] - it->second[i].y[c]) <= kFar;
-        if (near) for (size_t i = 0; i < all.size(); i++) psx_mod_draw_owner_range(all[i].at, all[i].end, GUESSED | mix(kind, (uint32_t)i) >> 4, 0);
+        if (!near) continue;
+        same.push_back({kind, &all, &it->second});
+        for (size_t i = 0; i < all.size(); i++) if (all[i].text) ways[way(all[i], it->second[i])]++;
     }
+    for (const Same &s : same)
+        for (size_t i = 0; i < s.all->size(); i++) {
+            const Loose &one = (*s.all)[i];
+            if (one.text) if (const uint32_t w = way(one, (*s.was)[i]); w && (w == kBent || ways[w] < kTogether)) continue;
+            psx_mod_draw_owner_range(one.at, one.end, GUESSED | mix(s.kind, (uint32_t)i) >> 4, 0);
+        }
     before.swap(now);
     s_named.clear();
 }
 
 /* --- the picture ------------------------------------------------------------------------------------------------------ */
-enum { FIELD = 2, BATTLE = 5 };
 
 /* The two dots are in the corner of the picture on screen, so that copy looks like a change to it, though it changes
  * nothing. While pictures are drawn in between, the command is left empty. */

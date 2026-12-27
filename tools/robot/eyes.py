@@ -137,27 +137,28 @@ def film(g, moves, reel):
 
 def look(f):
     """The numbers of a film, and its worst moment."""
-    worst, worst_at, blinks, seen = 0, 0, 0, []
+    worst, worst_at, blinks, blinks_at, seen = 0, 0, 0, 0, []
     for i in range(1, len(f) - 1):
         if (f[i] == f[i - 1]).all() or (f[i] == f[i + 1]).all():
             continue
         dots = int(odd(*f[i - 1:i + 2]).sum())
         seen.append(dots)
-        blinks = max(blinks, int(blink(*f[i - 1:i + 2]).sum()))
+        if (gone := int(blink(*f[i - 1:i + 2]).sum())) > blinks:
+            blinks, blinks_at = gone, i
         if dots > worst:
             worst, worst_at = dots, i
     way = [sum(map(abs, slide(a, b))) if (a != b).any() else 0 for a, b in zip(f, f[1:])]
     jerk = sum(before > 1.5 and after > 1.5 and (now < .4 * min(before, after) or now > 2.2 * max(before, after))
                for before, now, after in zip(way, way[1:], way[2:]))
     return {"shown": int(sum((a != b).any() for a, b in zip(f, f[1:]))), "of": len(f) - 1, "odd": round(float(np.mean(seen)), 1) if seen else 0,
-            "worst": worst, "at": worst_at, "blink": blinks, "jerk": int(jerk), "seam": seam(f), "way": round(sum(way))}
+            "worst": worst, "at": worst_at, "blink": blinks, "blink_at": blinks_at, "jerk": int(jerk), "seam": seam(f), "way": round(sum(way))}
 
 
-def show(f, at):
+def show(f, at, eye=odd):
     """Before, the picture, after, and the same picture in grey with everything wrong in red."""
     a, m, c = f[at - 1:at + 2]
     grey = cv2.cvtColor(cv2.cvtColor(m, cv2.COLOR_BGR2GRAY) // 2, cv2.COLOR_GRAY2BGR)
-    grey[odd(a, m, c) > 0] = 0, 0, 255
+    grey[eye(a, m, c) > 0] = 0, 0, 255
     return np.vstack([np.hstack([a, m]), np.hstack([c, grey])])
 
 
@@ -198,6 +199,8 @@ def main():
             cv2.imwrite(str(out / f"{place}.png"), show(f, r["at"]))
         elif r["seam"] > 15:
             cv2.imwrite(str(out / f"{place}.png"), f[len(f) // 2])
+        if r["blink"] > FEW:
+            cv2.imwrite(str(out / f"{place}_blink.png"), show(f, r["blink_at"], blink))
         # in a fight somebody leaps right across the picture, and has another pose in every one
         wrong = r["worst"] > (1000 if fight else 250) or r["blink"] > (1000 if fight else 400) or r["jerk"] > 3 or r["seam"] > 15 or bool(why)
         bad += wrong

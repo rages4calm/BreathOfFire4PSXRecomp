@@ -198,6 +198,26 @@ std::vector<uint32_t> s_backdrop;                          /* the packets of tha
 std::vector<std::vector<Bof4Sky>> s_sky;                   /* the pieces of the sky as they are drawn, then those of each carpet, for smooth motion */
 uint32_t s_after[2];                                       /* how the last sprite of the sky left the drawing mode */
 
+uint32_t point(int x, int y) { return (uint32_t)(x & 0xFFFF) | (uint32_t)y << 16; }
+
+struct Room {                                              /* for more packets, behind the last one of the layer */
+    uint32_t next = psx_mod_read_word(kPacket), last;
+    const uint32_t end = 0x8002CFCC + 0x9000 * psx_mod_read_byte(kBuffer);
+    explicit Room(uint32_t after) : last(after) {}
+    ~Room() { psx_mod_write_word(kPacket, next); }
+    bool add(std::initializer_list<uint32_t> words) {
+        const uint32_t size = 4 + 4 * (uint32_t)words.size();
+        if (next + size + 0x100 > end) return false;
+        psx_mod_write_word(next, (uint32_t)words.size() << 24 | (psx_mod_read_word(last) & 0xFFFFFF));
+        psx_mod_write_word(last, (psx_mod_read_word(last) & 0xFF000000) | (next & 0xFFFFFF));
+        uint32_t at = next;
+        for (const uint32_t word : words) psx_mod_write_word(at += 4, word);
+        last = next;
+        next += size;
+        return true;
+    }
+};
+
 /* The glow of some spells: tiles of 16 dots that take their picture from the screen itself, the one before this. They go on beyond
  * its right edge, where video memory holds something else. Those are left out, and the ones at both edges are made such that the
  * toolkit carries them on into the sides. */
@@ -215,6 +235,44 @@ int glow(CPUState *cpu, uint32_t at, uint32_t mode) {
     func_override_call_original(cpu);
     psx_mod_tag_feedback_rect(at);
     return 1;
+}
+
+/* A trail: the picture before, laid half and half over the new one in ten strips of 32 dots. The toolkit carries the outer two on. */
+void trail(uint32_t at, uint32_t mode) {
+    const uint32_t size = psx_mod_read_word(at + 16);
+    const int x = half(at + 8), w = (int)(size & 0xFFFF), from = (int)(mode & 0xF) * 64 + psx_mod_read_byte(at + 12);
+    if ((mode >> 7 & 3) == 2 && size >> 16 >= 200 && std::abs(from - x) <= 16 && (x <= 0 || x + w >= 320)) psx_mod_tag_feedback_rect(at);
+}
+
+/* The edge of a large piece with four corners that shows the picture before, once more as an upright strip: that the toolkit carries on into
+ * the sides. The piece may be turned a little, so the strip also covers what is left open beside it. Returns the last packet. */
+uint32_t carry_on(uint32_t at) {
+    const auto x = [at](int corner) { return half(at + 8 + 8 * corner); };
+    const auto y = [at](int corner) { return half(at + 10 + 8 * corner); };
+    const uint32_t page = psx_mod_read_half(at + 22), colour = (psx_mod_read_word(at + 4) & 0x03FFFFFF) | 0x64000000;
+    const int first = (int)(page & 0xF) * 64;              /* where its texture begins on the screen */
+    Room room(at);
+    const auto strip = [&](int from, int to, int corner) {
+        const int row = psx_mod_read_byte(at + 13 + 8 * corner);
+        if (from < first || to - first > 256 || !room.add({0xE1000000 | (page & 0x9FF)}) ||
+            !room.add({colour, point(from, y(corner)), (uint32_t)(row << 8 | (from - first)), (uint32_t)(y(corner + 2) - y(corner)) << 16 | (uint32_t)(to - from)})) return;
+        psx_mod_tag_feedback_rect(room.last);
+    };
+    const auto make_room = [&](int corner, int by) {       /* half over half twice would show as a line */
+        for (const int c : {corner, corner + 2}) {
+            psx_mod_write_half(at + 8 + 8 * c, (uint16_t)(x(c) + by));
+            psx_mod_write_byte(at + 12 + 8 * c, (uint8_t)(psx_mod_read_byte(at + 12 + 8 * c) + by));
+        }
+    };
+    if (const int open = std::max(x(0), x(2)); open < 8 && x(1) > 100) {
+        strip(0, std::max(open, 1), 0);
+        if (open < 1) make_room(0, 1);
+    }
+    if (const int open = std::min(x(1), x(3)); open > 312 && x(0) < 220) {
+        strip(std::min(open, 319), 320, 1);
+        if (open > 319) make_room(1, -1);
+    }
+    return room.last;
 }
 
 /* Fog, a snowstorm: one picture laid side by side over the whole screen, in front of the map. */
@@ -239,6 +297,7 @@ int add_piece(CPUState *cpu) {
     const uint32_t at = psx_mod_read_word(kPacket), layer = cpu->gpr[4] & 0xFF;
     if (const uint8_t code = psx_mod_read_byte(at + 7); code == 0xE1) s_mode[layer] = psx_mod_read_word(at + 4);
     else if (wide && code >> 2 == 0x7C >> 2 && cpu->gpr[5] == 16) return glow(cpu, at, s_mode[layer]);
+    else if (wide && code >> 2 == 0x64 >> 2 && cpu->gpr[5] == 20) trail(at, s_mode[layer]);
     if (layer != kBackdrop) {
         carpet_piece(at, layer, cpu->gpr[5]);
         return 0;
@@ -248,8 +307,6 @@ int add_piece(CPUState *cpu) {
     return 0;
 }
 
-uint32_t point(int x, int y) { return (uint32_t)(x & 0xFFFF) | (uint32_t)y << 16; }
-
 /* Four corners at the edges of the old picture. */
 void widen_quad(uint32_t at, uint32_t code, int margin) {
     const uint32_t step = code == 0x28 ? 4 : code == 0x3C ? 12 : 8;            /* from one corner to the next */
@@ -258,29 +315,18 @@ void widen_quad(uint32_t at, uint32_t code, int margin) {
     for (int i = 0; i < 4; i++) psx_mod_write_half(at + 8 + step * i, (uint16_t)(half(at + 8 + step * i) ? 320 + margin : -margin));
 }
 
-struct Room {                                              /* for more packets, behind the last one of the layer */
-    uint32_t next = psx_mod_read_word(kPacket), last;
-    const uint32_t end = 0x8002CFCC + 0x9000 * psx_mod_read_byte(kBuffer);
-    explicit Room(uint32_t after) : last(after) {}
-    ~Room() { psx_mod_write_word(kPacket, next); }
-    bool add(std::initializer_list<uint32_t> words) {
-        const uint32_t size = 4 + 4 * (uint32_t)words.size();
-        if (next + size + 0x100 > end) return false;
-        psx_mod_write_word(next, (uint32_t)words.size() << 24 | (psx_mod_read_word(last) & 0xFFFFFF));
-        psx_mod_write_word(last, (psx_mod_read_word(last) & 0xFF000000) | (next & 0xFFFFFF));
-        uint32_t at = next;
-        for (const uint32_t word : words) psx_mod_write_word(at += 4, word);
-        last = next;
-        next += size;
-        return true;
-    }
-};
-
-/* Tiles side by side, from one edge of the old picture to the other. */
+/* Tiles side by side, from one edge of the old picture to the other. The last one may be the first once more, cut off where the old
+ * picture ends (the sky of the game on the mast): then the whole one goes there. */
 void widen_row(uint32_t from, uint32_t to, int margin) {
     const auto corner = [](uint32_t at, int i) { return half(at + 8 + 8 * i); };
     if (corner(from, 0) > 0 || corner(to, 1) < 320) return;
     Room room(to);
+    const auto width = [&](uint32_t at) { return corner(at, 1) - corner(at, 0); };
+    if (const int on = corner(to, 0) - corner(from, 0); width(to) < width(from) && psx_mod_read_word(to + 12) == psx_mod_read_word(from + 12) &&
+        psx_mod_read_half(to + 22) == psx_mod_read_half(from + 22) && width(from) == corner(from, 3) - corner(from, 2)) {
+        for (int i = 4; i < 40; i += 4) psx_mod_write_word(to + i, psx_mod_read_word(from + i));
+        for (int i = 0; i < 4; i++) psx_mod_write_half(to + 8 + 8 * i, (uint16_t)(corner(from, i) + on));
+    }
     for (const auto &[at, way] : {std::pair<uint32_t, int>{from, -1}, {to, 1}}) {
         const int upper = way * (corner(at, 1) - corner(at, 0)), lower = way * (corner(at, 3) - corner(at, 2));
         if (upper * way <= 0) return;
@@ -306,16 +352,27 @@ bool is_ring(const std::vector<Piece> &sky) {
     return sky.size() >= 3 && !single.count(which);
 }
 
+bool same_picture(const Piece &a, const Piece &b) { return a.page == b.page && psx_mod_read_word(a.at + 12) == psx_mod_read_word(b.at + 12); }
+
+/* The same picture several times side by side: every piece is there once more so many dots further on. One put together from small squares
+ * may well use one of them twice, such as plain blue, and does not repeat for that. */
+bool is_row(const std::vector<Piece> &sky, int right) {
+    for (const Piece &p : sky) {
+        const int step = p.x - sky[0].x;
+        if (step <= 0 || p.y != sky[0].y || !same_picture(p, sky[0])) continue;
+        if (std::all_of(sky.begin(), sky.end(), [&](const Piece &a) {
+                return a.x + step >= right || std::any_of(sky.begin(), sky.end(), [&](const Piece &b) { return b.x == a.x + step && b.y == a.y && same_picture(a, b); });
+            })) return true;
+    }
+    return false;
+}
+
 /* While smooth motion is on, a sky that repeats goes on beyond the picture, for the picture half a step back. */
 void widen_sky(const std::vector<Piece> &sky, int margin) {
     const auto &first = sky.front();
     int left = first.x, right = left, top = first.y, bottom = top;
-    bool repeats = false;
-    for (const Piece &p : sky) {
-        left = std::min(left, p.x), right = std::max(right, p.x + p.w), top = std::min(top, p.y), bottom = std::max(bottom, p.y + p.h);
-        repeats |= &p != &first && p.y == first.y && p.page == first.page && psx_mod_read_word(p.at + 12) == psx_mod_read_word(first.at + 12);
-    }
-    repeats = repeats || is_ring(sky);
+    for (const Piece &p : sky) left = std::min(left, p.x), right = std::max(right, p.x + p.w), top = std::min(top, p.y), bottom = std::max(bottom, p.y + p.h);
+    const bool repeats = is_row(sky, right) || is_ring(sky);
     if (more()) margin += repeats ? 64 : margin > 0;
     const int wide = right - left, high = bottom - top, all = 320 + 2 * margin;
     if (margin <= 0 || left > 0 || right < 320 || (left <= -margin && right >= 320 + margin)) return;
@@ -371,8 +428,7 @@ void widen_carpet(const Carpet &c, int margin) {
             }
 }
 
-/* A fight begins: the last picture turns away into one colour, each made from the one before. That works for the old picture only,
- * so the sides stay as they are and sink into the same colour. */
+/* A fight begins: the last picture turns away into one colour, each made from the one before, in two large pieces. */
 constexpr uint32_t kSwirl = 0x8018FEC4, kSwirlIs[] = {0x27BDFF70, 0xAFB10074, 0x00808821, 0x00002821}, kFirst = 0x8011DED9, kLast = 0x80116CF4;
 
 int swirl(CPUState *cpu) {
@@ -382,10 +438,12 @@ int swirl(CPUState *cpu) {
     func_override_call_original(cpu);
     const uint8_t who = psx_mod_read_byte(kFirst);         /* bit 1: they are first, red; bit 0: the party is, green; none: blue */
     const uint32_t kept = who & 2 ? 0 : who & 1 ? 8 : 16, dark = 0x2A000000 | (0x383838 & ~(0xFFu << kept)) | 8u << kept;
-    Room room(0x80000000 | psx_mod_read_word(kLast));
-    if (room.add({0xE1000040}))                            /* taken away from what is there */
-        for (const auto &[x, y, x2] : {std::array<int, 3>{-margin, 0, 0}, {319, 0, 320 + margin}, {0, 239, 319}})      /* the game forgets its last column and line */
-            if (!room.add({dark, point(x, y), point(x2, y), point(x, 240), point(x2, 240)})) break;
+    uint32_t last = 0x80000000 | psx_mod_read_word(kLast);
+    const auto shows = [](uint32_t at) { return psx_mod_read_byte(at + 7) >> 2 == 0x2C >> 2 && (psx_mod_read_half(at + 22) & 0x180) == 0x100; };
+    if (shows(last) && shows(last - 40)) carry_on(last - 40), last = carry_on(last);
+    Room room(last);
+    if (room.add({0xE1000040}))                            /* taken away from what is there: the game forgets its last line */
+        room.add({dark, point(-margin, 239), point(320 + margin, 239), point(-margin, 240), point(320 + margin, 240)});
     psx_mod_write_word(kLast, room.last);
     return 1;
 }
