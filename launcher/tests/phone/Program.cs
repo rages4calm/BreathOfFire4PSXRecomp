@@ -116,6 +116,23 @@ internal static class Program
             var room = HostPlatform.FreeRoom(Path.Combine(game, "not", "there", "yet"));
             Check(room > 0 && Math.Abs(room - HostPlatform.FreeRoom(game)) < 1L << 30, "free room is asked where the folder is");
             Check(controller.Definition.Options.Any(option => option.Id == GameAdapter.PlantsId) && adapter.Tools.Any(tool => tool.Id == "plants.make"), "the new plants can be made and switched on");
+            // Making the plants takes long on a phone: Stop has to end it soon, and the next time goes on from there.
+            view.Navigate("section:" + controller.Definition.Options.Single(option => option.Id == GameAdapter.PlantsId).Section); Pump();
+            string? Said(string part) => window.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).FirstOrDefault(text => text?.Contains(part) == true);
+            int Pages() => Said(" pages of plants.") is { } text ? int.Parse(text.Split(' ')[0]) : -1;
+            Check(Find("tool-stop:plants.make") is { IsVisible: false }, "nothing runs, so there is nothing to stop");
+            Press("tool-run:plants.make");
+            Check(Until(() => Pages() >= 8, 90) && Find("tool-stop:plants.make") is { IsVisible: true, IsEnabled: true }, "the plants are being made, and there is a Stop button");
+            Look("plants-stop");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Press("tool-stop:plants.make");
+            Check(Until(() => Said("was cancelled.") is not null, 30), "Stop ends it");
+            var kept = File.ReadAllLines(Path.Combine(game, "plants", "made.txt")).Length - 1;
+            Console.WriteLine($"stopped after {clock.Elapsed.TotalSeconds:0.0} s, {kept} parts kept");
+            Press("tool-run:plants.make");
+            Check(kept > 0 && Until(() => Pages() >= 0, 30) && Pages() >= kept, "the next time it goes on from there");
+            Press("tool-stop:plants.make");
+            Check(Until(() => Said("was cancelled.") is not null, 30) && Find("tool-run:plants.make") is { IsEnabled: true }, "and can be stopped again");
             foreach (var id in new[] { GameAdapter.FolderId, "video.fullscreen", "video.window_width", "game.mouse", "voice.name", "keys.up", ArchipelagoTools.StoryItemsId })
                 Check(controller.Definition.Options.All(option => option.Id != id), id + " is not shown on a phone");
             Check(adapter.Tools.All(tool => tool.Id is not ("packs.open" or "ap-install" or "ap-yaml" or "ap-next")) && adapter.Tools.Any(tool => tool.Id == "report") && adapter.Tools.Any(tool => tool.Id == "ap-test"), "nor the tools a phone cannot use");

@@ -20,7 +20,7 @@ public sealed partial class GameAdapter
             RequireWritable(CurrentFolder(context.Profile), "deleting the HD pictures");
             return Task.Run(() => { pictures.Delete(); return LauncherToolResult.Success("The HD pictures are deleted."); });
         }, Section: page) { After = HdId };
-        yield return new("plants.make", "Make the new plants", "Reads your disc and paints its trees, bushes, grass and flowers anew. Do this once: it takes a minute or two on a PC, ten minutes or more on a phone, and about half a gigabyte. You can close the Companion and go on another time.", MakePlants, Section: page) { After = PlantsId };
+        yield return new("plants.make", "Make the new plants", "Reads your disc and paints its trees, bushes, grass and flowers anew. Do this once: it takes a minute or two on a PC, ten minutes or more on a phone, and about half a gigabyte. You can stop it and go on another time.", MakePlants, Section: page) { After = PlantsId };
         yield return new("plants.remove", "Delete the new plants", "Frees the room they take. You can make them again at any time.", context =>
         {
             var plants = new HdPlants(CurrentFolder(context.Profile));

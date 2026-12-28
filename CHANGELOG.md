@@ -1,5 +1,10 @@
 # Changes in each version
 
+## Next version (not released yet)
+
+- **A Stop button** for work in the Companion that takes long: the HD pictures, the new trees and plants, and moving the game. The HD pictures and the plants go on from there the next time. Until now the only way was to close the Companion.
+- **Android and Linux:** each page of the Companion opens at its top. It used to open as far down as the page before had been scrolled.
+
 ## 0.2.0
 
 One update for everything players reported after 0.1.1: speed, sound, and the Android app. Thank you for every report!
