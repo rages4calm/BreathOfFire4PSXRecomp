@@ -29,7 +29,7 @@ They go well with the [HD pictures](HD.md), which give people, monsters, houses 
 
 They are made once on your own PC or phone:
 
-1. In the Companion, open the page **Picture** and press **Make the new plants**. It reads your disc and takes about half a gigabyte. On a PC it is done in a minute or two, on a phone it takes longer.
+1. In the Companion, open the page **Picture** and press **Make the new plants**. It reads your disc and takes about half a gigabyte. On a PC it is done in a minute or two, on a phone it can take ten minutes or more. You can close the Companion and go on another time. With a `.chd` it does not work: choose the `.cue` with its `.bin` files, on Android the big `.bin`.
 2. Turn **New trees and plants** on. Turned on while you play, they show from the next place you enter.
 
 The leaves and the bark are modelled for this port. Your own disc says where each plant is, how it is shaped and which colours it has, so a red maple forest stays red and a pine stays a pine. No plant of the game is in the download.

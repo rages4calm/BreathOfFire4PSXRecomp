@@ -68,7 +68,7 @@ public sealed partial class GameAdapter : IGameTexts
         "The launcher cannot look inside a .chd. For the HD pictures, choose your disc as .cue with its .bin files on the Disc page.",
         "There is not enough room on this drive. The HD pictures need about 9 GB while they are made.",
         "The HD pictures are ready. Switch HD pictures on to see them.",
-        "The launcher cannot look inside a .chd. For the new plants, choose your disc as .cue with its .bin files on the Disc page.",
+        "The launcher cannot look inside a .chd. For the new plants, choose your disc as .cue with its .bin files on the Disc page (on Android: the big .bin).",
         "There is not enough room on this drive. The new plants need about 1 GB while they are made.",
         "The new plants are ready. Switch New trees and plants on to see them.",
         "{0} of {1} parts of the game. You can stop and go on later.",

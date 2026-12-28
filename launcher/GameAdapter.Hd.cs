@@ -20,7 +20,7 @@ public sealed partial class GameAdapter
             RequireWritable(CurrentFolder(context.Profile), "deleting the HD pictures");
             return Task.Run(() => { pictures.Delete(); return LauncherToolResult.Success("The HD pictures are deleted."); });
         }, Section: page) { After = HdId };
-        yield return new("plants.make", "Make the new plants", "Reads your disc and paints its trees, bushes, grass and flowers anew. Do this once: it takes a minute or two and about half a gigabyte.", MakePlants, Section: page) { After = PlantsId };
+        yield return new("plants.make", "Make the new plants", "Reads your disc and paints its trees, bushes, grass and flowers anew. Do this once: it takes a minute or two on a PC, ten minutes or more on a phone, and about half a gigabyte. You can close the Companion and go on another time.", MakePlants, Section: page) { After = PlantsId };
         yield return new("plants.remove", "Delete the new plants", "Frees the room they take. You can make them again at any time.", context =>
         {
             var plants = new HdPlants(CurrentFolder(context.Profile));
@@ -52,7 +52,7 @@ public sealed partial class GameAdapter
         var plants = new HdPlants(folder);
         RequireWritable(folder, "making the new plants");
         var disc = this.disc.Look(Text(context.Values, DiscId));
-        if (disc.Kind == DiscCheck.Kind.LeftToGame) return LauncherToolResult.Failure("The launcher cannot look inside a .chd. For the new plants, choose your disc as .cue with its .bin files on the Disc page.");
+        if (disc.Kind == DiscCheck.Kind.LeftToGame) return LauncherToolResult.Failure("The launcher cannot look inside a .chd. For the new plants, choose your disc as .cue with its .bin files on the Disc page (on Android: the big .bin).");
         if (disc.Kind != DiscCheck.Kind.Right || DiscImage.Open(disc.Mount!).DataTrack is not { } track) return LauncherToolResult.Failure(disc.Message);
         if (!plants.Exists && HostPlatform.FreeRoom(folder) < PlantsRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The new plants need about 1 GB while they are made.");
         await Task.Run(() => plants.Make(track, context.Progress, context.CancellationToken));
