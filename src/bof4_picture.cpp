@@ -385,11 +385,11 @@ bool is_row(const std::vector<Piece> &sky, int right) {
 }
 
 /* While smooth motion is on, a sky that repeats goes on beyond the picture, for the picture half a step back. */
-void widen_sky(const std::vector<Piece> &sky, int margin) {
+void widen_sky(const std::vector<Piece> &sky, int margin, bool ring) {
     const auto &first = sky.front();
     int left = first.x, right = left, top = first.y, bottom = top;
     for (const Piece &p : sky) left = std::min(left, p.x), right = std::max(right, p.x + p.w), top = std::min(top, p.y), bottom = std::max(bottom, p.y + p.h);
-    const bool repeats = is_row(sky, right) || is_ring(sky);
+    const bool repeats = ring || is_row(sky, right) || is_ring(sky);
     if (more()) margin += repeats ? 64 : margin > 0;
     const int wide = right - left, high = bottom - top, all = 320 + 2 * margin;
     if (margin <= 0 || left > 0 || right < 320 || (left <= -margin && right >= 320 + margin)) return;
@@ -434,8 +434,10 @@ int panorama(CPUState *) {
 }
 
 /* The desert's sky in the opening is a ring of three pieces. The game makes a list of the three and then draws four from it: the last
- * is whatever is left there. The old picture never reaches as far as that one, a wide one does. */
+ * is whatever is left there. The old picture never reaches as far as that one, a wide one does. The first piece may stand a whole
+ * width to the left, which is_ring would take for a single picture. One is the night, the other the day. */
 constexpr uint32_t kThreeSkies = 0x801F199C, kThreeSkiesIs[] = {0x3C028011, 0x90426FAC, 0x27BDFF98, 0xAFBF0064};
+constexpr uint32_t kThreeDaySkies = 0x801F94C8, kThreeDaySkiesIs[] = {0x27BDFF80, 0x3C028014, 0xAFB00058, 0x24508168};
 bool s_three_skies;
 
 int three_skies(CPUState *) {
@@ -649,6 +651,7 @@ struct Register {
         func_override_add_guarded("bof4.picture.rim", kRim, rim, kRimIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.panorama", kPanorama, panorama, kPanoramaIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.three_skies", kThreeSkies, three_skies, kThreeSkiesIs, 4, FO_CREDIT_SELF);
+        func_override_add_guarded("bof4.picture.three_day_skies", kThreeDaySkies, three_skies, kThreeDaySkiesIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.swirl", kSwirl, swirl, kSwirlIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.sea", kSea, sea, kSeaIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.poison", kPoison, poison, kPoisonIs, 4, FO_CREDIT_SELF);
@@ -779,7 +782,7 @@ void bof4_picture_send(uint32_t list) {
         }
         row_ends();
         if (s_panorama && !sky.empty()) widen_panorama(sky.back().at, margin);
-        else if (!sky.empty()) widen_sky(sky, margin);
+        else if (!sky.empty()) widen_sky(sky, margin, s_three_skies);
     }
     s_panorama = s_three_skies = false;
     s_backdrop.clear();
