@@ -108,6 +108,14 @@ internal static class Program
             Press("play");
             Check(launches.Plans.Single() is { Executable: var program } plan && program == HostPlatform.GameRoute && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir") && plan.Arguments[plan.Arguments.Count - 1].EndsWith("game.log"), "Play starts the game with it");
 
+            Check(StraightIn.Press(view) && launches.Plans.Count == 1, "opening the app does not start the game by itself");
+            controller.Commit(StraightIn.Option, OptionValue.From(true)); view.Navigate("play"); Pump();
+            var pressed = false;
+            Check(Until(() => pressed = pressed || StraightIn.Press(view), 5) && Until(() => launches.Plans.Count == 2, 5) && launches.Plans[1].Arguments.SequenceEqual(launches.Plans[0].Arguments), "with Straight into the game it does, the same way as Play");
+            controller.Commit(StraightIn.Option, OptionValue.From(false));
+            var room = HostPlatform.FreeRoom(Path.Combine(game, "not", "there", "yet"));
+            Check(room > 0 && Math.Abs(room - HostPlatform.FreeRoom(game)) < 1L << 30, "free room is asked where the folder is");
+            Check(controller.Definition.Options.Any(option => option.Id == GameAdapter.PlantsId) && adapter.Tools.Any(tool => tool.Id == "plants.make"), "the new plants can be made and switched on");
             foreach (var id in new[] { GameAdapter.FolderId, "video.fullscreen", "video.window_width", "game.mouse", "voice.name", "keys.up", ArchipelagoTools.StoryItemsId })
                 Check(controller.Definition.Options.All(option => option.Id != id), id + " is not shown on a phone");
             Check(adapter.Tools.All(tool => tool.Id is not ("packs.open" or "ap-install" or "ap-yaml" or "ap-next")) && adapter.Tools.Any(tool => tool.Id == "report") && adapter.Tools.Any(tool => tool.Id == "ap-test"), "nor the tools a phone cannot use");

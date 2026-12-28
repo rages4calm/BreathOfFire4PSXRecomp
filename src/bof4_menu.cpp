@@ -277,9 +277,9 @@ void build() {
             const Bof4Option *o = bof4_option(i);
             if (o->page != m.page - 1 || m.list) continue;
 #if defined(__ANDROID__)
-            if (o->desktop) continue;
+            if (o->desktop > 0) continue;
 #else
-            if (o->desktop && dots() > 0) continue;
+            if (o->desktop > 0 ? dots() > 0 : o->desktop < 0 && dots() <= 0) continue;
 #endif
             Row r; r.kind = Row::OPTION; r.option = o; r.label = o->label; r.help = o->help; r.live = usable(*o);
             const std::string value = bof4_hack_blocks(o) ? o->def : value_of(*o);

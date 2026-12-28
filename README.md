@@ -31,10 +31,11 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 
 > ### <img src="docs/images/button-cross.svg" width="26" alt=""> Speed: will it run on my phone?
 >
-> It needs **Android 8 or newer on a 64-bit ARM phone**, tablet or handheld. **The app is new.** A first player had 0.1.0 running on a phone: it starts, but the picture stayed white after the Capcom logo. 0.1.1 should repair that: the same fault is gone on the computer, but nobody has tried it on a phone yet. So please tell us how yours does:
+> It needs **Android 8 or newer on a 64-bit ARM phone**, tablet or handheld. **The app is new.** Please tell us how yours does:
 >
 > | Device | What we know |
 > |---|---|
+> | **AYN Thor** (Snapdragon 8 Gen 2, Android 13) | A player has it running, at 4x |
 > | **Yours** | [Tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new/choose): its name, your 3D sharpness, and if it is smooth |
 >
 > **Choppy music usually means the phone cannot keep up.** The sound runs dry when the game falls behind. The settings below make it easier for the phone, so try those first.
@@ -50,6 +51,8 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 > | **Smooth edges** | Off | On |
 > | **Smooth motion** | Original (30) | Smooth (60) |
 > | **Rewind** | Off | On |
+>
+> **Playing with a controller?** Page **Game**: **Touch buttons** Off takes them away for good, and **Straight into the game** skips the Companion.
 >
 > **Change one at a time**, and play a minute after each. Switch the phone's **power saving off**, and let a hot phone cool.
 >
@@ -84,7 +87,7 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 |---|---|---|
 | **Windows 10 and 11** (64-bit) | **Yes** | [Quick start](#quick-start) |
 | **Linux** (64-bit), Steam Deck | **Yes, new: please test** | The programs start on six distributions in our tests. A first player had 0.1.0 running on a ROG Ally with SteamOS. Nobody has told us about a Steam Deck yet: [docs/LINUX.md](docs/LINUX.md) |
-| **Android 8 or newer** (64-bit ARM) | **Built, never run: please test** | [Speed, settings, mods, languages](#android) |
+| **Android 8 or newer** (64-bit ARM) | **Runs; new, please tell us how** | [Speed, settings, mods, languages](#android) |
 | **Mac** | **No** | |
 | **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
 | **What was cut from the English version** | **Yes, built in** | Three switches on the page **Uncut** |
@@ -277,7 +280,7 @@ Three things were taken out of the English version. Each comes back with its own
 ### New and sharper graphics
 
 - **HD pictures** ([docs/HD.md](docs/HD.md)): people, monsters, bosses, dragons, places, faces, menus and letters with four times the detail. The Companion makes them once on your own graphics card. Off by default, for Windows and Linux.
-- **New graphics** ([docs/GRAPHICS.md](docs/GRAPHICS.md)): sunlight with real shadows, grass that bends in the wind, moving water and swaying trees. Each has its own switch, all off by default, Windows and Linux.
+- **New graphics** ([docs/GRAPHICS.md](docs/GRAPHICS.md)): sunlight with real shadows, grass that bends in the wind, moving water and swaying trees, for Windows and Linux. New trees and plants, made anew leaf by leaf, are for Android too. Each has its own switch, all off by default.
 
 ### Sound and reading
 
@@ -365,9 +368,9 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **It runs slowly.** Turn off **Sunlight and shadows** and **Living grass and water** first, then lower **3D sharpness**, then turn off **Smooth motion**. If that does not help, send a [problem report](#the-project): it says how fast the game ran and where it was slow.
 
-**The sound crackles.** Choose a longer **Sound delay** on the page **Sound**.
+**The sound crackles or drops out.** On **Automatic**, the **Sound delay** (page **Sound**) grows when that happens and stays so for the next start. If it still drops out, choose **180 ms**. If that does not help either, the computer cannot keep up: see the answer before this one.
 
-**Is there a version for Android, Mac or Steam Deck?** Android: yes, but it is new and hardly tried on phones yet: [what to know first](#android). The Linux version is for the Steam Deck too, and nobody has tried it on one yet. There is none for Mac, iPhone or consoles.
+**Is there a version for Android, Mac or Steam Deck?** Android: yes, but it is new: [what to know first](#android). The Linux version is for the Steam Deck too, and nobody has tried it on one yet. There is none for Mac, iPhone or consoles.
 
 **How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay. On Android, download the new APK from the [releases page](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest) and install it over the old one.
 
@@ -479,6 +482,8 @@ Most of the game's code is loaded from the disc while you play. `aot/overlays.js
 `python tools/package.py` then makes the player zip in `dist`. It also builds the launcher, which needs the .NET 8 SDK and the [Companion Launcher](https://github.com/rages4calm/companion-launcher) packages (see [launcher/README.md](launcher/README.md)).
 
 `python tools/build.py --linux --mode release` builds the Linux version on Windows; it also needs a Debian 11 sysroot (`LINUX_SYSROOT`), pkgconf and wayland-scanner, and `tools/package.py --linux` packs it. `--android` builds the [Android app](docs/ANDROID.md#building-it).
+
+The published versions are trained (profile-guided optimization): `python tools/build.py --disc … --train` builds a version that counts what it does, `python tools/train.py --disc … --states FOLDER` lets it play your save states without a window, and `--profile build/train.profdata` makes the version that is fastest at just that.
 
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md) says which part of the game's code does what. [tools/robot](tools/robot/README.md) is the robot player that tests the port.
 

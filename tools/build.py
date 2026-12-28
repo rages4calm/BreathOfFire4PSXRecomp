@@ -26,7 +26,7 @@ def run(*argv):
     subprocess.run(argv, cwd=ROOT, check=True)
 
 
-def android(mode):
+def android(mode, profile=None):
     """The library alone; tools/package_android.py puts the app around it. The toolkit's own `rebuild` makes programs only."""
     ndk = Path(os.environ.get("ANDROID_NDK_HOME") or sorted((Path(os.environ.get("ANDROID_HOME") or Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk") / "ndk").iterdir())[-1])
     kept = Path.home() / ".local/share/retcomm/toolchains/cmake-clang-v1/latest/bin"           # where the toolkit keeps its compiler
@@ -34,11 +34,17 @@ def android(mode):
     tool = {n: re.sub(r"(?i)\.exe$", ".exe", path) for n, path in tool.items()}               # another spelling is another compiler for CMake: it starts over, without zlib
     build = ROOT / "build" / (mode + "-android")
     options = {"CMAKE_MAKE_PROGRAM": tool["ninja"], "CMAKE_BUILD_TYPE": "Release", "CMAKE_TOOLCHAIN_FILE": ndk / "build/cmake/android.toolchain.cmake",
-               "ANDROID_ABI": "arm64-v8a", "ANDROID_PLATFORM": "android-26", "ANDROID_STL": "c++_static", "PSX_PGO": "", "PSX_ZLIB_FETCH": "ON",
+               "ANDROID_ABI": "arm64-v8a", "ANDROID_PLATFORM": "android-26", "ANDROID_STL": "c++_static", "PSX_PGO": "use" if profile else "", "PSX_ZLIB_FETCH": "ON",
                "PSXRECOMP_HOST_C_COMPILER": tool["clang"], "PSXRECOMP_HOST_CXX_COMPILER": tool["clang++"], "PSXRECOMP_FORCE_SETUP_HOST": "OFF",
                "PSXRECOMP_ALLOW_NO_BIOS": "OFF", "PSXRECOMP_REQUIRE_GAME_C": "ON", "PSXRECOMP_BIOS_EMITTER_BUILD_DIR": ENGINE / "recompiler/build",
                "PSX_DEBUG_TOOLS": "ON" if mode == "debug" else "OFF", "PSX_HEADROOM_COUNTERS": "ON" if mode == "debug" else "OFF", "PSX_RECOMP_UI": "OFF", "PSX_BUILD_MODE": mode, "PSX_HOST_OSD": "ON",
                "PSXRECOMP_ROOT": ENGINE, "Python3_EXECUTABLE": sys.executable}
+    if profile:
+        # The NDK's compiler is older and cannot read what the newer one counted. As text both understand it.
+        older = next((ndk / "toolchains/llvm/prebuilt").glob("*/bin/llvm-profdata*"))
+        (build / "pgo").mkdir(parents=True, exist_ok=True)
+        run(Path(tool["clang"]).with_name("llvm-profdata" + Path(tool["clang"]).suffix), "merge", "--text", "-o", build / "pgo/counts.txt", profile)
+        run(older, "merge", "-o", build / "pgo/default.profdata", build / "pgo/counts.txt")
     run(tool["cmake"], "-S", ROOT, "-B", build, "-G", "Ninja", *(f"-D{k}={v.as_posix() if isinstance(v, Path) else str(v).replace(chr(92), '/')}" for k, v in options.items()))
     run(tool["cmake"], "--build", build, "--parallel", os.environ["CMAKE_BUILD_PARALLEL_LEVEL"], "--target", "psx-runtime")
 
@@ -50,6 +56,10 @@ def main():
     p.add_argument("--jobs", type=int, default=8)
     p.add_argument("--linux", action="store_true", help="the Linux game, made on another system: cmake/linux_x64_toolchain.cmake")
     p.add_argument("--android", action="store_true", help="the Android app's library; needs NDK 28 (ANDROID_NDK_HOME, or the newest in the Android SDK)")
+    p.add_argument("--train", action="store_true", help="a release build that counts what it does while it is played, for --profile: tools/train.py; in build/train")
+    p.add_argument("--profile", type=Path, help="counts from tools/train.py: the compiler makes what the game does most the fastest")
+    p.add_argument("--lto", action="store_true", help="let the compiler look across files; needs more memory")
+    p.add_argument("--into", help="another folder inside build/")
     p.add_argument("--step", choices=("all", "generate", "build"), default="all")
     a = p.parse_args()
     disc = a.disc.resolve(strict=True)
@@ -64,7 +74,7 @@ def main():
                 "--identity-only", "--write-boot-exe", BOOT.parent, "--json-out", BOOT.parent / "probe.json")
         run(sys.executable, cli, "generate", *common, "--no-toolchain-download")
     if a.step != "generate" and a.android:
-        android(a.mode)
+        android(a.mode, a.profile and a.profile.resolve())
     elif a.step != "generate":
         # The debug build is the one the test tools drive: full speed, with the toolkit's remote control in.
         options = ("-DPSX_RECOMP_UI=OFF", *(f"-D{name}=" + ("ON" if a.mode == "debug" else "OFF") for name in ("PSX_DEBUG_TOOLS", "PSX_HEADROOM_COUNTERS")),
@@ -75,7 +85,12 @@ def main():
         if a.linux:
             options += ("-DCMAKE_TOOLCHAIN_FILE=" + (ROOT / "cmake/linux_x64_toolchain.cmake").as_posix(),
                         *(f"-D{name}={os.environ[name]}" for name in ("PKG_CONFIG_EXECUTABLE", "WAYLAND_SCANNER") if name in os.environ))
-        run(sys.executable, cli, "rebuild", *common, "--build-dir", ROOT / "build" / (a.mode + "-linux" * a.linux), "--no-pgo",
+        into = ROOT / "build" / (a.into or ("train" if a.train else a.mode + "-linux" * a.linux))
+        options += ("-DPSX_PGO=" + ("generate" if a.train else "use" if a.profile else ""), "-DPSX_RUNTIME_IPO=" + ("ON" if a.lto else "OFF"))
+        if a.profile:
+            (into / "pgo").mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(a.profile, into / "pgo/default.profdata")
+        run(sys.executable, cli, "rebuild", *common, "--build-dir", into, "--no-pgo",
             "--no-toolchain-download", *("--cmake-extra=" + o for o in options))
 
 

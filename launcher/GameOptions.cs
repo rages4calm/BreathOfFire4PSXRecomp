@@ -25,6 +25,8 @@ public sealed class GameOptions
         public string Folder { get; init; } = "";
         /// <summary>Of use on a phone.</summary>
         public bool Phone { get; init; } = true;
+        /// <summary>false: only a phone has a use for it.</summary>
+        public bool Computer { get; init; } = true;
     }
 
     public IReadOnlyList<Entry> All { get; }
@@ -88,7 +90,7 @@ public sealed class GameOptions
                 : new();
             all.Add(new(row, store, number, start, when) { Fraction = number && row.Choices!.Any(choice => choice.Value.Contains('.')), Clash = option.TryGetProperty("clash", out var clash) ? clash.GetString()! : "",
                 Folder = option.TryGetProperty("folder", out var packs) ? packs.GetString()! : "",
-                Phone = !option.TryGetProperty("phone", out var phone) || phone.GetBoolean() });
+                Phone = !option.TryGetProperty("phone", out var phone) || phone.ValueKind != JsonValueKind.False, Computer = phone.ValueKind != JsonValueKind.String });
         }
         return new(all, intros);
     }

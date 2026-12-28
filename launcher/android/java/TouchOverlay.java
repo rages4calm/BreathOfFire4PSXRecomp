@@ -61,6 +61,7 @@ final class TouchOverlay extends View {
     private int haptics, labels;
     private float opacity;
 
+    private boolean off;            // the player wants no buttons here at all (the option Touch buttons); the port's own menu still takes a finger
     private boolean panel, options, editing, confirmQuit, canRewind, still;       // still: the game really stands still for the panel
     private long panelAt;
     private TouchLayout.Item selected;
@@ -116,7 +117,7 @@ final class TouchOverlay extends View {
         layout.defaults(form);
         layout.decode(prefs.getString("layout." + TouchLayout.FORM_KEYS[form], null));
         placeItems();
-        if (form == TouchLayout.PORTRAIT) {
+        if (form == TouchLayout.PORTRAIT && !off) {
             final int pictureH = Math.round(Math.min(w * 0.75f, h * 0.52f));
             deckTop = insetT + pictureH;
             game.setPicture(insetT, pictureH);
@@ -180,6 +181,12 @@ final class TouchOverlay extends View {
             for (Row r : rows) if (r.r.contains(f.x, f.y)) { r.pressed = true; tick(HapticFeedbackConstants.VIRTUAL_KEY, LIGHT); }
             return;
         }
+        if (off) {
+            f.picture = TouchLayout.ownPanel(state);
+            if (f.picture) pointer(f, MotionEvent.ACTION_DOWN, e.getPressure(index));
+            else if (!told) { told = true; say("The touch buttons are off. Android's back button or back swipe opens the settings, page Game."); }
+            return;
+        }
         final TouchLayout.Item hit = layout.hit(f.x, f.y, state);
         if (hit != null) { f.item = hit; pressed(hit, true); return; }
         final TouchLayout.Item pad = layout.items[TouchLayout.PAD];
@@ -193,6 +200,8 @@ final class TouchOverlay extends View {
         f.picture = true;
         pointer(f, MotionEvent.ACTION_DOWN, e.getPressure(index));
     }
+
+    private boolean told;           // once in each game is enough
 
     private void move(Finger f, float x, float y, float pressure) {
         f.x = x; f.y = y;
@@ -313,7 +322,8 @@ final class TouchOverlay extends View {
         @Override public void run() {
             int s = 0;
             try { s = GameActivity.nativeState(); } catch (UnsatisfiedLinkError ignored) { }
-            final boolean now = (s & 0x200) != 0;
+            final boolean now = (s & 0x200) != 0, none = (s & 0x8000) != 0;
+            if (none != off) { off = none; releaseAll(); stopTurbo(); arrange(); }
             if (now && !ready) { ready = true; sent = -1; send(); invalidate(); }
             canRewind = (s & 0x1000) != 0;
             final boolean waits = (s & 0x4000) != 0;
@@ -495,6 +505,7 @@ final class TouchOverlay extends View {
         if (starting(c, now)) return;
         final float ms = Math.min(50, now - lastDraw); lastDraw = now;
         boolean busy = false;
+        if (off && !editing) { if (panel) drawPanel(c); return; }
         final boolean portrait = layout.form == TouchLayout.PORTRAIT;
         if (portrait) drawDeck(c);
         final boolean idle = fade && !portrait && fingers.size() == 0 && now - lastTouch > 4000 && !editing && !panel

@@ -40,7 +40,7 @@ public sealed partial class GameAdapter
         var disc = this.disc.Look(Text(context.Values, DiscId));
         if (disc.Kind == DiscCheck.Kind.LeftToGame) return LauncherToolResult.Failure("The launcher cannot look inside a .chd. For the HD pictures, choose your disc as .cue with its .bin files on the Disc page.");
         if (disc.Kind != DiscCheck.Kind.Right || DiscImage.Open(disc.Mount!).DataTrack is not { } track) return LauncherToolResult.Failure(disc.Message);
-        if (!pictures.Exists && new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace < HdRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The HD pictures need about 9 GB while they are made.");
+        if (!pictures.Exists && HostPlatform.FreeRoom(folder) < HdRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The HD pictures need about 9 GB while they are made.");
         await Task.Run(() => pictures.Make(track, Serial, context.Progress, context.CancellationToken));
         return LauncherToolResult.Success("The HD pictures are ready. Switch HD pictures on to see them.");
     }
@@ -54,7 +54,7 @@ public sealed partial class GameAdapter
         var disc = this.disc.Look(Text(context.Values, DiscId));
         if (disc.Kind == DiscCheck.Kind.LeftToGame) return LauncherToolResult.Failure("The launcher cannot look inside a .chd. For the new plants, choose your disc as .cue with its .bin files on the Disc page.");
         if (disc.Kind != DiscCheck.Kind.Right || DiscImage.Open(disc.Mount!).DataTrack is not { } track) return LauncherToolResult.Failure(disc.Message);
-        if (!plants.Exists && new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace < PlantsRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The new plants need about 1 GB while they are made.");
+        if (!plants.Exists && HostPlatform.FreeRoom(folder) < PlantsRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The new plants need about 1 GB while they are made.");
         await Task.Run(() => plants.Make(track, context.Progress, context.CancellationToken));
         return LauncherToolResult.Success("The new plants are ready. Switch New trees and plants on to see them.");
     }

@@ -40,13 +40,16 @@ try
         var listed = json.RootElement.GetProperty("options").EnumerateArray().Where(option => !option.TryGetProperty("controllers", out _)).ToList();
         var adapter = Adapter(NewGame("rows"));
         var pages = json.RootElement.GetProperty("pages").EnumerateArray().ToDictionary(page => page.GetProperty("id").GetString()!, page => page.GetProperty("label").GetString()!);
+        bool OnlyPhone(JsonElement option) => option.TryGetProperty("phone", out var phone) && phone.ValueKind == JsonValueKind.String;
+        foreach (var option in listed.Where(OnlyPhone)) Check(adapter.Definition.Options.All(row => row.Id != option.GetProperty("id").GetString()), option.GetProperty("id").GetString() + " is only for phones");
+        listed.RemoveAll(OnlyPhone);
         foreach (var option in listed)
         {
             var row = adapter.Definition.Options.Single(row => row.Id == option.GetProperty("id").GetString());
             Check(row.Label == option.GetProperty("label").GetString() && row.Section == pages[option.GetProperty("page").GetString()!] && row.Help == option.GetProperty("help").GetString()
                 && GameOptions.TextOf(row.DefaultValue) == option.GetProperty("default").GetString(), "row " + row.Id);
         }
-        Check(options.All.Count == listed.Count && adapter.Definition.Options.Count == listed.Count + 8 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder, the hacks, a new pack, the room's password and YAML, and the keys");
+        Check(options.All.Count(entry => entry.Computer) == listed.Count && adapter.Definition.Options.Count == listed.Count + 8 + adapter.Definition.Options.Count(row => row.Id.StartsWith("keys.")), "no other rows than the disc, the folder, the hacks, a new pack, the room's password and YAML, and the keys");
         foreach (var preset in adapter.Presets)
             foreach (var (id, value) in preset.Values)
                 Check(options.Find(id) is { } entry && OptionValidation.ValidateValue(entry.Row, value) is null, $"preset {preset.Id}: {id} is in options.json with this value");

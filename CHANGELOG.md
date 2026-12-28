@@ -1,5 +1,20 @@
 # Changes in each version
 
+## 0.2.0
+
+One update for everything players reported after 0.1.1: speed, sound, and the Android app. Thank you for every report!
+
+- **Faster everywhere:** the game now needs about @@ less work from the processor, on Windows, Linux and Android. A robot first played the opening and 53 places from all over the game, and the compiler then made what the game does most the fastest. There is nothing to switch on, and picture and sound are exactly the same.
+- **Music that stops after a battle**, with **Loading** on Fast: on a computer that is only just fast enough, loading now holds back for a moment when the sound is about to run out.
+- **Sound delay** on **Automatic** remembers what your computer needed. Before, it began anew at every start, and you heard the same gaps again.
+- **The first ride on the sandflier was silent** with **Loading** on Original. Other music from the disc could be lost in the same way.
+- **Loading** no longer loses pieces of a file now and then and has to wait for them again. One harbour went from 2.5 seconds of black to 1.
+- **The opening movie** no longer begins with a black blink.
+- **Android: Touch buttons Off** takes them away for good, for playing with a controller. The picture then takes no touch either.
+- **Android: Straight into the game** starts the game as soon as you open the app.
+- **Android: the back button** of a handheld opens the settings of the game, also when it is part of the controller.
+- **Android: New trees and plants** can be made on the phone. The app said there was not enough room, however much was free.
+
 ## 0.1.1
 
 Repairs of what players found in the first hours. Thank you for telling!

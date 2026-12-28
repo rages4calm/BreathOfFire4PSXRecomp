@@ -2,8 +2,7 @@
 
 The same game and the same Companion, as an app. You need your own **Breath of Fire IV (USA)** PlayStation disc as a file, as on Windows. Nothing of the game is included.
 
-**This app is new and hardly tried on phones yet.** A first player had 0.1.0 running: it starts, but the picture stayed white after the Capcom logo. 0.1.1 should repair that: the same fault is gone on the computer, but nobody has tried it on a phone yet. If you try it, please
-[say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues), with the name of the phone.
+**This app is new.** Players have it running on real devices, one of them an AYN Thor. Tell us how yours does: [say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues), with the name of the phone.
 
 1. Copy your disc to the phone or tablet: a `.chd`, or the big `.bin` file (Track 1).
 2. Download `breathoffire4-x.y.z-android-arm64.apk` there and open it. Android asks once to allow installing from your browser or file manager. It needs a 64-bit ARM device with Android 8 or newer and OpenGL ES 3.0.
@@ -28,6 +27,10 @@ The **…** button opens the pause panel: settings, save states, rewind, START a
 Tap the picture to use the game's own menus, to talk to someone or to walk there. It can be switched off under **Touch controls**.
 
 With a controller connected, the buttons on the screen go away when you use it. Touch the screen to bring them back.
+
+**No buttons at all:** Companion or the game's **Settings**, page **Game**, **Touch buttons**: Off. A touch then does nothing, except in the settings. Android's back button or back swipe opens those at any time.
+
+**Straight into the game:** the same page, **Straight into the game**: On. Opening the app then starts the game at once. When you leave the game, the Companion is there with everything else.
 
 **Something is wrong?** Companion, **Tools**, **Problem report**, and send the text to us.
 

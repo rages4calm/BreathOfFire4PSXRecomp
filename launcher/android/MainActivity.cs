@@ -43,6 +43,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         CompanionApp.ControllerBackendFactory = () => controllers.Backend;
         CompanionApp.SoundOutputFactory = () => new AndroidUiSoundOutput();
         base.OnCreate(state);
+        if (state is null && !GameRunning()) StraightIntoTheGame();
         if (watching) return;
         watching = true;
         // An error nobody expected is written down and shown; it does not take the app away. Settings are saved all or nothing.
@@ -54,6 +55,21 @@ public sealed class MainActivity : AvaloniaMainActivity
         };
         AppDomain.CurrentDomain.UnhandledException += (_, error) => ProblemReport.Write(game, error.ExceptionObject as Exception);
     }
+
+    /// <summary>Asks for ten seconds, in which the disc is looked at. Nothing happens when something is missing, or once the player has touched the screen.</summary>
+    private void StraightIntoTheGame()
+    {
+        var tries = 0;
+        touched = false;
+        Avalonia.Threading.DispatcherTimer? timer = null;
+        timer = new(TimeSpan.FromMilliseconds(100), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
+        {
+            if (touched || ++tries > 100 || Content is CompanionView view && StraightIn.Press(view)) timer!.Stop();
+        });
+        timer.Start();
+    }
+    private bool touched;
+    public override bool DispatchTouchEvent(Android.Views.MotionEvent? e) { touched = true; return base.DispatchTouchEvent(e); }
 
     /// <summary>Copies the packaged data files out when this build has not done it yet. The player's own files have other names.</summary>
     private void InstallGameFiles(string folder)

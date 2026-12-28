@@ -21,6 +21,7 @@ Count s_long, s_minute;
 double s_last = 0, s_time = 0, s_gap = 0;
 uint32_t s_seen = 0, s_made = 0;
 uint64_t s_dry = 0;
+double s_delay = 0;
 
 /* How often the sound ran dry since the start: each time one hears a gap. */
 uint64_t dry() {
@@ -28,6 +29,7 @@ uint64_t dry() {
     uint64_t times = 0, lost;
     int old, rate;
     psx_audio_out_stats(&fill, &target, &times, &lost, &correction, &old, &rate);
+    s_delay = target;
     return times;
 }
 
@@ -58,11 +60,12 @@ void bof4_speed_step() {
     s_time += gap; s_made += pictures; s_gap = std::max(s_gap, gap);
     s_long.dry += (int)more; s_minute.dry += (int)more;
     if (s_time < 1000) return;
+    bof4_sound_delay(s_delay, false);
     const int speed = (int)(s_made * 100000.0 / (s_time * kRate) + 0.5);
     const double longest = s_gap;
     s_time = 0; s_made = 0; s_gap = 0;
     if (speed > kFast) return;
     add(s_long, speed, longest); add(s_minute, speed, longest);
     if (s_minute.seconds >= 60) { if (s_minute.slow >= 3 || s_minute.dry >= 3) say(s_minute, "slow"); s_minute = {}; }
-    if (s_long.seconds >= 600) { say(s_long, "ten minutes"); s_long = {}; }
+    if (s_long.seconds >= 600) { say(s_long, "ten minutes"); bof4_sound_delay(s_delay, s_long.dry == 0); s_long = {}; }
 }

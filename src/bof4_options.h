@@ -17,7 +17,7 @@ typedef struct Bof4Option {
     const char *folder;             /* its choices are also the folders in this one, beside the game: packs */
     int voices;                     /* 1: its choices are also the voices of the computer */
     int clash;                      /* stays at its default while playing: 1 a hack, 2 any hack or translation, 3 a translation */
-    int desktop;                    /* 1: of no use on a phone, and not shown there */
+    int desktop;                    /* 1: of no use on a phone, and not shown there; -1: only of use there */
 } Bof4Option;
 
 int bof4_option_count(void);

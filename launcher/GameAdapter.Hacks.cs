@@ -79,7 +79,7 @@ public sealed partial class GameAdapter
         var size = files.Sum(file => new FileInfo(file).Length);
         if (await FileQuestions.Save(context.Owner, "Save a copy of your disc", "Discs in one file", "bin", "Breath of Fire IV copy.bin") is not { } target) return LauncherToolResult.Success("Nothing was saved.");
         if (files.Any(file => SamePath(file, target))) return LauncherToolResult.Failure("That is your own disc. Choose another name.");
-        if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(target))!).AvailableFreeSpace < size) return LauncherToolResult.Failure(TrF($"There is not enough room there: the copy takes {size / 1000000} MB."));
+        if (HostPlatform.FreeRoom(Path.GetDirectoryName(Path.GetFullPath(target))!) < size) return LauncherToolResult.Failure(TrF($"There is not enough room there: the copy takes {size / 1000000} MB."));
         await using (var copy = File.Create(target))
             foreach (var file in files)
             {

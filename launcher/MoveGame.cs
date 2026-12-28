@@ -35,7 +35,7 @@ internal static class MoveGame
         try
         {
             Directory.CreateDirectory(to);
-            var free = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(to)! : to).AvailableFreeSpace;
+            var free = HostPlatform.FreeRoom(to);
             if (free < total + (50L << 20)) throw new InvalidOperationException(TrF($"There is not enough room: the game needs {total >> 20} MB, and {free >> 20} MB are free there."));
             foreach (var folder in Folders(new DirectoryInfo(from))) Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, folder.FullName)));
             long done = 0;

@@ -9,9 +9,20 @@
  * start over, for whatever reason, gets no more hurry. And while the screen is dark for a map to load, the game goes on with its next
  * step as soon as there is something to do.
  *
+ * All of that makes the pictures in which a file comes twice as much work as others, many in a row. A computer that is only just fast
+ * enough then falls behind and the music stops, after every fight. So as long as less than half of the sound's reserve is there, the
+ * drive and the steps keep their own time.
+ *
  * Quick transitions: the fades at a door and around the menu take half as many steps, and at a door the game does not wait for
- * the music to fade out over 16 steps. Fades that belong to a scene, a battle or an inn keep their time. */
+ * the music to fade out over 16 steps. Fades that belong to a scene, a battle or an inn keep their time.
+ *
+ * Music and speech from the disc: many of them lie side by side, and the game tells the drive which channel it wants just before.
+ * When a file has only just ended, the drive is still coming to rest, which takes it five pictures. If its answer to that comes
+ * right after the wish for a channel, the game takes it for the answer to the wish and sends the next command, and the wish is
+ * lost: the first ride through the desert was silent. So before it starts to play, the channel is looked at and asked for again. */
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 
 #include "bof4_music.h"
 #include "bof4_options.h"
@@ -19,6 +30,8 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
+
+extern "C" int psx_audio_out_stats(double *fill_ms, double *target_ms, uint64_t *underruns, uint64_t *overflow_drops, double *correction, int *legacy, int *host_rate);      /* main.cpp of the toolkit */
 
 namespace {
 
@@ -37,6 +50,9 @@ constexpr uint32_t kFadesOut = 0x8018F5F8, kFadesIn = 0x8018F6C8, kFadesDown = 0
 constexpr uint32_t kDoors = 0x8018DE00, kDoorsEnd = 0x8018F474;        /* the game's modes: a map is there, a door, the menu and back */
 constexpr uint32_t kMusicOut = 0x8018DF6C, kAtDoor = 0x8018E1C0, kDoorSteps = 0x80116BD4;      /* the music of this map ends, over this many steps */
 
+constexpr uint32_t kStream = 0x8011CCD4, kStreamState = kStream + 1, kStreamWaits = kStream + 0x14, kStreamFile = kStream + 0x24, kStreamChannel = kStream + 0x25;
+constexpr uint32_t kStreamAsk = 0x8013CB80, kStreamPlay = 0x8013CE7C;  /* asks for the channel and moves the drive there; plays as soon as bit 1 of kStream is set */
+
 uint32_t s_careful = ~0u;                              /* the file that had to start over */
 
 bool s_fast, s_quick, s_door;                          /* s_door: the fade that runs belongs to a door or the menu */
@@ -53,6 +69,19 @@ bool fast(void) {
 
 /* A song the player chose from the jukebox is on its way: no wait for that either. */
 bool hurry(void) { return fast() || bof4_jukebox_waits(); }
+
+/* The computer is behind. Not for the test robot: it plays without a clock, and its runs have to be the same each time. */
+bool behind(void) {
+    static const bool looks = !bof4_started_with("--hidden-window") || std::getenv("BOF4_BREATHER");
+    static bool is = false;
+    double fill = 0, target = 0, correction;
+    uint64_t times, lost;
+    int old, rate;
+    if (!looks) return false;
+    psx_audio_out_stats(&fill, &target, &times, &lost, &correction, &old, &rate);
+    is = target > 0 && fill < target * (is ? 0.8 : 0.5);
+    return is;
+}
 
 int load(CPUState *cpu) {
     const uint32_t file = cpu->gpr[4] & 0xFFFF, from = cpu->gpr[31];
@@ -79,7 +108,7 @@ int sector(CPUState *) {
         head |= psx_mod_read_word(kHeads + 4 * i) == ~0u;
     }
     const bool ends = sounds && psx_mod_read_word(kPartLeft) <= 4 * 2048;
-    cdrom_set_speed(room > kRoom && !head && !ends && psx_mod_read_half(kFile) != s_careful ? 0 : 1);
+    cdrom_set_speed(room > kRoom && !head && !ends && psx_mod_read_half(kFile) != s_careful && !behind() ? 0 : 1);
     return 0;
 }
 
@@ -101,10 +130,25 @@ int music_out(CPUState *cpu) {
     return 0;
 }
 
+int play(CPUState *cpu) {
+    static int again = 0;
+    CDROMDebugState drive;
+    cdrom_debug_snapshot(&drive);
+    if (drive.filter_file == psx_mod_read_byte(kStreamFile) && drive.filter_channel == psx_mod_read_byte(kStreamChannel)) { again = 0; return 0; }
+    if (!(psx_mod_read_byte(kStream) & 2) || again == 3) return 0;
+    again++;
+    std::fprintf(stderr, "[bof4] music from the disc: channel %u of file %u was lost, asked for again\n", psx_mod_read_byte(kStreamChannel), psx_mod_read_byte(kStreamFile));
+    psx_mod_call_guest(cpu, kStreamAsk, cpu->gpr[31], 0, 0, 0, 0);
+    psx_mod_write_half(kStreamWaits, 0);
+    psx_mod_write_byte(kStreamState, 0);               /* waits until the drive is there, as the first time */
+    return 1;
+}
+
 struct Register {
     Register() {
         func_override_add("bof4.loading.load", kLoad, load, FO_CREDIT_SELF);
         func_override_add("bof4.loading.sector", kSector, sector, FO_CREDIT_SELF);
+        func_override_add("bof4.loading.play", kStreamPlay, play, FO_CREDIT_SELF);
         func_override_add("bof4.loading.fade", kFade, fade, FO_CREDIT_SELF);
         func_override_add("bof4.loading.fade_step", kFadeStep, fade_step, FO_CREDIT_SELF);
         func_override_add("bof4.loading.music", kMusicOut, music_out, FO_CREDIT_SELF);
@@ -129,6 +173,7 @@ int bof4_loading_blanks(void) {
     calm = now == was ? calm + 1 : 0;
     was = now;
     if (calm < 600) psx_mod_write_half(kIdle, 0);      /* steps without a new sector: at 300, which is 10 seconds as a rule, the game starts the file over. These steps are shorter */
+    if (behind()) return -1;
     const uint32_t first = psx_mod_read_byte(kFirst);
     return psx_mod_read_byte(kState) == READING && psx_mod_read_byte(kQueue + first) & 0x80 ? 1 : 0;       /* without any pause the drive gets no turn */
 }

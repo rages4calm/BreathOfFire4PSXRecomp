@@ -30,7 +30,7 @@ enum { kWorld = 0x805, kMist = 0x433, kLogo = 571, kTitle = 572 };        /* the
 enum Does { YES, BACK, ACT, MENU, DASH, TURN_LEFT, TURN_RIGHT };          /* places in kButtons */
 enum : uint32_t { A = 1, B = 2, X = 4, Y = 8, L = 16, R = 32, T_START = 64, T_SELECT = 128, UP = 256, RIGHT = 512, DOWN = 1024, LEFT = 2048, LEAD = 4096 };
 enum State { UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, IN_MENU = 3, BATTLE = 4, PANEL = 5, STATES = 6, WORLD = 7, TWO_GROUPS = 8, BIG_MAP = 9 };
-enum { CONTROLLER = 0x100, READY = 0x200, RUN_SHIFT = 10, REWIND = 0x1000, TAPS = 0x2000, STILL = 0x4000 };        /* RUN: 2 bits, 1 hold the button to run, 2 always runs; STILL: the game waits for the page of the buttons */
+enum { CONTROLLER = 0x100, READY = 0x200, RUN_SHIFT = 10, REWIND = 0x1000, TAPS = 0x2000, STILL = 0x4000, OFF = 0x8000 };        /* RUN: 2 bits, 1 hold the button to run, 2 always runs; STILL: the game waits for the page of the buttons */
 enum : uint16_t { P_R2 = 1 << 1, P_L1 = 1 << 2, P_R1 = 1 << 3, P_TRIANGLE = 1 << 4, P_CIRCLE = 1 << 5, P_CROSS = 1 << 6, P_SQUARE = 1 << 7, P_SELECT = 1 << 8,
                   P_START = 1 << 11, P_UP = 1 << 12, P_RIGHT = 1 << 13, P_DOWN = 1 << 14, P_LEFT = 1 << 15 };
 
@@ -89,6 +89,13 @@ int bof4_touch_below() { return s_below; }
 
 namespace {
 void press(uint32_t buttons) { s_tapped |= buttons; s_pressed = buttons; }
+/* The player wants no buttons on the screen at all. Asked for only when the game runs: before that nobody knows its folder. */
+bool off() {
+    static std::atomic<unsigned> seen{0};
+    static std::atomic<bool> none{false};
+    if (const unsigned now = bof4_options_generation; seen != now) { none = !std::strcmp(bof4_option_get("phone.touch"), "false"); seen = now; }
+    return none;
+}
 int state_word() {
     int s = s_state;
     const Uint64 seen = s_seen;                                                /* before the clock: the game may look in between */
@@ -103,7 +110,8 @@ int state_word() {
     const bool pad = false;
 #endif
     /* The settings menu needs the graphics chip. Where that does not start, the game is drawn without it, and still needs its buttons. */
-    return s | (pad ? CONTROLLER : 0) | (bof4_menu_is_ready() || seen ? READY : 0) | s_run << RUN_SHIFT | (psx_rewind_enabled() ? REWIND : 0) | (taps ? TAPS : 0)
+    const bool ready = bof4_menu_is_ready() || seen;
+    return s | (pad ? CONTROLLER : 0) | (ready ? READY : 0) | (ready && off() ? OFF : 0) | s_run << RUN_SHIFT | (psx_rewind_enabled() ? REWIND : 0) | (taps ? TAPS : 0)
            | (psx_host_pause_request_held() ? STILL : 0);
 }
 

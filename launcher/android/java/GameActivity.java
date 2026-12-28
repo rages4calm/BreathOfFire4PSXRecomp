@@ -205,7 +205,8 @@ public final class GameActivity extends SDLActivity {
         final InputDevice d = e.getDevice();
         final boolean pad = KeyEvent.isGamepadButton(e.getKeyCode()) ||
                 d != null && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK));
-        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && !pad && !mBrokenLibraries) {
+        // Some controllers send "back" for Select. One that has a Select of its own, as many handhelds, means Android's back.
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && (!pad || d != null && d.hasKeys(KeyEvent.KEYCODE_BUTTON_SELECT)[0]) && !mBrokenLibraries) {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) back();
             return true;
         }

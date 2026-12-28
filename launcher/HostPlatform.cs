@@ -29,8 +29,18 @@ public static class HostPlatform
     /// <summary>Rows only the player YAML needs, which a computer writes.</summary>
     private static readonly HashSet<string> DesktopRows = new() { GameAdapter.FolderId, ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId };
 
+    /// <summary>How much room is free where this folder is. Only Windows has a drive letter to ask by; elsewhere "/" is the system's own
+    /// small part, on a phone always full. When the system does not say, nobody is stopped.</summary>
+    public static long FreeRoom(string folder)
+    {
+        folder = Path.GetFullPath(folder);
+        while (!Directory.Exists(folder) && Path.GetDirectoryName(folder) is { Length: > 0 } above) folder = above;
+        try { return new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(folder)! : folder).AvailableFreeSpace; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return long.MaxValue; }
+    }
+
     public static bool Offers(LauncherTool tool) => !(Mobile && DesktopTools.Contains(tool.Id));
-    /// <summary>options.json marks a row with "phone": false.</summary>
+    /// <summary>options.json marks a row with "phone": false or "only".</summary>
     public static bool Offers(OptionDefinition row, GameOptions options) =>
-        !Mobile || !(DesktopRows.Contains(row.Id) || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false });
+        !Mobile ? options.Find(row.Id) is not { Computer: false } : !(DesktopRows.Contains(row.Id) || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false });
 }

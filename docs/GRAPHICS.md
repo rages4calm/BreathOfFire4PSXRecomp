@@ -11,7 +11,7 @@ Left the original, right all switches and the HD pictures.
 | **Sunlight and shadows** | Real shadows of houses, trees and people, darker corners | Windows, Linux |
 | **Living grass and water** | Blades of grass that stand up and bend in the wind, moving water, grain on sand and earth | Windows, Linux |
 | **Wind in the trees** | The treetops sway a little | Windows, Linux |
-| **New trees and plants** | Trees, bushes, ferns, grass and flowers made anew, leaf by leaf | Windows, Linux |
+| **New trees and plants** | Trees, bushes, ferns, grass and flowers made anew, leaf by leaf | Windows, Linux, Android |
 
 They go well with the [HD pictures](HD.md), which give people, monsters, houses and faces four times the detail.
 
@@ -27,9 +27,9 @@ They go well with the [HD pictures](HD.md), which give people, monsters, houses 
 
 ## New trees and plants
 
-They are made once on your own PC, like the HD pictures:
+They are made once on your own PC or phone:
 
-1. In the Companion, open the page **Picture** and press **Make the new plants**. It reads your disc, takes a minute or two and about half a gigabyte.
+1. In the Companion, open the page **Picture** and press **Make the new plants**. It reads your disc and takes about half a gigabyte. On a PC it is done in a minute or two, on a phone it takes longer.
 2. Turn **New trees and plants** on. Turned on while you play, they show from the next place you enter.
 
 The leaves and the bark are modelled for this port. Your own disc says where each plant is, how it is shaped and which colours it has, so a red maple forest stays red and a pine stays a pine. No plant of the game is in the download.
