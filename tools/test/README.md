@@ -24,3 +24,7 @@ Marks and save states hold game data. Keep them out of this repository.
 `start.py FOLDER DISC` starts the finished program from power-on the way a player does, hidden and silent: the opening has to play and a new
 game has to reach its first place, as it comes, wide, with fast text and with the disc's own pace. `--every 0` (1, 2 ...) goes through all
 options, eight at a time. Version 0.1.0 went out without this, and a new game stayed black.
+
+`renderers.py --disc DISC --work FOLDER STATE ...` is for changes to the picture: it plays on from saved states twice, drawn by the graphics
+card and by the exact renderer, and shows where they differ. The creature in the crater had wrong pictures up to version 0.2.0, and a robot
+had walked past it many times: a game that can be played through is not yet a picture somebody has looked at.
