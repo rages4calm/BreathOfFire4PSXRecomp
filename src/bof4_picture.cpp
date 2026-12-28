@@ -63,10 +63,45 @@ int widened(int side) {
 int more(void) { return psx_mod_draw_interpolation_active() ? 1 : 0; }
 
 struct Bof4Run { uint32_t tiles, where; };             /* a row of tiles, as the game lists it: the first one, how many and its place */
-std::vector<Bof4Run> s_more;                               /* those its list has no room for; made and used within one picture */
+std::vector<Bof4Run> s_more, s_beyond;                     /* those its list has no room for, and those beyond the edge of the map; made and used within one picture */
+
+/* The desert the sandflier crosses in the opening is a map of 20 by 20 tiles. The game lays it four times, two by two, and lets it move along
+ * below the ship. A picture as wide as three screens looks over the edge of that: there the same map goes on. Not where one looks
+ * at the horizon: the sky behind is made for the old edge. */
+constexpr uint32_t kMap = 0x8011C944, kTiles = kScratch + 0xDC, kShiftX = kScratch + 0xD4, kShiftZ = kScratch + 0xD8;
+constexpr int kDesert = 20, kFromAbove = 0x900;
+
+bool desert(void) {
+    const int map = psx_mod_read_half(kMap);
+    return (map == 0x817 || map == 0x81E) && psx_mod_widescreen_view_x_margin() > 0 && psx_mod_read_half(kCamera + 0x24) >= kFromAbove;
+}
+
+void beyond(int from, int to, int z) {
+    if (!desert()) return;
+    static unsigned picture = 0;
+    static int left, right, front, back;               /* where the four lie; the one at 0, 0 comes last */
+    if (picture != s_sent) picture = s_sent, left = front = 0, right = back = kDesert;
+    const int shift_x = half(kShiftX) >> 8, shift_z = half(kShiftZ) >> 8;
+    left = std::min(left, shift_x), right = std::max(right, shift_x + kDesert), front = std::min(front, shift_z), back = std::max(back, shift_z + kDesert);
+    if (shift_x || shift_z || z < -128 || z > 127) return;
+    const uint32_t tiles = psx_mod_read_word(kTiles), at = (uint32_t)((z + 10 * kDesert) % kDesert), first = tiles + psx_mod_read_word(tiles + 8);
+    if (psx_mod_read_half(tiles) != kDesert || psx_mod_read_half(tiles + 2) != kDesert ||
+        psx_mod_read_word(tiles + psx_mod_read_word(tiles + 4) + 4 * at) != (at * kDesert << 16 | kDesert << 8)) return;       /* a row: its first x, how many, the first of its tiles */
+    const auto lay = [&](int a, int b) {
+        for (a = std::max(a, -128), b = std::min(b, 127); a <= b;) {
+            const int x = (a + 10 * kDesert) % kDesert, n = std::min(b - a + 1, kDesert - x);
+            s_beyond.push_back({first + 16 * (at * kDesert + (uint32_t)x), (uint32_t)n | (uint32_t)(a & 0xFF) << 16 | (uint32_t)(z & 0xFF) << 24});
+            a += n;
+        }
+    };
+    if (z < front || z >= back) return lay(from, to);
+    lay(from, std::min(to, left - 1));
+    lay(std::max(from, right), to);
+}
 
 void row(CPUState *cpu, int from, int to, int z) {
     if (from > to) return;
+    beyond(from, to, z);
     if (psx_mod_read_half(kRuns) >= kMostRuns) {       /* the list is full: keep it here, and start again */
         for (uint32_t i = 0; i < kMostRuns; i++) s_more.push_back({psx_mod_read_word(kList + 8 * i), psx_mod_read_word(kList + 8 * i + 4)});
         psx_mod_write_half(kRuns, 0);
@@ -111,10 +146,10 @@ int turned(CPUState *cpu) {
 
 /* The rows of tiles in sight, nearest to the middle first, as the game does it. */
 int slanted(CPUState *cpu) {
-    s_more.clear();
+    s_more.clear(), s_beyond.clear();
     if (bof4_camera_turn() || bof4_camera_tilt()) return turned(cpu);
     if (psx_mod_widescreen_view_x_margin() <= 0 && !more()) return 0;
-    const int reach = half(kReach) + more(), side = widened(half(kSide)) + more(), x = half(kCentreX), z = half(kCentreZ);
+    const int reach = half(kReach) + more() + (desert() ? 3 : 0), side = widened(half(kSide)) + more(), x = half(kCentreX), z = half(kCentreZ);      /* the far corners of a very wide picture */
     const bool turned = psx_mod_read_byte(kView) & 2;
     for (int n = 0; n <= reach + side; n++) {
         const int i = nth(n);
@@ -125,7 +160,7 @@ int slanted(CPUState *cpu) {
 }
 
 int straight(CPUState *cpu) {
-    s_more.clear();
+    s_more.clear(), s_beyond.clear();
     if (bof4_camera_turn() || bof4_camera_tilt()) return turned(cpu);
     if (psx_mod_widescreen_view_x_margin() <= 0 && !more()) return 0;
     int reach = ((half(kReach) * 181 + 0x80) >> 8) + more(), side = ((widened(half(kSide)) * 181 + 0x80) >> 8) + more();
@@ -137,12 +172,14 @@ int straight(CPUState *cpu) {
 
 int draw_tiles(CPUState *cpu) {
     static bool within;
-    if (within || s_more.empty()) return 0;
+    if (within || (s_more.empty() && s_beyond.empty())) return 0;
     within = true;
     const uint32_t last = psx_mod_read_half(kRuns);
     std::vector<Bof4Run> runs(std::move(s_more));
     s_more.clear();
     for (uint32_t i = 0; i < last; i++) runs.push_back({psx_mod_read_word(kList + 8 * i), psx_mod_read_word(kList + 8 * i + 4)});
+    runs.insert(runs.end(), s_beyond.begin(), s_beyond.end());         /* last: the game draws no more than so many */
+    s_beyond.clear();
     for (size_t at = 0; at < runs.size(); at += kMostRuns) {
         const size_t n = std::min<size_t>(kMostRuns, runs.size() - at);
         for (size_t i = 0; i < n; i++) {

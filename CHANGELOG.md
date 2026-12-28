@@ -9,7 +9,7 @@ One update for everything players reported after 0.1.1: speed, sound, and the An
 - **Sound delay** on **Automatic** remembers what your computer needed. Before, it began anew at every start, and you heard the same gaps again.
 - **The first ride on the sandflier was silent** with **Loading** on Original. Other music from the disc could be lost in the same way.
 - **Loading** no longer loses pieces of a file now and then and has to wait for them again. One harbour went from 2.5 seconds of black to 1.
-- **Ultrawide:** in the first ride through the desert by day, the sky with the mountains broke off on the right at 32:9 and 48:9. Now it goes on all the way round.
+- **Ultrawide:** in the first ride through the desert by day, the sky with the mountains broke off on the right at 32:9 and 48:9. Now it goes on all the way round. At 48:9 the desert itself, seen from above in the same ride, ended inside the picture; now it goes on to the edges.
 - **The opening movie** no longer begins with a black blink.
 - **Android: Touch buttons Off** takes them away for good, for playing with a controller. The picture then takes no touch either.
 - **Android: Straight into the game** starts the game as soon as you open the app.
