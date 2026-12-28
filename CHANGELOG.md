@@ -2,6 +2,7 @@
 
 ## 0.2.1
 
+- **The creature in the crater, near the start of the game,** came with black and striped pictures ([#10](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/10)). It is invisible there and only bends what lies behind it, and now it does. This was wrong in every version so far, on every system.
 - **Android: a save state could come back with wrong pictures, and the Map page could stay black.** Some graphics drivers hand back more of the picture memory than they are asked for. We found it in an Android player for the computer (LDPlayer); whether phones do it too is not known. Quick saves are save states as well. **A save state that was already damaged stays damaged.** What you save in the game itself was never touched.
 - **Music and speech from the disc:** the fix for the silent first ride now sits in the part that plays the disc, for every scene and not only for that one.
 - **A Stop button** for work in the Companion that takes long: the HD pictures, the new trees and plants, and moving the game. The HD pictures and the plants go on from there the next time. Until now the only way was to close the Companion.

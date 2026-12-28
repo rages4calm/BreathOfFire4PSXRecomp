@@ -682,8 +682,44 @@ int poison(CPUState *cpu) {
     return 1;
 }
 
+/* What is see-through and bends what lies behind it: the game copies its outline out of the picture so far, to (512, 0), and paints it with that.
+ * The outline may begin left of the picture or above it. There video memory goes on at its other end, for a console; the toolkit stops
+ * at the edge and copies nothing more. So only what can be seen is copied, to where it would have come. */
+constexpr uint32_t kCopy = 0x8016E8D4;                 /* (packet, rectangle, to x, to y) */
+
+int copy(CPUState *cpu) {
+    for (uint32_t axis = 0; axis < 2; axis++) {
+        const uint32_t from = cpu->gpr[5] + 2 * axis;
+        const int before = -half(from), size = half(from + 4);
+        if (before <= 0 || size <= 0) continue;
+        const int cut = std::min(before, size);
+        psx_mod_write_half(from, 0);
+        psx_mod_write_half(from + 4, (uint16_t)(size - cut));      /* 0: the game's code then leaves the copy out */
+        cpu->gpr[6 + axis] += (uint32_t)cut;
+    }
+    return 0;
+}
+
+/* The creature in the crater. Beside the old picture there is nothing to paint it with, so the pieces out there are left out: what is behind shows. */
+constexpr int kCrater = 0x40D, kField = 2;
+
+void creature(uint32_t list) {
+    for (int i = 0; i < 20000; ++i) {
+        const uint32_t at = 0x80000000u | (list & 0xFFFFFC), tag = psx_mod_read_word(at);
+        if (tag >> 24 == 9 && (psx_mod_read_byte(at + 7) & 0xFD) == 0x2C && (psx_mod_read_half(at + 22) & 0x19F) == 0x108)
+            for (uint32_t corner = 0; corner < 4; corner++)
+                if (const int x = half(at + 8 + 8 * corner); x < 0 || x > 320) {
+                    psx_mod_write_word(at, tag & 0xFFFFFF);
+                    break;
+                }
+        if ((tag & 0xFFFFFF) == 0xFFFFFF) break;
+        list = tag;
+    }
+}
+
 struct Register {
     Register() {
+        func_override_add("bof4.picture.copy", kCopy, copy, FO_CREDIT_SELF);
         func_override_add("bof4.picture.backdrop", kAddPiece, add_piece, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.rim", kRim, rim, kRimIs, 4, FO_CREDIT_SELF);
         func_override_add_guarded("bof4.picture.panorama", kPanorama, panorama, kPanoramaIs, 4, FO_CREDIT_SELF);
@@ -770,6 +806,7 @@ void bof4_picture_send(uint32_t list) {
     if (++s_sent - s_drawn < 4 && (s_turning || psx_mod_read_half(kMode) == GOING)) s_drawn = s_sent - 1;      /* on the way to the next map */
     s_fight = psx_mod_read_half(kMode) == FIGHT && (s_fight || map_on_screen());
     const int margin = psx_mod_widescreen_view_x_margin();
+    if (margin > 0 && psx_mod_read_half(kMode) == kField && psx_mod_read_half(kMap) == kCrater) creature(list);
     s_sky.assign(1, {});
     if (margin > 0 || more()) {
         static uint32_t number = 0;
