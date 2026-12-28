@@ -22,6 +22,7 @@ remote control and reads the game's own memory, so it knows where it is and what
 | `eyes.py` | Watches the game move: walks about in every saved state and holds each picture against the one before and after it. Finds what flickers, tears or jerks, which no still picture shows |
 | `wide.py` | Plays the same steps in the original picture and in a wide one and compares the middle, which has to be the same. Finds what is missing, black or in the wrong place |
 | `spells.py` | Casts every great spell in a wide picture and finds what comes and goes at the sides |
+| `scenes.py` | Plays the story's scenes twice with the same buttons, drawn by the graphics card and by the exact renderer, and shows where the two pictures differ |
 | `sweep.py` | From every saved state: talks to everyone, takes every way out, and does it again with nearly every option switched on. Finds what freezes |
 | `auto_save.py` | Closes the game by its window and starts it again: is it the same moment, and does a changed memory card or a broken file start normally? |
 | `tour.py` | Visits every map of the disc and takes a picture, to see that a picture option works everywhere |
