@@ -114,13 +114,17 @@ def main():
         sign = ["-p:AndroidKeyStore=true", "-p:AndroidSigningKeyStore=" + os.environ["BOF4_KEYSTORE"], "-p:AndroidSigningKeyAlias=" + os.environ["BOF4_KEY_ALIAS"],
                 "-p:AndroidSigningStorePass=" + word, "-p:AndroidSigningKeyPass=" + word]
     out = APP / "bin/Release/net10.0-android/android-arm64/publish"
-    shutil.rmtree(out, ignore_errors=True)
+    for old in "bin/Release", "obj/Release":          # packed over an earlier one, the libraries' own small files are missing
+        shutil.rmtree(APP / old, ignore_errors=True)
     java = ["-p:JavaSdkDirectory=" + os.environ["JAVA_HOME"]] if os.environ.get("JAVA_HOME") else []
     subprocess.run(["dotnet", "publish", "Game.Companion.Android.csproj", "-c", "Release", "-r", "android-arm64", "--nologo", "-v", "quiet", "-m:4", f"-p:AndroidSdkDirectory={SDK}", *java,
                     "-p:SdlJava=" + (BUILD / "_deps/sdl3-src/android-project/app/src/main/java").as_posix(), *sign], cwd=APP, check=True,
                    env=dict(os.environ, AVALONIA_TELEMETRY_OPTOUT="1", MSBUILDDISABLENODEREUSE="1", DOTNET_CLI_USE_MSBUILD_SERVER="0"))
     apk = max(out.glob("*-Signed.apk"), key=lambda p: p.stat().st_mtime)
     check(apk)
+    with zipfile.ZipFile(apk) as z:
+        if not any(n.startswith("META-INF/services/") for n in z.namelist()):
+            raise SystemExit("the libraries' own small files are missing in the app")
     to = ROOT / "dist" / f"breathoffire4-{version}-android-arm64.apk"
     to.parent.mkdir(exist_ok=True)
     shutil.copy2(apk, to)
