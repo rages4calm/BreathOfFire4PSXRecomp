@@ -1,7 +1,9 @@
 # Changes in each version
 
-## Next version (not released yet)
+## 0.2.1
 
+- **Android: a save state could come back with wrong pictures, and the Map page could stay black.** Some graphics drivers hand back more of the picture memory than they are asked for. We found it in an Android player for the computer (LDPlayer); whether phones do it too is not known. Quick saves are save states as well. **A save state that was already damaged stays damaged.** What you save in the game itself was never touched.
+- **Music and speech from the disc:** the fix for the silent first ride now sits in the part that plays the disc, for every scene and not only for that one.
 - **A Stop button** for work in the Companion that takes long: the HD pictures, the new trees and plants, and moving the game. The HD pictures and the plants go on from there the next time. Until now the only way was to close the Companion.
 - **Android and Linux:** each page of the Companion opens at its top. It used to open as far down as the page before had been scrolled.
 
