@@ -36,7 +36,7 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 > | Device | What we know |
 > |---|---|
 > | **AYN Thor** (Snapdragon 8 Gen 2, Android 13) | A player has it running, at 4x |
-> | **Yours** | [Tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new/choose): its name, your 3D sharpness, and if it is smooth |
+> | **Yours** | [Tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml): its name, your 3D sharpness, and if it is smooth |
 >
 > **Choppy music usually means the phone cannot keep up.** The sound runs dry when the game falls behind. The settings below make it easier for the phone, so try those first.
 >
@@ -92,7 +92,7 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 | **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
 | **What was cut from the English version** | **Yes, built in** | Three switches on the page **Uncut** |
 | **Whole hacks** | **Yes** | Your own download, on **Hacks & languages**. Tried: Better Descriptions, Cancel Button is Circle, Identify |
-| **Fan translations** | **Yes** | Added the same way. Tried: the German one. With any other, please [tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues) how it went |
+| **Fan translations** | **Yes** | Added the same way. Tried: the German one. With any other, please [tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml) how it went |
 | **Randomizer, Archipelago** | **Yes, built in** | Their own pages. Nobody has played a whole seed or finished a room yet |
 | **RetroAchievements** | **Built in, Casual only** | No real unlock has been earned with it yet |
 | **Controllers** | **Should work** | Xbox, PlayStation and others: plug in and play, or change the buttons in the launcher. For an old or unusual USB joystick, the page **Controller** sets it up with you, button by button. Tried only with a simulated one so far |
@@ -435,10 +435,10 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **Is it finished?** No. This is the first public version. Everything on this page is in it, but no person has played it from start to finish.
 
-**I found a bug.** Thank you! Companion, **Tools**, **Problem report** writes a text file with the game's log and your settings and opens it. Then [open an issue](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new/choose), say
-where you were and paste it. Folder names, room and slot names are taken out, and nothing is ever sent by itself. **Please never attach disc files.**
+**I found a bug.** Thank you! Companion, **Tools**, **Problem report** writes a text file with the game's log and your settings and opens it. Then [open an issue](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=bug.yml) and
+put that file in. The form also asks for your version, your device and where you were: each of them is needed to find the fault. Folder names, room and slot names are taken out, and nothing is ever sent by itself. **Please never attach disc files.**
 
-**I have an idea.** [Open an issue](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new/choose) or say it on Discord.
+**I have an idea.** [Open an issue](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=idea.yml) or say it on Discord.
 
 **Is it free?** Yes, always. The toolkit's licence allows no paid downloads. If someone asks you for money for it, it is not from us.
 

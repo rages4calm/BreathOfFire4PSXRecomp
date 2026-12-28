@@ -1,7 +1,7 @@
 # Linux and Steam Deck
 
 The same game and the same Companion as on Windows. **It is new:** the programs are started on six distributions in our tests, without a disc. A first player had 0.1.0 running on a ROG Ally with SteamOS. How it does on a Steam Deck, nobody has told us yet.
-Please [say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues).
+Please [say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml).
 
 You need a 64-bit PC, a system with glibc 2.29 or newer (from about 2019 on) and OpenGL 3.3. Nothing else has to be installed; .NET is inside.
 

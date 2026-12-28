@@ -1,0 +1,27 @@
+name: A question
+description: How something works, or whether something is possible
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most questions are answered [on the front page](https://github.com/rages4calm/BreathOfFire4PSXRecomp#faq), such as which disc works, where saves are and how to add a translation.
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+      description: Say what you want to do, and what you have tried. For a hack or a translation, add its name and the page it is from.
+    validations: { required: true, min_length: 40 }
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, Steam Deck, Linux, Android, I have not installed it yet]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version of the game
+      description: The number at the bottom left of the Companion, or "none yet".
+      placeholder: "0.2.1"
+    validations: { required: true, min_length: 5 }

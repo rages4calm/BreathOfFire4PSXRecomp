@@ -1,23 +1,51 @@
 name: Something went wrong
-description: A crash, a wrong picture, a story step that does not go on, or a setting that does nothing
+description: A crash, a wrong picture or sound, slow play, a story step that does not go on, or a setting that does nothing
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for testing! **Please never attach disc files, a BIOS or a patched disc.**
+        Thank you for helping! **Every answer here is needed to find the fault**, so please fill in all of them. One report for each problem.
+
+        1. Update first: [the newest version](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest) may already have the fix.
+        2. Make a **problem report** right after it happens, before you play again: Companion, page **Tools**, **Problem report**.
+
+        **Never attach disc files, a BIOS or a patched disc.**
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - The game does not start, or the screen stays black or white
+        - It crashes or freezes
+        - The picture is wrong
+        - The sound or music is wrong
+        - It runs slowly or stutters
+        - The story does not go on, or something plays differently from the original
+        - Saves or save states
+        - Controller, keyboard or touch buttons
+        - A setting does nothing or does the wrong thing
+        - The Companion (launcher, updates, HD pictures, hacks and languages)
+        - Something else
+    validations: { required: true }
   - type: textarea
     id: what
     attributes:
-      label: What went wrong?
-      description: What did you do, what did you expect, and what happened? A screenshot helps a lot.
-    validations: { required: true }
-  - type: input
+      label: What goes wrong?
+      description: What do you see or hear, and what should happen instead? "It does not work" is not enough to find it.
+      placeholder: "After a fight is won, the victory music stutters for about two seconds. It should play without a break."
+    validations: { required: true, min_length: 40 }
+  - type: textarea
     id: where
     attributes:
-      label: Where were you in the game?
-      placeholder: "Synesta, just before the night at the inn"
-    validations: { required: true }
+      label: Where does it happen, and what did you do just before?
+      description: The place in the game, who is with you, and the steps that lead there. For the Companion, name the page and the button.
+      placeholder: |
+        Synesta, Ryu and Nina, just before the night at the inn.
+        1. Talk to the innkeeper
+        2. Choose to stay
+        3. The screen stays black
+    validations: { required: true, min_length: 25 }
   - type: dropdown
     id: again
     attributes:
@@ -25,26 +53,83 @@ body:
       options: [Every time, Sometimes, Only once, I have not tried]
     validations: { required: true }
   - type: dropdown
-    id: system
+    id: before
     attributes:
-      label: System
-      options: [Windows 11, Windows 10, Linux, Steam Deck, Android]
+      label: Did it work in an earlier version?
+      options:
+        - "Yes, it worked before (say below which version)"
+        - "No, it was the same in an earlier version"
+        - This is the first version I have played
+        - I do not know
     validations: { required: true }
   - type: input
     id: version
     attributes:
-      label: Version
-      description: At the bottom left of the Companion.
-      placeholder: "0.1.0"
+      label: Version of the game
+      description: The number at the bottom left of the Companion, also in the first line of the problem report. Please not "latest", that changes.
+      placeholder: "0.2.1"
+    validations: { required: true, min_length: 5 }
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, Steam Deck, Linux, Android]
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Your device
+      description: "**Android:** the name of the phone, tablet or handheld, and its Android version. **PC:** graphics card and processor. **Linux:** also which distribution."
+      placeholder: "AYN Thor, Android 13   or   GeForce RTX 3060, Ryzen 5 5600"
+    validations: { required: true, min_length: 8 }
+  - type: dropdown
+    id: extras
+    attributes:
+      label: What do you play with?
+      description: Choose all that are on.
+      multiple: true
+      options:
+        - None of these
+        - Widescreen
+        - Sharper 3D (2x or more)
+        - Smooth motion
+        - HD pictures, new trees and plants
+        - Sunlight and shadows, living grass and water
+        - A fan translation or a hack (name it below)
+        - Randomizer
+        - Archipelago
+        - RetroAchievements
+        - Cheats
+        - A music pack
+        - A controller (name it below)
     validations: { required: true }
   - type: textarea
     id: report
     attributes:
       label: Problem report
-      description: "Companion, page Tools, **Problem report**. Copy all of the text it opens and paste it here. It has the game's log and your settings; folder and room names are taken out. If the game crashed, make it before you play again."
-      render: text
+      description: |
+        Companion, page **Tools**, **Problem report**. **Drop the file `problem-report.txt` into this box** (it is in the folder `logs` beside the game). On Android, share the text to yourself and paste it here.
+        It holds the game's log and your settings. The names of your folders and rooms are taken out.
+        If you really cannot make one, write why.
+    validations: { required: true, min_length: 20 }
+  - type: textarea
+    id: picture
+    attributes:
+      label: Screenshot or video
+      description: If you can see the problem, please show it. Drop the picture or video into this box.
   - type: textarea
     id: more
     attributes:
       label: Anything else
-      description: A hack or translation you play with, a controller, a second screen...
+      description: The name of the hack, translation or controller, what you have tried already, whether it stops when you turn a setting off...
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: It happens in the [newest version](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest), or the newest version is what broke it.
+          required: true
+        - label: I looked through the [reports, closed ones too](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues?q=is%3Aissue), and it is not there yet.
+          required: true
+        - label: No disc files, BIOS or patched disc are attached.
+          required: true

@@ -1,0 +1,48 @@
+name: How it runs for me
+description: It works, or nearly. Tell us about your device, controller, translation or hack
+title: "How it runs: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This helps the next player who has the same one. If something is broken, please choose **Something went wrong** instead.
+  - type: dropdown
+    id: about
+    attributes:
+      label: What is it about?
+      multiple: true
+      options: [My phone or handheld, My PC, Steam Deck, Linux, A controller, A fan translation, A hack, RetroAchievements, Randomizer or Archipelago]
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Your device
+      description: "**Android:** its name and Android version. **PC:** graphics card and processor. **Linux:** also which distribution."
+      placeholder: "AYN Thor, Android 13"
+    validations: { required: true, min_length: 8 }
+  - type: input
+    id: version
+    attributes:
+      label: Version of the game
+      description: The number at the bottom left of the Companion.
+      placeholder: "0.2.1"
+    validations: { required: true, min_length: 5 }
+  - type: dropdown
+    id: sharpness
+    attributes:
+      label: 3D sharpness
+      options: [Original, 2x, 3x, 4x, 5x or 6x, 8x or more, Match the screen, I do not know]
+    validations: { required: true }
+  - type: dropdown
+    id: smooth
+    attributes:
+      label: How well does it run?
+      options: [Smooth everywhere, Smooth except in some places, Often choppy, Too slow to play]
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes:
+      label: How did it go?
+      description: How far you have played, which settings you use, and the name of the controller, translation or hack. If it is choppy, where?
+      placeholder: "Two hours, up to Kyria. 16:9 with smooth motion. The music stutters in fights only."
+    validations: { required: true, min_length: 40 }

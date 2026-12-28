@@ -1,10 +1,47 @@
 name: An idea
-description: Something you would like the game or the launcher to do
+description: Something you would like the game or the Companion to do
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        One idea for each report, please, so that each can be answered and ticked off. It may be there already: see [every setting](https://github.com/rages4calm/BreathOfFire4PSXRecomp/blob/main/docs/SETTINGS.md).
   - type: textarea
     id: idea
     attributes:
       label: What would you like?
-      description: And when would you use it?
+      description: What should it do, and where would you switch it on?
+      placeholder: "A setting that hides the touch buttons as long as a controller is connected."
+    validations: { required: true, min_length: 40 }
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it, and what do you do now instead?
+      placeholder: "I play with a controller on a handheld, and the buttons cover the picture."
+    validations: { required: true, min_length: 25 }
+  - type: dropdown
+    id: system
+    attributes:
+      label: For which system?
+      multiple: true
+      options: [All of them, Windows, Linux, Steam Deck, Android]
     validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version you play
+      description: The number at the bottom left of the Companion. It may have come since.
+      placeholder: "0.2.1"
+    validations: { required: true, min_length: 5 }
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: A picture, or another game or program that does it well.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I looked in the settings and through the [reports, closed ones too](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues?q=is%3Aissue), and it is not there yet.
+          required: true

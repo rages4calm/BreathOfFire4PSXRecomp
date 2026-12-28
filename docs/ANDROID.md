@@ -2,7 +2,7 @@
 
 The same game and the same Companion, as an app. You need your own **Breath of Fire IV (USA)** PlayStation disc as a file, as on Windows. Nothing of the game is included.
 
-**This app is new.** Players have it running on real devices, one of them an AYN Thor. Tell us how yours does: [say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues), with the name of the phone.
+**This app is new.** Players have it running on real devices, one of them an AYN Thor. Tell us how yours does: [say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml), with the name of the phone.
 
 1. Copy your disc to the phone or tablet: a `.chd`, or the big `.bin` file (Track 1).
 2. Download `breathoffire4-x.y.z-android-arm64.apk` there and open it. Android asks once to allow installing from your browser or file manager. It needs a 64-bit ARM device with Android 8 or newer and OpenGL ES 3.0.

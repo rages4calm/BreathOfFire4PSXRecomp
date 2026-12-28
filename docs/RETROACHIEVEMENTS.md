@@ -4,7 +4,7 @@ The game can earn the [Breath of Fire IV set on RetroAchievements](https://retro
 play, in **Casual** mode.
 
 **This is new, and nobody has earned a real achievement with it yet.** It was tested with a stand-in for the site. Please
-report what happens when you try it.
+[tell us what happens](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml) when you try it.
 
 ## What you need
 
