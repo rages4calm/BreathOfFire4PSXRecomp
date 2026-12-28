@@ -4,7 +4,7 @@
 
 One update for everything players reported after 0.1.1: speed, sound, and the Android app. Thank you for every report!
 
-- **Faster everywhere:** the game now needs about @@ less work from the processor, on Windows, Linux and Android. A robot first played the opening and 53 places from all over the game, and the compiler then made what the game does most the fastest. There is nothing to switch on, and picture and sound are exactly the same.
+- **Faster everywhere:** the game now needs almost a fifth less work from the processor, on Windows, Linux and Android. A robot first played the opening and 53 places from all over the game, and the compiler then made what the game does most the fastest. There is nothing to switch on, and picture and sound are exactly the same.
 - **Music that stops after a battle**, with **Loading** on Fast: on a computer that is only just fast enough, loading now holds back for a moment when the sound is about to run out.
 - **Sound delay** on **Automatic** remembers what your computer needed. Before, it began anew at every start, and you heard the same gaps again.
 - **The first ride on the sandflier was silent** with **Loading** on Original. Other music from the disc could be lost in the same way.
