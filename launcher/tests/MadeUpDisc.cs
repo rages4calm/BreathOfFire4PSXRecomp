@@ -43,19 +43,21 @@ static class MadeUpDisc
     }
 
     /// <summary>A disc with a program and one data file, each sector raw. <paramref name="shift"/> puts the data file that many sectors
-    /// further on, and the program's own list of places with it, as a disc builder does.</summary>
-    public static byte[] Game(int shift = 0, Action<byte[]>? program = null, Action<byte[]>? file = null)
+    /// further on, and the program's own list of places with it, as a disc builder does. <paramref name="longer"/> makes the data file
+    /// that many sectors longer, and the program lies one sector further on.</summary>
+    public static byte[] Game(int shift = 0, Action<byte[]>? program = null, Action<byte[]>? file = null, int longer = 0)
     {
-        const int Sectors = 40, Exe = 20, Size = 3 * 2048;
+        const int Sectors = 40, Size = 3 * 2048;
+        var Exe = longer > 0 ? 21 : 20;
         var data = new byte[Sectors][];
         for (var i = 0; i < Sectors; i++) data[i] = new byte[2048];
         var exe = new byte[Size];
         "PS-X EXE"u8.CopyTo(exe);
         BinaryPrimitives.WriteUInt32LittleEndian(exe.AsSpan(0x18), 0x80010000);
         for (var i = 2048; i < Size; i++) exe[i] = (byte)(i * 7);
-        BinaryPrimitives.WriteInt32LittleEndian(exe.AsSpan(3000), 25 + shift);
+        for (var i = 0; i < 3; i++) BinaryPrimitives.WriteInt32LittleEndian(exe.AsSpan(3000 + 4 * i), i == 0 ? 19 : i == 1 ? Exe : 25 + shift);
         program?.Invoke(exe);
-        var content = new byte[5 * 2048 - 100];
+        var content = new byte[(5 + longer) * 2048 - 100];
         for (var i = 0; i < content.Length; i++) content[i] = (byte)(i * 13 + i / 256);
         file?.Invoke(content);
         for (var i = 0; i < Size; i++) data[Exe + i / 2048][i % 2048] = exe[i];

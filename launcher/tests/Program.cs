@@ -343,6 +343,14 @@ try
         Check(await Prepare() == "" && Manifest().Contains("name = \"Four\"") && !Manifest().Contains("[[overlay]]"), "a patch inside a zip");
         controller.Commit(GameAdapter.AddId, On(MadeUpDisc.Write(Path.Combine(root, "Patched disc"), moved)));
         Check(await Prepare() == "" && Same(Manifest()) == Same(first), "a disc that is already patched");
+        // A translation with longer texts: the file no longer fits, so it goes along whole, and the program's list says where it belongs.
+        var grown = MadeUpDisc.Game(2, Change, Area, 3);
+        controller.Commit(GameAdapter.AddId, On(MadeUpDisc.Write(Path.Combine(root, "Longer disc"), grown)));
+        Check(await Prepare() == "" && Manifest().Contains("id = \"longer\"") && Manifest().Contains("id = \"bof4.longer\"") && !Manifest().Contains("[[overlay]]") && Manifest().Split("[[patch]]").Length == 2, "a disc with a longer file: " + Manifest());
+        var packed = File.ReadAllBytes(Path.Combine(Hacks.PackageFolder(folder, Now()), "longer.bin"));
+        Check(packed.AsSpan(0, 16).SequenceEqual("BOF4LONG\x1\0\0\0\x8\0\0\0"u8) && BitConverter.ToUInt32(packed, 16) == 0x80010000 + 3008 - 2048 && BitConverter.ToInt32(packed, 20) == 0
+            && Manifest().Contains($"size = {packed.Length}\nsha256 = \"{Convert.ToHexString(SHA256.HashData(packed)).ToLowerInvariant()}\""), "with its place in the list");
+        Check(packed.Length == 24 + 8 * 2336 && Enumerable.Range(0, 8).All(i => packed.AsSpan(24 + 2336 * i, 2336).SequenceEqual(grown.AsSpan((27 + i) * 2352 + 16, 2336))), "and all it holds");
 
         // Going back and forth
         controller.Commit(GameAdapter.PlayId, On(id));
@@ -438,6 +446,7 @@ try
             Check(why.Contains(says) && !ready.Ready && ready.Summary.Contains(says) && !Hacks.Made(second, Now()) && !Directory.Exists(Path.Combine(second, "mods", "making")), $"{name}: {why}");
         }
         await Bad("other.xdelta", MadeUpDisc.Delta(MadeUpDisc.Game(0, null, file => Array.Fill(file, (byte)9)), MadeUpDisc.Game(0, Change, file => Array.Fill(file, (byte)9))), "another version of the disc");
+        await Bad("no list.xdelta", MadeUpDisc.Delta(plain, MadeUpDisc.Game(2, exe => exe[3008] = 9, null, 3)), "without a place: BIN/AREA.EMI");
         await Bad("nothing.xdelta", MadeUpDisc.Delta(plain, plain), "changes nothing");
         var broken = MadeUpDisc.Delta(plain, changed);
         await Bad("cut.xdelta", broken[..(broken.Length / 2)], "damaged");

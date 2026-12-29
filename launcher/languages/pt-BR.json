@@ -553,7 +553,7 @@
   "The list of files on the changed disc is damaged.": "A lista de arquivos do disco modificado está danificada.",
   "The program on the changed disc is damaged.": "O programa do disco modificado está danificado.",
   "The changed disc is not the American version, which this game is made from.": "O disco modificado não é a versão americana, da qual este jogo é feito.",
-  "This hack rebuilds the disc in a way the game cannot follow yet.": "Este hack reconstrói o disco de um jeito que o jogo ainda não consegue acompanhar.",
+  "This hack rebuilds the disc in a way the game cannot follow yet. The first file without a place: {0}": "Este hack reconstrói o disco de um jeito que o jogo ainda não consegue acompanhar. O primeiro arquivo sem lugar: {0}",
   "This hack changes the size of the game's program, which the game cannot follow yet.": "Este hack muda o tamanho do programa do jogo, e isso o jogo ainda não consegue acompanhar.",
   "This changes nothing on your disc.": "Isto não muda nada no seu disco.",
   "Moves the game, your saves and settings (about 260 MB) to a folder you choose, for example on an SD card. The Companion then starts again from there and removes the old folder.": "Move o jogo, seus saves e configurações (cerca de 260 MB) para uma pasta que você escolher, por exemplo em um cartão SD. Depois, o Companion abre outra vez a partir dela e remove a pasta antiga.",

@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "bof4_files.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "cdrom.h"
@@ -77,6 +78,7 @@ bool behind(void) {
 }
 
 int load(CPUState *cpu) {
+    bof4_files_place();
     const uint32_t file = cpu->gpr[4] & 0xFFFF, from = cpu->gpr[31];
     s_careful = from == kFullQueue || from == kBadSector || from == kBadSounds ? file : ~0u;
     if (s_careful == file) {

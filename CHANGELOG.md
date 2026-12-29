@@ -1,5 +1,10 @@
 # Changes in each version
 
+## 0.2.2
+
+- **Fan translations that make the game's files longer** can be played now. The Companion refused them until now ("This hack rebuilds the disc in a way the game cannot follow yet"), as a player found with the French one ([#9](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/9)). The longer files now go behind the end of the disc, and the game is told where they are. Tried with a test disc on which 371 files are longer: every map loads with all its texts. **The French translation itself has not been tried here yet.** If you have it, please tell us how it goes.
+- If the Companion still has to refuse a hack, it names the file that is in the way.
+
 ## 0.2.1
 
 - **The creature in the crater, near the start of the game,** came with black and striped pictures ([#10](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/10)). It is invisible there and only bends what lies behind it, and now it does. This was wrong in every version so far, on every system.

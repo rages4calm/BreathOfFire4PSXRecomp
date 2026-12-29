@@ -146,7 +146,7 @@ public sealed partial class GameAdapter : IGameTexts
         "The list of files on the changed disc is damaged.",
         "The program on the changed disc is damaged.",
         "The changed disc is not the American version, which this game is made from.",
-        "This hack rebuilds the disc in a way the game cannot follow yet.",
+        "This hack rebuilds the disc in a way the game cannot follow yet. The first file without a place: {0}",
         "This hack changes the size of the game's program, which the game cannot follow yet.",
         "This changes nothing on your disc.",
         "Moves the game, your saves and settings (about 260 MB) to a folder you choose, for example on an SD card. The Companion then starts again from there and removes the old folder.",
