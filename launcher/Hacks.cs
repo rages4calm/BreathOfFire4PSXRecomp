@@ -158,10 +158,48 @@ public sealed class Hacks(string folder)
     // ---------------------------------------------------------------- what the game reads
 
     public static string PackageFolder(string game, string id) => Path.Combine(game, "mods", "installed", id, DiscChanges.PackageVersion);
-    public static bool Made(string game, string id) => File.Exists(Path.Combine(PackageFolder(game, id), "manifest.toml"));
+    private static string Manifest(string game, string id) => Path.Combine(PackageFolder(game, id), "manifest.toml");
+
+    /// <summary>The package is there and names this disc. The game takes a disc's check sum over the whole file, so a disc that is one file for
+    /// data and music has another one than the data track alone: <paramref name="whole"/> is that file.</summary>
+    public static bool Made(string game, string id, string? whole = null)
+    {
+        var path = Manifest(game, id);
+        if (!File.Exists(path)) return false;
+        if (whole is null) return true;
+        using var file = File.OpenRead(path);
+        var top = new byte[4096];                                    // the discs stand at the top, the one named last first
+        return Encoding.UTF8.GetString(top, 0, file.ReadAtLeast(top, top.Length, throwOnEndOfStream: false)).Contains(Mark(whole));
+    }
+
+    private static string Mark(string whole) { var file = new FileInfo(whole); return $"# one file: {file.Length} {file.LastWriteTimeUtc.Ticks}\n"; }
+
+    /// <summary>Writes the check sum of a disc in one file into a package that is there. What it changes is the same for every copy of the disc.</summary>
+    private static void NameDisc(string path, string whole, CancellationToken cancel)
+    {
+        var mark = Mark(whole);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using (var disc = new FileStream(whole, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan))
+        {
+            var block = new byte[1 << 20];
+            for (int n; (n = disc.Read(block)) > 0; hash.AppendData(block, 0, n)) cancel.ThrowIfCancellationRequested();
+        }
+        var text = File.ReadAllText(path);
+        var at = text.IndexOf("[[target]]", StringComparison.Ordinal);
+        if (at < 0) throw new InvalidDataException("The list of files on the changed disc is damaged.");
+        File.WriteAllText(path + ".new", text.Insert(at, $"{mark}[[target]]\ngame_id = \"SLUS-01324\"\ndisc_sha256 = \"{Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()}\"\n\n"), new UTF8Encoding(false));
+        File.Move(path + ".new", path, overwrite: true);
+    }
 
     /// <summary>Makes the package from the player's disc. Reads both whole, so it takes a moment.</summary>
-    public void Make(Entry entry, DiscImage disc, string game, string discSha256, IProgress<double>? progress, CancellationToken cancel)
+    /// <param name="whole">As for <see cref="Made"/>.</param>
+    public void Make(Entry entry, DiscImage disc, string game, string discSha256, string? whole, IProgress<double>? progress, CancellationToken cancel)
+    {
+        if (!Made(game, entry.Id)) Make(entry, disc, game, discSha256, progress, cancel);
+        if (!Made(game, entry.Id, whole)) NameDisc(Manifest(game, entry.Id), whole!, cancel);
+    }
+
+    private void Make(Entry entry, DiscImage disc, string game, string discSha256, IProgress<double>? progress, CancellationToken cancel)
     {
         var work = Path.Combine(game, "mods", "making");
         if (Directory.Exists(work)) Directory.Delete(work, recursive: true);

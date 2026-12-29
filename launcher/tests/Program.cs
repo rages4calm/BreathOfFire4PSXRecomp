@@ -450,6 +450,30 @@ try
         await Bad("nothing.xdelta", MadeUpDisc.Delta(plain, plain), "changes nothing");
         var broken = MadeUpDisc.Delta(plain, changed);
         await Bad("cut.xdelta", broken[..(broken.Length / 2)], "damaged");
+        // A disc in one file, data and music: the game takes the check sum of the whole file, so the package names that one as well. One
+        // that was made before gets it added, also when the patched disc it came from is gone.
+        var patched = MadeUpDisc.Write(Path.Combine(root, "Gone disc"), moved);
+        controller.Commit(GameAdapter.DiscId, On(cue));
+        controller.Commit(GameAdapter.AddId, On(patched));
+        Check(await Prepare() == "" && Manifest2().Split("[[target]]").Length == 2, "made with a disc in two files");
+        var made = Manifest2();
+        Directory.Delete(Path.GetDirectoryName(patched)!, recursive: true);
+        var both = plain.Concat(new byte[4 * 2352]).ToArray();
+        Directory.CreateDirectory(Path.Combine(root, "one-file"));
+        File.WriteAllBytes(Path.Combine(root, "one-file", "all.bin"), both);
+        var single = Path.Combine(root, "one-file", "all.cue");
+        File.WriteAllText(single, "FILE \"all.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:00:40\n");
+        controller.Commit(GameAdapter.DiscId, On(single));
+        await Prepare();                                             // the disc itself is looked at first
+        Check(await Prepare() == "" && adapter.CheckReady(profile, controller.Snapshot.Values).Ready && adapter.PendingCheck(profile, controller.Snapshot.Values) is null, "ready with the disc in one file");
+        Check(Manifest2().Replace(MadeUpTarget(both), "") == made && Manifest2().Split("[[target]]").Length == 3, "only the other check sum was added: " + Manifest2()[..900]);
+        controller.Commit(GameAdapter.DiscId, On(cue));
+        Check(adapter.CheckReady(profile, controller.Snapshot.Values).Ready, "and it still goes with two files");
+        controller.Commit(GameAdapter.DiscId, On(single));
+        controller.Commit(GameAdapter.AddId, On(Put("Fresh.ppf", MadeUpDisc.Ppf(plain, changed))));
+        Check(await Prepare() == "" && Manifest2().Contains(MadeUpTarget(both)) && Manifest2().Split("[[target]]").Length == 3, "made at once with the disc in one file");
+        string Manifest2() => File.ReadAllText(Path.Combine(Hacks.PackageFolder(second, Now()), "manifest.toml"));
+        string MadeUpTarget(byte[] disc) => $"# one file: {disc.Length} {File.GetLastWriteTimeUtc(Path.Combine(root, "one-file", "all.bin")).Ticks}\n[[target]]\ngame_id = \"SLUS-01324\"\ndisc_sha256 = \"{Convert.ToHexString(SHA256.HashData(disc)).ToLowerInvariant()}\"\n\n";
         var chd = Path.Combine(root, "hack.chd");
         File.WriteAllBytes(chd, MadeUpDisc.Chd(plain.Length / 2352));
         controller.Commit(GameAdapter.DiscId, On(chd));

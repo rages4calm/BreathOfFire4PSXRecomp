@@ -43,6 +43,14 @@ public sealed class DiscCheck
     /// <summary>The data track at the start of a longer file: some copies hold the whole disc in one .bin, and nothing says so when its .cue is gone.</summary>
     private DiscTrack Cut(DiscTrack track) => track.Offset == 0 && !RightLength(track.Length) && sizes.Select(long.Parse).Where(size => size < track.Length).DefaultIfEmpty(0).Max() is > 0 and var size ? track with { Length = size } : track;
 
+    /// <summary>The disc's file when it holds more than the data track, as a disc in one .bin does; null when it is only that track.</summary>
+    public string? Whole(string mount)
+    {
+        var disc = DiscImage.Open(mount);
+        if (disc.Chd is { } chd) return chd.Tracks.Count > 1 ? mount : null;
+        return disc.DataTrack is { } track && !RightLength(new FileInfo(track.FilePath).Length) ? track.FilePath : null;
+    }
+
     /// <summary>Quick: a whole track is never read here, only looked up.</summary>
     public Verdict Look(string? path)
     {

@@ -1,5 +1,9 @@
 # Changes in each version
 
+## 0.2.3
+
+- **Every hack and translation failed for players whose disc is one single `.bin` file.** The Companion prepared it, and then the game closed at once ("package does not target this game/image"). This was wrong in every version so far; a player found it with the French translation ([#9](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/9)). A disc in two `.bin` files always worked. What the Companion has already prepared is put right by itself, so nothing has to be added again.
+
 ## 0.2.2
 
 - **Fan translations that make the game's files longer** can be played now. The Companion refused them until now ("This hack rebuilds the disc in a way the game cannot follow yet"), as a player found with the French one ([#9](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/9)). The longer files now go behind the end of the disc, and the game is told where they are. Tried with a test disc on which 371 files are longer: every map loads with all its texts. **The French translation itself has not been tried here yet.** If you have it, please tell us how it goes.
