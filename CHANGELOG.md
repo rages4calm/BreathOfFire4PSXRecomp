@@ -1,6 +1,6 @@
 # Changes in each version
 
-## Next version
+## 0.2.5
 
 - **RecompLauncher opens the Breath of Fire IV Companion now**, not the game itself: every setting, the disc check, hacks and translations, and the problem report are there, the same as from GitHub. It uses the memory cards, save states and settings you already have in RecompLauncher, right where they are; nothing is moved or copied. The short list of settings in RecompLauncher itself is gone, so the two cannot undo each other. That copy is still updated by RecompLauncher.
 
