@@ -784,6 +784,56 @@ try
 
     }
 
+    // ---- a copy RecompLauncher installed: the program in one folder, what belongs to the player in another
+    {
+        var install = NewGame("rl-install");
+        Directory.CreateDirectory(Path.Combine(install, "archipelago")); File.WriteAllText(Path.Combine(install, "game.toml"), "[controller]\ndeadzone = 6000\n");
+        var disc = Path.Combine(root, "rl disc.cue"); File.WriteAllText(disc, "x");
+        var other = Path.Combine(root, "rl other.cue"); File.WriteAllText(other, "x");
+        var before = RecompLauncherHome.Install;
+        string Data(string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+        void State(string folder) { Directory.CreateDirectory(Path.Combine(folder, "saves", "openbios")); File.WriteAllText(Path.Combine(folder, "saves", "openbios", "state.pst"), "a state"); }
+        void As(string? data) { Environment.SetEnvironmentVariable("RECOMPLAUNCHER", data is null ? null : "1"); Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", data); }
+        try
+        {
+            RecompLauncherHome.Install = install;
+            var data = Data("rl-data");
+            File.WriteAllText(Path.Combine(data, "bof4.ini"), "[comfort]\ntext_speed = fast\n");
+            File.WriteAllText(Path.Combine(data, "settings.toml"), "settings_format = 2\n\n[audio]\nvolume = 55\n");
+            As(data); RecompLauncherHome.Disc = disc;
+            var adapter = new GameAdapter();
+            var values = adapter.ReadSettings(profile).Values;
+            Check(GameAdapter.SamePath(adapter.StartupFolder, data) && GameAdapter.SamePath(adapter.CurrentFolder(profile), data) && adapter.DataRoot.StartsWith(data), "RecompLauncher: the player's folder is the one it names");
+            Check(GameOptions.TextOf(values["audio.volume"]) == "55" && values[GameAdapter.DiscId].GetString() == disc, "with the settings and the disc the player already has there");
+            Check(GameAdapter.HoldsGame(data) && !File.Exists(Path.Combine(data, GameProcess.Marker)) && adapter.Definition.Options.All(row => row.Id != GameAdapter.FolderId), "the game is found beside the Companion, and nobody is asked for its folder");
+            Check(Math.Abs(NativeConfig.Deadzone(data) - 6000 / 32767.0) < 0.005 && ArchipelagoTools.WorldSource(data).StartsWith(install) && adapter.Sdl3SearchDirectories.Single() == install, "what the release ships is read there too");
+            var changed = values.Where(pair => pair.Key != GameAdapter.FolderId).ToDictionary(pair => pair.Key, pair => pair.Value); changed["audio.volume"] = On("80");
+            adapter.ApplySettings(profile, changed, adapter.ReadSettings(profile).Revision);
+            Check(File.ReadAllText(Path.Combine(data, "settings.toml")).Contains("volume = 80") && !File.Exists(Path.Combine(install, "settings.toml")) && !File.Exists(Path.Combine(install, "bof4.ini")), "a changed setting goes into the player's folder, nothing beside the program");
+            Check(!Directory.GetFiles(data, "settings.json", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains("rl disc")), "the disc from RecompLauncher is not saved, so another one chosen there counts");
+            changed[GameAdapter.DiscId] = OptionValue.From(other); adapter.ApplySettings(profile, changed, adapter.ReadSettings(profile).Revision);
+            Check(new GameAdapter().ReadSettings(profile).Values[GameAdapter.DiscId].GetString() == other, "a disc chosen in the Companion goes first");
+            File.Delete(other);
+            Check(new GameAdapter().ReadSettings(profile).Values[GameAdapter.DiscId].GetString() == disc, "until it is gone");
+
+            Check(RecompLauncherHome.Choose(data, install) == data, "no saves anywhere: RecompLauncher's folder");
+            var beside = NewGame("rl-beside"); State(beside);
+            Check(RecompLauncherHome.Choose(data, beside) is null, "saves only beside the program: they stay the ones in use");
+            var old = Path.Combine(Data("rl-old"), "breath-of-fire-4-recomp"); State(old);
+            Check(RecompLauncherHome.Choose(Path.GetDirectoryName(old)!, install) == old, "saves only in the old AppImage's folder: those");
+            State(data);
+            Check(RecompLauncherHome.Choose(data, beside) == data, "saves in RecompLauncher's folder go first");
+            var empty = Data("rl-empty"); Directory.CreateDirectory(Path.Combine(empty, "saves")); File.WriteAllBytes(Path.Combine(empty, "saves", "card1.mcd"), PlayStationMemoryCard.Blank().ToBytes());
+            File.WriteAllText(Path.Combine(empty, "saves", ".program-set.lock"), ""); File.WriteAllText(Path.Combine(empty, "saves", ".pst_bios_isolated"), "x");
+            Check(!RecompLauncherHome.HasSaves(empty) && RecompLauncherHome.Choose(empty, beside) is null, "what a first start leaves is no save");
+            File.WriteAllBytes(Path.Combine(empty, "saves", "card1.mcd"), CardWithSave());
+            Check(RecompLauncherHome.Choose(empty, beside) == empty, "a card with a save is one");
+            As(null);
+            Check(RecompLauncherHome.Folder is null && RecompLauncherHome.Shipped(data) == data, "every other copy: one folder, as always");
+        }
+        finally { As(null); RecompLauncherHome.Install = before; RecompLauncherHome.Disc = null; }
+    }
+
     // ---- the game an AppImage unpacked moves to another folder
     {
         var here = NewGame("move-from");

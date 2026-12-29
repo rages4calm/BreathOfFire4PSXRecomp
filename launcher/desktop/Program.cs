@@ -18,7 +18,10 @@ internal static class Program
         var rest = new List<string>();
         for (var i = 0; i < args.Length; i++)
             if (args[i] == "--game" && i + 1 < args.Length) game = args[++i];
+            else if (args[i] == "--disc" && i + 1 < args.Length) RecompLauncherHome.Disc = args[++i];     // the one chosen in RecompLauncher
             else rest.Add(args[i]);
+        // RecompLauncher's Big Picture mode would skip this window. It is what RecompLauncher is to open, there too.
+        if (RecompLauncherEnvironment.IsActive() && !rest.Contains(DirectPlay.Flag)) rest.Add("--launcher");
         args = rest.ToArray();
         if (DirectPlay.IsRequested(args) && DirectPlay.Run(new LauncherController(new GameAdapter(gameFolder: game)), Console.Error) is { } exitCode) { Environment.ExitCode = exitCode; return; }
         if (LanguageTemplate.IsRequested(args)) { Environment.ExitCode = LanguageTemplate.Run(new GameAdapter(gameFolder: game), args, Console.Error); return; }

@@ -20,7 +20,7 @@ cp "$image" "$work/game.AppImage"; chmod +x "$work/game.AppImage"
 ( cd "$work" && ./game.AppImage --appimage-extract >/dev/null ) && ok "the AppImage unpacks" || bad "the AppImage does not unpack"
 root="$work/squashfs-root"; [ -d "$root" ] || root="$work/AppDir"
 said="$(cd / && "$root/AppRun" --version)"
-[ "$said" = "Breath of Fire IV Recomp $version" ] && ok "RecompLauncher's way: the game says '$said'" || bad "the game says '$said'"
+[ "$said" = "Breath of Fire IV Recomp $version" ] && ok "unpacked: the game says '$said'" || bad "the game says '$said'"
 said="$(cd / && "$work/game.AppImage" --appimage-extract-and-run --version)"
 [ "$said" = "Breath of Fire IV Recomp $version" ] && ok "--appimage-extract-and-run starts the game" || bad "--appimage-extract-and-run says '$said'"
 
@@ -70,6 +70,12 @@ show() {   # name, program
   pkill -P $pid 2>/dev/null; kill $pid 2>/dev/null; wait $pid 2>/dev/null; pkill -f 'Breath of Fire IV Companion' 2>/dev/null; sleep 1
 }
 show zip "$folder/Breath of Fire IV Companion"
+# RecompLauncher's way: it opens the Companion too, right where it was unpacked, with the save that is in RecompLauncher's folder.
+data="$work/recompdata"; mkdir -p "$data/saves/openbios"; echo "a state" > "$data/saves/openbios/state_00000000_slot00.pst"
+printf '#!/bin/sh\nRECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="%s" RECOMPLAUNCHER_MODE=bigpicture exec "%s" --launcher --disc "%s"\n' "$data" "$root/AppRun" "$work/no disc.cue" > "$work/as-recomplauncher"; chmod +x "$work/as-recomplauncher"
+show recomplauncher "$work/as-recomplauncher"
+[ -d "$data/breath-of-fire-4" ] && [ ! -e "$data/breath-of-fire-4-recomp" ] && [ ! -e "$HOME/.local/share/breath-of-fire-4-recomp" ] && [ "$(cat "$data/saves/openbios/state_00000000_slot00.pst")" = "a state" ] \
+  && ok "it uses RecompLauncher's folder, makes no second copy of the game and leaves the save alone" || { bad "RecompLauncher's folder:"; find "$data" -maxdepth 2 | head -20 | sed 's/^/      /'; }
 APPIMAGE="$work/game.AppImage" show image "$root/AppRun"
 home="$work/Breath of Fire IV Recomp"; old="$HOME/.local/share/breath-of-fire-4-recomp"
 [ "$(cat "$home/VERSION" 2>/dev/null)" = "$version" ] && [ -x "$home/BreathOfFire4PSXRecomp" ] && ok "the AppImage put the game beside itself" || bad "no game in $home"

@@ -122,12 +122,14 @@ internal static class Program
             int Pages() => Said(" pages of plants.") is { } text ? int.Parse(text.Split(' ')[0]) : -1;
             Check(Find("tool-stop:plants.make") is { IsVisible: false }, "nothing runs, so there is nothing to stop");
             Press("tool-run:plants.make");
-            Check(Until(() => Pages() >= 8, 90) && Find("tool-stop:plants.make") is { IsVisible: true, IsEnabled: true }, "the plants are being made, and there is a Stop button");
+            // A part of the game is noted when all its pages are done, and the biggest go first.
+            int Kept() { try { return File.ReadAllLines(Path.Combine(game, "plants", "made.txt")).Length - 1; } catch (IOException) { return 0; } }
+            Check(Until(() => Pages() >= 8 && Kept() > 0, 90) && Find("tool-stop:plants.make") is { IsVisible: true, IsEnabled: true }, "the plants are being made, and there is a Stop button");
             Look("plants-stop");
             var clock = System.Diagnostics.Stopwatch.StartNew();
             Press("tool-stop:plants.make");
             Check(Until(() => Said("was cancelled.") is not null, 30), "Stop ends it");
-            var kept = File.ReadAllLines(Path.Combine(game, "plants", "made.txt")).Length - 1;
+            var kept = Kept();
             Console.WriteLine($"stopped after {clock.Elapsed.TotalSeconds:0.0} s, {kept} parts kept");
             Press("tool-run:plants.make");
             Check(kept > 0 && Until(() => Pages() >= 0, 30) && Pages() >= kept, "the next time it goes on from there");

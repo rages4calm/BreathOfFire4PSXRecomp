@@ -133,7 +133,7 @@ More in [docs/LINUX.md](docs/LINUX.md).
 
 **Android:** open `breathoffire4-x.y.z-android-arm64.apk` on the phone or tablet, and choose your disc in the app. [What to know first](#android), and more in [docs/ANDROID.md](docs/ANDROID.md).
 
-**RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with most of the settings. Add the unzipped folder there as a build of your own.
+**RecompLauncher:** it opens the same **Breath of Fire IV Companion**, with the disc, the saves and the settings you already have there. Updates come through RecompLauncher then, which can be later than here.
 
 ## The original and this, at the same spot
 

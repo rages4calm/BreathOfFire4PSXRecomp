@@ -27,7 +27,7 @@ public static class GameProcess
         if (string.IsNullOrEmpty(gameFolder)) return false;
         if (Pretend is { } pretend) return pretend(gameFolder);
         if (HostPlatform.Mobile) return HostPlatform.PackageGameRunning?.Invoke() == true;
-        return Runs(Name, Path.GetFullPath(Path.Combine(gameFolder, ExeName)));
+        return Runs(Name, Path.GetFullPath(Path.Combine(RecompLauncherHome.Shipped(gameFolder), ExeName)));
     }
 
     private static bool Runs(string program, string expected)

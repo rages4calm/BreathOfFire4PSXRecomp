@@ -1,5 +1,9 @@
 # Changes in each version
 
+## Next version
+
+- **RecompLauncher opens the Breath of Fire IV Companion now**, not the game itself: every setting, the disc check, hacks and translations, and the problem report are there, the same as from GitHub. It uses the memory cards, save states and settings you already have in RecompLauncher, right where they are; nothing is moved or copied. The short list of settings in RecompLauncher itself is gone, so the two cannot undo each other. That copy is still updated by RecompLauncher.
+
 ## 0.2.4
 
 - **The French translation (CRHack 1.0a) plays now, from the opening on.** With 0.2.3 the opening movie was a white picture with sound ([#9](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/9)). The French disc puts the team's logo in front of the movie and has no entry for the movie in its folders, so the game looked for it in the wrong place. This time it was tried here with the real translation: the whole opening with its sound, a new game up to where you walk, the menus, a battle, and every map with all its texts. The Companion prepares the translation again by itself after the update, if the patched disc is still where it was.

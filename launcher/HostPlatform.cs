@@ -40,7 +40,7 @@ public static class HostPlatform
     }
 
     public static bool Offers(LauncherTool tool) => !(Mobile && DesktopTools.Contains(tool.Id));
-    /// <summary>options.json marks a row with "phone": false or "only".</summary>
+    /// <summary>options.json marks a row with "phone": false or "only". Where the game is, RecompLauncher says in its copies.</summary>
     public static bool Offers(OptionDefinition row, GameOptions options) =>
-        !Mobile ? options.Find(row.Id) is not { Computer: false } : !(DesktopRows.Contains(row.Id) || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false });
+        !Mobile ? options.Find(row.Id) is not { Computer: false } && !(row.Id == GameAdapter.FolderId && RecompLauncherHome.Folder is not null) : !(DesktopRows.Contains(row.Id) || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false });
 }
