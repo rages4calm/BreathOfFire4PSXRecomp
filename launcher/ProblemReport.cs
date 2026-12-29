@@ -77,6 +77,7 @@ public static class ProblemReport
         Add("How the last run ended", Path.Combine(gameFolder, "psx_last_run_report.json"));
         if (HostPlatform.GameLog?.Invoke() is { Length: > 0 } log) text.Append($"\n--- System log ---\n{(log.Length > LogHead + LogTail ? log[..LogHead] + "\n[...]\n" + log[^LogTail..] : log)}\n");
         foreach (var name in new[] { "bof4.ini", "settings.toml" }) Add("Settings, " + name, Path.Combine(gameFolder, name));
+        if (Hacks.About(gameFolder).ToArray() is { Length: > 0 } hacks) text.Append($"\n--- Hacks and translations ---\n{string.Join('\n', hacks)}\n");
         return WithoutRoom(Anonymous(text.ToString(), gameFolder), gameFolder);
 
         void Add(string title, string file)

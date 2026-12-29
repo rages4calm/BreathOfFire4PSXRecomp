@@ -166,10 +166,31 @@ public sealed class Hacks(string folder)
     {
         var path = Manifest(game, id);
         if (!File.Exists(path)) return false;
-        if (whole is null) return true;
-        using var file = File.OpenRead(path);
-        var top = new byte[4096];                                    // the discs stand at the top, the one named last first
-        return Encoding.UTF8.GetString(top, 0, file.ReadAtLeast(top, top.Length, throwOnEndOfStream: false)).Contains(Mark(whole));
+        return whole is null || Top(path).Contains(Mark(whole));
+    }
+
+    /// <summary>What is in it and the discs it is for stand at the top.</summary>
+    private static string Top(string manifest)
+    {
+        using var file = File.OpenRead(manifest);
+        var top = new byte[16384];
+        return Encoding.UTF8.GetString(top, 0, file.ReadAtLeast(top, top.Length, throwOnEndOfStream: false));
+    }
+
+    /// <summary>Up to 0.2.3 a package could hold places of the changed disc. It is made again, as long as what it is made from is there.</summary>
+    public bool Outdated(string game, Entry entry) =>
+        Manifest(game, entry.Id) is var path && File.Exists(path) && File.Exists(entry.Disc ?? PatchFileOf(entry.Id)) && !Top(path).Contains(DiscChanges.About);
+
+    /// <summary>What the packages hold, in names of the disc's files and in numbers, for the problem report.</summary>
+    public static IEnumerable<string> About(string game)
+    {
+        var folder = Path.Combine(game, "mods", "installed");
+        if (!Directory.Exists(folder)) yield break;
+        foreach (var path in Directory.EnumerateDirectories(folder, "hack.*").Select(at => Manifest(game, Path.GetFileName(at))).Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).Take(3))
+        {
+            yield return Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(path)))!;
+            foreach (var line in Top(path).Split('\n').Where(line => line.StartsWith(DiscChanges.About, StringComparison.Ordinal))) yield return "  " + line[DiscChanges.About.Length..].TrimEnd();
+        }
     }
 
     private static string Mark(string whole) { var file = new FileInfo(whole); return $"# one file: {file.Length} {file.LastWriteTimeUtc.Ticks}\n"; }
@@ -195,7 +216,7 @@ public sealed class Hacks(string folder)
     /// <param name="whole">As for <see cref="Made"/>.</param>
     public void Make(Entry entry, DiscImage disc, string game, string discSha256, string? whole, IProgress<double>? progress, CancellationToken cancel)
     {
-        if (!Made(game, entry.Id)) Make(entry, disc, game, discSha256, progress, cancel);
+        if (!Made(game, entry.Id) || Outdated(game, entry)) Make(entry, disc, game, discSha256, progress, cancel);
         if (!Made(game, entry.Id, whole)) NameDisc(Manifest(game, entry.Id), whole!, cancel);
     }
 

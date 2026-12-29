@@ -44,8 +44,10 @@ static class MadeUpDisc
 
     /// <summary>A disc with a program and one data file, each sector raw. <paramref name="shift"/> puts the data file that many sectors
     /// further on, and the program's own list of places with it, as a disc builder does. <paramref name="longer"/> makes the data file
-    /// that many sectors longer, and the program lies one sector further on.</summary>
-    public static byte[] Game(int shift = 0, Action<byte[]>? program = null, Action<byte[]>? file = null, int longer = 0)
+    /// that many sectors longer, and the program lies one sector further on. The disc's folder puts the file <paramref name="folder"/>
+    /// sectors away from where it is, and says <paramref name="size"/> sectors more than it has: the game does not look there.
+    /// <paramref name="movie"/>: a movie of so many sectors behind the data file; the folder does not have it if <paramref name="hidden"/>.</summary>
+    public static byte[] Game(int shift = 0, Action<byte[]>? program = null, Action<byte[]>? file = null, int longer = 0, int folder = 0, int size = 0, int movie = 0, bool hidden = false)
     {
         const int Sectors = 40, Size = 3 * 2048;
         var Exe = longer > 0 ? 21 : 20;
@@ -56,9 +58,15 @@ static class MadeUpDisc
         BinaryPrimitives.WriteUInt32LittleEndian(exe.AsSpan(0x18), 0x80010000);
         for (var i = 2048; i < Size; i++) exe[i] = (byte)(i * 7);
         for (var i = 0; i < 3; i++) BinaryPrimitives.WriteInt32LittleEndian(exe.AsSpan(3000 + 4 * i), i == 0 ? 19 : i == 1 ? Exe : 25 + shift);
+        if (movie > 0) BinaryPrimitives.WriteInt32LittleEndian(exe.AsSpan(3012), 31 + shift);
         program?.Invoke(exe);
         var content = new byte[(5 + longer) * 2048 - 100];
         for (var i = 0; i < content.Length; i++) content[i] = (byte)(i * 13 + i / 256);
+        // Three parts, as the game's own files have them: how long the file is follows from that.
+        content.AsSpan(0, 64).Clear();
+        content[0] = 3;
+        "MATH_TBL"u8.CopyTo(content.AsSpan(8));
+        for (var i = 0; i < 3; i++) BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(16 + 16 * i), i < 2 ? 2000 : (2 + longer) * 2048 - 100);
         file?.Invoke(content);
         for (var i = 0; i < Size; i++) data[Exe + i / 2048][i % 2048] = exe[i];
         for (var i = 0; i < content.Length; i++) data[25 + shift + i / 2048][i % 2048] = content[i];
@@ -72,7 +80,8 @@ static class MadeUpDisc
         var at = 0;
         foreach (var record in new[] { root, Record("BIN", 17, 2048, 2), Record("SLUS_013.24;1", Exe, Size, 0), Record("SYSTEM.CNF;1", 19, boot.Length, 0) }) { record.CopyTo(data[18], at); at += record.Length; }
         root.CopyTo(data[17], 0);
-        Record("AREA.EMI;1", 25 + shift, content.Length, 0).CopyTo(data[17], root.Length);
+        Record("AREA.EMI;1", 25 + shift + folder, content.Length + 2048 * size, 0).CopyTo(data[17], root.Length);
+        if (movie > 0 && !hidden) Record("MOVIE.STR;1", 31 + shift, movie * 2048, 0).CopyTo(data[17], root.Length + Record("AREA.EMI;1", 0, 0, 0).Length);
         var raw = new byte[Sectors * 2352];
         for (var i = 0; i < Sectors; i++)
         {
@@ -80,6 +89,9 @@ static class MadeUpDisc
             raw[i * 2352 + 14] = (byte)i;              // every sector says where it is
             raw[i * 2352 + 15] = 2;
             data[i].CopyTo(raw, i * 2352 + 24);
+            var picture = i - 31 - shift;
+            if (picture < 0 || picture >= movie) continue;
+            new byte[] { 1, 1, 0x48, 0, 1, 1, 0x48, 0, 0x60, 1, 1, 0x80, (byte)(picture % 2), 0, 2, 0, (byte)(1 + picture / 2) }.CopyTo(raw, i * 2352 + 16);
         }
         return raw;
     }

@@ -74,7 +74,7 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 > | Language | How |
 > |---|---|
 > | **English** | American disc, SLUS-01324 |
-> | **Any other** | A fan translation you have, made for the American disc. The German one was tried on a computer |
+> | **Any other** | A fan translation you have, made for the American disc. The German and the French one were tried on a computer |
 > | European or Japanese disc | Not yet |
 >
 > The menus we added are in English. There is **no download with the game in it**, and please don't ask for one.
@@ -92,7 +92,7 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 | **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
 | **What was cut from the English version** | **Yes, built in** | Three switches on the page **Uncut** |
 | **Whole hacks** | **Yes** | Your own download, on **Hacks & languages**. Tried: Better Descriptions, Cancel Button is Circle, Identify |
-| **Fan translations** | **Yes** | Added the same way. Tried: the German one. With any other, please [tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml) how it went |
+| **Fan translations** | **Yes** | Added the same way. Tried: the German one and the French one (CRHack 1.0a). With any other, please [tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml) how it went |
 | **Randomizer, Archipelago** | **Yes, built in** | Their own pages. Nobody has played a whole seed or finished a room yet |
 | **RetroAchievements** | **Built in, Casual only** | No real unlock has been earned with it yet |
 | **Controllers** | **Should work** | Xbox, PlayStation and others: plug in and play, or change the buttons in the launcher. For an old or unusual USB joystick, the page **Controller** sets it up with you, button by button. Tried only with a simulated one so far |

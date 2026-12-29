@@ -1,5 +1,10 @@
 # Changes in each version
 
+## 0.2.4
+
+- **The French translation (CRHack 1.0a) plays now, from the opening on.** With 0.2.3 the opening movie was a white picture with sound ([#9](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/9)). The French disc puts the team's logo in front of the movie and has no entry for the movie in its folders, so the game looked for it in the wrong place. This time it was tried here with the real translation: the whole opening with its sound, a new game up to where you walk, the menus, a battle, and every map with all its texts. The Companion prepares the translation again by itself after the update, if the patched disc is still where it was.
+- **The problem report** now says what is in the hacks and translations the Companion has prepared: names of the disc's files and numbers, nothing from the game itself.
+
 ## 0.2.3
 
 - **Every hack and translation failed for players whose disc is one single `.bin` file.** The Companion prepared it, and then the game closed at once ("package does not target this game/image"). This was wrong in every version so far; a player found it with the French translation ([#9](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/9)). A disc in two `.bin` files always worked. What the Companion has already prepared is put right by itself, so nothing has to be added again.

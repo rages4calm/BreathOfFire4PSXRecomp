@@ -324,7 +324,7 @@ try
         var expected = $"offset = {27 * 2352}\n";
         Check(first.Contains(expected) && first.Contains($"offset = {29 * 2352}\n") && first.Split("[[overlay]]").Length == 3 && first.Split("[[patch]]").Length == 2 && first.Contains("address = 0x80010034") && first.Contains(Convert.ToHexString(SHA256.HashData(plain)).ToLowerInvariant()), "two sectors and one piece of the program: " + first);
         Check(!Directory.Exists(Path.Combine(folder, "mods", "making")), "nothing is left behind");
-        string Same(string text) => string.Join('\n', text.Split('\n').Where(line => !line.StartsWith("id = \"hack.") && !line.StartsWith("name = ")));
+        string Same(string text) => string.Join('\n', text.Split('\n').Where(line => !line.StartsWith(DiscChanges.About) && !line.StartsWith("id = \"hack.") && !line.StartsWith("name = ")));
         var id = Now();
         foreach (var (name, bytes) in new[] { ("two.xdelta", MadeUpDisc.Delta(plain, changed)), ("three.xdelta", MadeUpDisc.Delta(plain, moved)),
             ("one file.xdelta", MadeUpDisc.Delta(plain.Concat(new byte[4 * 2352]).ToArray(), changed.Concat(new byte[4 * 2352]).ToArray())) })
@@ -351,6 +351,53 @@ try
         Check(packed.AsSpan(0, 16).SequenceEqual("BOF4LONG\x1\0\0\0\x8\0\0\0"u8) && BitConverter.ToUInt32(packed, 16) == 0x80010000 + 3008 - 2048 && BitConverter.ToInt32(packed, 20) == 0
             && Manifest().Contains($"size = {packed.Length}\nsha256 = \"{Convert.ToHexString(SHA256.HashData(packed)).ToLowerInvariant()}\""), "with its place in the list");
         Check(packed.Length == 24 + 8 * 2336 && Enumerable.Range(0, 8).All(i => packed.AsSpan(24 + 2336 * i, 2336).SequenceEqual(grown.AsSpan((27 + i) * 2352 + 16, 2336))), "and all it holds");
+
+        // The game goes by the list in its program. What the disc's folders say can be wrong, and nobody would notice: the movie from another
+        // disc's place was a white screen with sound (issue 9).
+        string[] Rest() => Manifest().Split('\n').Where(line => line.Length > 0 && !line.StartsWith(DiscChanges.About) && !line.StartsWith("id = \"hack.") && !line.StartsWith("name = ")).ToArray();
+        async Task<string> Added(string name, byte[] disc) { controller.Commit(GameAdapter.AddId, On(MadeUpDisc.Write(Path.Combine(root, name), disc))); return await Prepare(); }
+        Check(ProblemReport.Text(folder, "0", null).Contains("  0 sectors, 1 pieces of the program, 1 longer files, 2 moved, 0 not where the folders say, 0 added\n"), "the problem report says what is in it: " + string.Join(" / ", Hacks.About(folder)));
+        var right = Rest();
+        Check(await Added("Longer, folder wrong", MadeUpDisc.Game(2, Change, Area, 3, folder: 5, size: -3)) == "" && Rest().SequenceEqual(right)
+            && File.ReadAllBytes(Path.Combine(Hacks.PackageFolder(folder, Now()), "longer.bin")).SequenceEqual(packed) && Manifest().Contains("BIN/AREA.EMI folder 32 list 27 taken 27"), "a longer file is taken from where the game reads it: " + Manifest());
+        Check(await Added("Longer, list wrong", MadeUpDisc.Game(2, exe => { Change(exe); exe[3008] = 9; }, Area, 3)) == "" && Rest().SequenceEqual(right), "or from where the folder says, if the list is wrong: " + Manifest());
+        Check(await Added("Moved", MadeUpDisc.Game(2, Change, Area)) == "", "a disc with moved files");
+        right = Rest();
+        Check(await Added("Moved, folder wrong", MadeUpDisc.Game(2, Change, Area, folder: 4)) == "" && Rest().SequenceEqual(right) && Manifest().Split("[[patch]]").Length == 2, "no place of the other disc is left in the program: " + Manifest());
+
+        // As the French translation makes its disc: the movie is in no folder, its team's logo comes before it so it is longer, and the
+        // program's list still says where the program itself was. Nothing of that may end up as a place on the player's own disc.
+        DiscChanges.Result Movie(string name, byte[] disc)
+        {
+            string at = Path.Combine(root, "Movie " + name), from = Path.Combine(root, "Movie own");
+            if (!Directory.Exists(from)) MadeUpDisc.Write(from, MadeUpDisc.Game(movie: 4));
+            MadeUpDisc.Write(at, disc);
+            using DiscFiles own = new(Path.Combine(from, "one.bin")), changed = new(Path.Combine(at, "one.bin"));
+            return DiscChanges.Write(own, changed, Path.Combine(at, "package"), "hack.movie", "Movie", "", "translation", new string('0', 64), null, default);
+        }
+        string Text(string name) => File.ReadAllText(Path.Combine(root, "Movie " + name, "package", "manifest.toml"));
+        var film = MadeUpDisc.Game(2, exe => exe[3004] = 20, Area, 1, movie: 6, hidden: true);
+        Check(Movie("longer", film) is { LongerFiles: 2, ProgramPieces: 0, Sectors: 0 } && !Text("longer").Contains("[[patch]]") && Text("longer").Contains("BIN/MOVIE.STR folder 0 list 33 taken 33"), "a longer movie that is in no folder: " + Text("longer"));
+        packed = File.ReadAllBytes(Path.Combine(root, "Movie longer", "package", "longer.bin"));
+        Check(packed.Length == 32 + 12 * 2336 && BitConverter.ToUInt32(packed, 24) == 0x80010000 + 3012 - 2048 && BitConverter.ToInt32(packed, 28) == 6
+            && Enumerable.Range(0, 6).All(i => packed.AsSpan(32 + 2336 * (6 + i), 2336).SequenceEqual(film.AsSpan((33 + i) * 2352 + 16, 2336))), "goes along whole");
+        film = MadeUpDisc.Game(1, null, Area, movie: 4, hidden: true);
+        film[34 * 2352 + 100] ^= 1;
+        Check(Movie("moved", film) is { LongerFiles: 0, ProgramPieces: 0 } && Text("moved").Contains($"offset = {33 * 2352}"), "one of the same length goes back to its place: " + Text("moved"));
+        film = MadeUpDisc.Game(1, null, Area, movie: 3);
+        Check(Movie("shorter", film) is { LongerFiles: 0, ProgramPieces: 0 }, "a shorter one too: " + Text("shorter"));
+
+        // A package from 0.2.2 may still have such places in it: it is made again, if what it came from is there.
+        var from = Path.Combine(root, "Longer again");
+        Check(await Added("Longer again", MadeUpDisc.Game(2, Change, Area, 3)) == "", "a disc with a longer file once more");
+        var (now, old) = (Manifest(), string.Join('\n', Manifest().Split('\n').Where(line => !line.StartsWith(DiscChanges.About))) + "\n[[patch]]\n");
+        var manifest = Path.Combine(Hacks.PackageFolder(folder, Now()), "manifest.toml");
+        File.WriteAllText(manifest, old);
+        Check(adapter.PendingCheck(profile, controller.Snapshot.Values) is not null && !adapter.CheckReady(profile, controller.Snapshot.Values).Ready, "an older one waits to be made again");
+        Check(await Prepare() == "" && Manifest() == now && adapter.CheckReady(profile, controller.Snapshot.Values).Ready, "and is");
+        File.WriteAllText(manifest, old);
+        Directory.Delete(from, recursive: true);
+        Check(adapter.PendingCheck(profile, controller.Snapshot.Values) is null && adapter.CheckReady(profile, controller.Snapshot.Values).Ready, "it stays as it is when the changed disc is gone");
 
         // Going back and forth
         controller.Commit(GameAdapter.PlayId, On(id));
@@ -446,7 +493,7 @@ try
             Check(why.Contains(says) && !ready.Ready && ready.Summary.Contains(says) && !Hacks.Made(second, Now()) && !Directory.Exists(Path.Combine(second, "mods", "making")), $"{name}: {why}");
         }
         await Bad("other.xdelta", MadeUpDisc.Delta(MadeUpDisc.Game(0, null, file => Array.Fill(file, (byte)9)), MadeUpDisc.Game(0, Change, file => Array.Fill(file, (byte)9))), "another version of the disc");
-        await Bad("no list.xdelta", MadeUpDisc.Delta(plain, MadeUpDisc.Game(2, exe => exe[3008] = 9, null, 3)), "without a place: BIN/AREA.EMI");
+        await Bad("no place.xdelta", MadeUpDisc.Delta(plain, MadeUpDisc.Game(2, exe => exe[3008] = 9, null, 3, folder: 1)), "without a place: BIN/AREA.EMI");
         await Bad("nothing.xdelta", MadeUpDisc.Delta(plain, plain), "changes nothing");
         var broken = MadeUpDisc.Delta(plain, changed);
         await Bad("cut.xdelta", broken[..(broken.Length / 2)], "damaged");

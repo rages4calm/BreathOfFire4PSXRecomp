@@ -9,6 +9,9 @@ using System.Text;
 /// the files are then compared by name and put back where the player's disc has them, and the list of places in the
 /// program that only follows the move is left as it was. A file that no longer fits in its old place, as a translation with
 /// longer texts makes them, goes whole into a file of its own: the game puts it behind the end of the disc (src/bof4_files.cpp).
+/// Where the changed disc has a file is what the list in its program says, for that is where the game reads it. The disc's own
+/// folders can say something else; nobody notices that on a PlayStation. The movie read from a place meant for another disc is a
+/// white screen with sound (issue 9): the French translation leaves the movie out of the folders and puts its team's logo before it.
 /// </summary>
 public static class DiscChanges
 {
@@ -74,6 +77,31 @@ public static class DiscChanges
         if (!after.ContainsKey(Program)) throw new InvalidDataException("The changed disc is not the American version, which this game is made from.");
         InvalidDataException NoPlace(string file) => new($"This hack rebuilds the disc in a way the game cannot follow yet. The first file without a place: {file}");
         var places = before.Values.Select(file => file.Sector).Order().ToArray();
+        byte[] mine = ReadFile(own, before[Program]), theirs = ReadFile(changed, after[Program]);
+        if (theirs.Length != mine.Length) throw new InvalidDataException("This hack changes the size of the game's program, which the game cannot follow yet.");
+        var list = List(mine, places);
+        var folders = after.ToDictionary(file => file.Key, file => file.Value.Sector, StringComparer.Ordinal);
+        var elsewhere = new List<string>();
+        var streams = new List<string>();
+        if (list >= 0)
+            foreach (var (path, (sector, size)) in before.ToArray())
+            {
+                if (path == Program) continue;
+                var listed = BinaryPrimitives.ReadInt32LittleEndian(theirs.AsSpan(list + 4 * Array.IndexOf(places, sector)));
+                var there = after.TryGetValue(path, out var told);
+                var place = listed;
+                var length = Length(own, sector, changed, listed);
+                if (length is null && there) length = Length(own, sector, changed, place = told.Sector);
+                if (length < 0) continue;                                            // nothing to tell it by, and the game has no use for it
+                if (there && told.Sector != listed || !there) elsewhere.Add($"{path} folder {(there ? told.Sector : 0)} list {listed} taken {(length is null ? 0 : place)}");
+                if (length == 0) { after[path] = (place, 0); streams.Add(path); }
+                else if (length is { } known) after[path] = (place, there && told.Sector == place && Sectors(told.Size) <= Sectors(size) ? Math.Max(known, told.Size) : known);
+                else if (there && told.Sector != sector) throw NoPlace(path);
+            }
+        // Sounds and movies go on until something else begins: a translation can put a picture show of its own in front of the movie,
+        // and not every disc builder counts the length alike.
+        var starts = after.Values.Select(file => (long)file.Sector).Append(changed.Length / Raw).Order().ToArray();
+        foreach (var path in streams) after[path] = (after[path].Sector, StreamSectors(changed, after[path].Sector, starts.First(start => start > after[path].Sector)) * Data);
         foreach (var path in before.Keys.Where(path => !after.ContainsKey(path)).ToArray()) before.Remove(path);         // left out there, kept here
         var added = after.Keys.Where(path => !before.ContainsKey(path)).ToArray();
         var longer = before.Keys.Where(path => Sectors(after[path].Size) > Sectors(before[path].Size)).ToList();
@@ -95,29 +123,21 @@ public static class DiscChanges
             sectors[here] = kept;
         }
         var program = before[Program];
-        var moved = new Dictionary<uint, uint>();
+        Dictionary<uint, uint> moved = new(), other = new();                       // from the own disc's sector to where the list and the folders have it now
         if (byFile)
         {
             long all = before.Values.Sum(file => (long)Sectors(file.Size)), done = 0;
-            var starts = after.Values.Select(file => file.Sector).Append((int)(changed.Length / Raw)).Order().ToArray();
             foreach (var (path, (sector, size)) in before)
             {
-                var other = after[path];
-                if (sector != other.Sector) moved[(uint)sector] = (uint)other.Sector;
+                var there = after[path];
+                if (sector != there.Sector) moved[(uint)sector] = (uint)there.Sector;
+                if (folders.TryGetValue(path, out var old)) other[(uint)sector] = (uint)old;
                 if (path == Program) continue;
-                var count = Sectors(other.Size);
-                if (count > Sectors(size))
-                {
-                    own.Read((long)sector * Raw, a);
-                    if ((a[18] & Stream) == 0) continue;                             // a longer file of plain data: below
-                    // Sound and movies hold more in a sector, and some disc builders count that in.
-                    if (other.Size != (long)Sectors(size) * 2336 || starts.First(start => start > other.Sector) - other.Sector < Sectors(size)) throw NoPlace(path);
-                    longer.Remove(path);
-                    count = Sectors(size);
-                }
+                var count = Sectors(there.Size);
+                if (count > Sectors(size)) continue;                                 // a longer file: below
                 for (var i = 0; i < count; i++)
                 {
-                    Compare(sector + i, other.Sector + i);
+                    Compare(sector + i, there.Sector + i);
                     if ((++done & 1023) == 0) progress?.Report((double)done / all);
                 }
             }
@@ -132,14 +152,14 @@ public static class DiscChanges
             }
         }
 
-        byte[] mine = ReadFile(own, program), theirs = ReadFile(changed, after[Program]);
-        if (theirs.Length != mine.Length) throw new InvalidDataException("This hack changes the size of the game's program, which the game cannot follow yet.");
         var load = BinaryPrimitives.ReadUInt32LittleEndian(mine.AsSpan(0x18));
         var pieces = new List<(int At, int Length)>();
         for (var i = Head; i + 4 <= mine.Length; i += 4)
         {
             uint x = BinaryPrimitives.ReadUInt32LittleEndian(mine.AsSpan(i)), y = BinaryPrimitives.ReadUInt32LittleEndian(theirs.AsSpan(i));
-            if (x == y || moved.TryGetValue(x, out var place) && place == y) continue;
+            // The list, and behind it where the music track begins: that is about the changed disc, and the game reads the player's own.
+            if (byFile && list >= 0 && i >= list && i < list + 4 * places.Length + 4) continue;
+            if (x == y || moved.TryGetValue(x, out var place) && (place == y || other.TryGetValue(x, out var old) && old == y)) continue;
             if (pieces.Count > 0 && pieces[^1].At + pieces[^1].Length == i && pieces[^1].Length < 4096) pieces[^1] = (pieces[^1].At, pieces[^1].Length + 4);
             else pieces.Add((i, 4));
         }
@@ -151,6 +171,12 @@ public static class DiscChanges
         var text = new StringBuilder();
         void Line(FormattableString line) => text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
         Line($"# Made by the launcher from the player's own patch and disc. It holds only what the patch changes.");
+        // For the problem report: names and numbers only.
+        Line($"{About}{sectors.Count} sectors, {pieces.Count} pieces of the program, {longer.Count} longer files, {(byFile ? moved.Count : 0)} moved, {elsewhere.Count} not where the folders say, {added.Length} added");
+        foreach (var said in elsewhere.OrderBy(said => !said.Contains(".STR ")).Take(12)) Line($"{About}{said}");
+        foreach (var path in before.Keys.Where(path => path.EndsWith(".STR", StringComparison.Ordinal))) Line($"{About}{path} {before[path].Sector} {before[path].Size}, there {after[path].Sector} {after[path].Size}, folder {folders.GetValueOrDefault(path)}, {sectors.Keys.Count(at => at >= before[path].Sector && at < before[path].Sector + Sectors(before[path].Size))} sectors differ");
+        Line($"{About}changed: {string.Join(", ", before.Where(file => file.Key.Contains("SYSTEM/")).Select(file => (file.Key, Count: sectors.Keys.Count(at => at >= file.Value.Sector && at < file.Value.Sector + Sectors(file.Value.Size)))).Where(file => file.Count > 0 || longer.Contains(file.Key)).Select(file => file.Key[(file.Key.LastIndexOf('/') + 1)..] + (longer.Contains(file.Key) ? " longer" : $" {file.Count}")).Take(60))}");
+        Line($"{About}program: {string.Join(" ", pieces.Take(80).Select(piece => $"{load + (uint)(piece.At - Head):X8}+{piece.Length}"))}");
         Line($"format_version = 11\nid = \"{id}\"\nversion = \"{PackageVersion}\"\nname = {Quote(name)}\nauthor = {Quote(author)}\ndescription = \"{kind}\"\nlicense = \"See the hack's own notes\"\nresolver = \"declarative\"\n");
         Line($"[[target]]\ngame_id = \"SLUS-01324\"\ndisc_sha256 = \"{discSha256}\"\n");
         Line($"[[feature]]\nid = \"{Feature}\"\nname = {Quote(name)}\ndescription = \"{kind}\"\ndefault_enabled = false");
@@ -158,11 +184,10 @@ public static class DiscChanges
             Line($"\n[[patch]]\nfeature = \"{Feature}\"\ntarget = \"main_exe\"\naddress = 0x{load + (uint)(at - Head):X8}\nexpected = \"{Hex(mine, at, length)}\"\nreplace = \"{Hex(theirs, at, length)}\"");
         if (longer.Count > 0)
         {
-            var list = List(mine, places);
             var (size, hash) = WriteLonger(Path.Combine(folder, "longer.bin"), path =>
             {
                 var place = list < 0 ? -1 : list + 4 * Array.IndexOf(places, before[path].Sector);
-                if (place < 0 || BinaryPrimitives.ReadInt32LittleEndian(theirs.AsSpan(place)) != after[path].Sector) throw NoPlace(path);
+                if (place < 0) throw NoPlace(path);
                 return load + (uint)(place - Head);
             });
             Line($"\n[[resource]]\nfeature = \"{Feature}\"\nid = \"longer\"\nlabel = \"Longer files\"\nformat = \"file\"\nhidden = true\nrequired = true\ndefault = \"longer.bin\"\nsize = {size}\nsha256 = \"{hash}\"");
@@ -187,16 +212,25 @@ public static class DiscChanges
         // its first; then the sectors, without the 16 bytes that say where they were.
         (long Size, string Hash) WriteLonger(string to, Func<string, uint> place)
         {
-            var head = new byte[16 + 8 * longer.Count];
-            "BOF4LONG"u8.CopyTo(head);
+            var entries = new List<(uint Place, int First)>();
             var count = 0;
-            for (var i = 0; i < longer.Count; i++)
+            foreach (var path in longer)
             {
-                BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(16 + 8 * i), place(longer[i]));
-                BinaryPrimitives.WriteInt32LittleEndian(head.AsSpan(20 + 8 * i), count);
-                if ((count += Sectors(after[longer[i]].Size)) > MostLonger) throw NoPlace(longer[i]);
+                var entry = place(path);
+                entries.Add((entry, count));
+                // Behind the list the program keeps the places of the two sound files a second time.
+                for (var i = list + 4 * places.Length + 4; i < list + 4 * places.Length + 12 && i + 4 <= mine.Length; i += 4)
+                    if (BinaryPrimitives.ReadInt32LittleEndian(mine.AsSpan(i)) == before[path].Sector) entries.Add((load + (uint)(i - Head), count));
+                if ((count += Sectors(after[path].Size)) > MostLonger) throw NoPlace(path);
             }
-            BinaryPrimitives.WriteInt32LittleEndian(head.AsSpan(8), longer.Count);
+            var head = new byte[16 + 8 * entries.Count];
+            "BOF4LONG"u8.CopyTo(head);
+            for (var i = 0; i < entries.Count; i++)
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(16 + 8 * i), entries[i].Place);
+                BinaryPrimitives.WriteInt32LittleEndian(head.AsSpan(20 + 8 * i), entries[i].First);
+            }
+            BinaryPrimitives.WriteInt32LittleEndian(head.AsSpan(8), entries.Count);
             BinaryPrimitives.WriteInt32LittleEndian(head.AsSpan(12), count);
             using var file = File.Create(to);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -213,6 +247,43 @@ public static class DiscChanges
             return (head.Length + (long)count * (Raw - 16), Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
         }
     }
+
+    /// <summary>Whether the file that the player's disc has at <paramref name="mine"/> can begin at <paramref name="there"/> on the changed disc:
+    /// null if not. How long it is stands in the game's own files, and the game goes by that. 0: sounds or a movie, which do not say it; -1: nothing to tell it by.</summary>
+    private static int? Length(IDiscBytes own, int mine, IDiscBytes changed, int there)
+    {
+        byte[] a = new byte[Raw], b = new byte[Raw];
+        own.Read((long)mine * Raw, a);
+        if ((a[18] & Stream) == 0 && !a.AsSpan(32, 8).SequenceEqual("MATH_TBL"u8)) return -1;
+        if (there < 16 || (there + 1L) * Raw > changed.Length) return null;
+        changed.Read((long)there * Raw, b);
+        if ((a[18] & Stream) != 0)
+        {
+            // A movie begins with its first picture, sounds with their first channel.
+            if ((b[18] & Stream) == 0 || b[17] != a[17]) return null;
+            if (a.AsSpan(24, 4).SequenceEqual(Picture) && !(b.AsSpan(24, 4).SequenceEqual(Picture) && b.AsSpan(28, 2).SequenceEqual(a.AsSpan(28, 2)) && b.AsSpan(32, 4).SequenceEqual(a.AsSpan(32, 4)))) return null;
+            return 0;
+        }
+        var parts = BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(24));
+        if (!b.AsSpan(32, 8).SequenceEqual("MATH_TBL"u8) || parts is 0 or > 127) return null;
+        long length = Data;
+        for (var i = 0; i < parts; i++) length += (BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(40 + 16 * i)) + Data - 1L) / Data * Data;
+        return (there + length / Data) * Raw <= changed.Length && length < 1 << 26 ? (int)length : null;
+    }
+    private static int StreamSectors(IDiscBytes disc, int first, long end)
+    {
+        var b = new byte[Raw];
+        for (end = Math.Min(end, first + MostLonger + 1L); end > first + 1L; end--)
+        {
+            disc.Read((end - 1) * Raw, b);
+            if ((b[18] & Stream) != 0) break;                                       // what the disc builder filled up with does not count
+        }
+        return (int)(end - first);
+    }
+    private static ReadOnlySpan<byte> Picture => new byte[] { 0x60, 1, 1, 0x80 };
+
+    /// <summary>Lines of a package that say what is in it, for the problem report.</summary>
+    public const string About = "# about: ";
 
     /// <summary>Where the program keeps the places of all files, one after the other in the order of the disc; -1 if it has no such list.</summary>
     private static int List(byte[] program, int[] places)

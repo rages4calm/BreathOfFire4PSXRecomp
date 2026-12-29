@@ -48,7 +48,7 @@ public sealed partial class GameAdapter
     }
 
     private string? PendingHack(IReadOnlyDictionary<string, JsonElement> values, DiscCheck.Verdict verdict) =>
-        Playing(values) is { } entry && verdict.Kind == DiscCheck.Kind.Right && Text(values, FolderId) is { } folder && HoldsGame(folder) && !Hacks.Made(folder, entry.Id, disc.Whole(verdict.Mount!))
+        Playing(values) is { } entry && verdict.Kind == DiscCheck.Kind.Right && Text(values, FolderId) is { } folder && HoldsGame(folder) && (!Hacks.Made(folder, entry.Id, disc.Whole(verdict.Mount!)) || hacks.Outdated(folder, entry))
             ? $"hack|{entry.Id}|{folder}|{verdict.Mount}" : null;
 
     private void MakeHack(IReadOnlyDictionary<string, JsonElement> values, DiscCheck.Verdict verdict, IProgress<OperationProgress>? progress, CancellationToken cancel)
@@ -66,7 +66,7 @@ public sealed partial class GameAdapter
     /// <summary>Why the chosen hack cannot be played yet, or null.</summary>
     private string? HackNotReady(IReadOnlyDictionary<string, JsonElement> values, DiscCheck.Verdict verdict)
     {
-        if (Playing(values) is not { } entry || Hacks.Made(Text(values, FolderId)!, entry.Id, verdict.Playable ? disc.Whole(verdict.Mount!) : null)) return null;
+        if (Playing(values) is not { } entry || Hacks.Made(Text(values, FolderId)!, entry.Id, verdict.Playable ? disc.Whole(verdict.Mount!) : null) && !hacks.Outdated(Text(values, FolderId)!, entry)) return null;
         if (verdict.Kind == DiscCheck.Kind.LeftToGame) return TrF($"{entry.Name} needs your disc as a .cue with its .bin files. The launcher cannot look inside a CHD.");
         return hackProblems.TryGetValue(entry.Id, out var problem) ? TrF($"{entry.Name} cannot be used. {GameText(problem)}") : TrF($"{entry.Name} is being prepared from your disc. This is only needed once.");
     }
