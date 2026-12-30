@@ -304,7 +304,7 @@ try
         foreach (var name in new[] { "BOF4_DISC" })
             if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } real)
             {
-                var own = Adapter(folder, "real-data", game: GameOptions.Resource("game.toml"));
+                var own = new GameAdapter((Path.Combine(root, "real-data"), folder), GameOptions.Load(), Country.Tomls());
                 values[GameAdapter.DiscId] = On(real);
                 var first = own.CheckReady(profile, values).Summary;
                 var time = System.Diagnostics.Stopwatch.StartNew();
