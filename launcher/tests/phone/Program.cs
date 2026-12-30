@@ -29,7 +29,10 @@ internal static class Program
         Directory.CreateDirectory(game);
         try
         {
-            File.WriteAllText(Path.Combine(game, GameProcess.Marker), GameOptions.Resource("game.toml"));
+            foreach (var toml in Country.All.Select(each => each.Toml)) File.WriteAllText(Path.Combine(game, toml), GameOptions.Resource(toml));
+            var start = new byte[64 * 2352];
+            using (var disc = File.OpenRead(track)) disc.ReadExactly(start);
+            var country = System.Text.Encoding.Latin1.GetString(start).Contains("SLPS_027.28") ? Country.Japan : Country.America;      // either disc may be given
             var shared = "";
             HostPlatform.ShareReport = text => { shared = text; return true; };
             HostPlatform.DescribeDevice = () => "a test phone";
@@ -106,7 +109,7 @@ internal static class Program
             Check(again.CheckReady(GameAdapter.Original, again.ReadSettings(GameAdapter.Original).Values).Ready, "it is still right after a restart");
             Look("play");
             Press("play");
-            Check(launches.Plans.Single() is { Executable: var program } plan && program == HostPlatform.GameRoute && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir") && plan.Arguments[plan.Arguments.Count - 1].EndsWith("game.log"), "Play starts the game with it");
+            Check(launches.Plans.Single() is { Executable: var program } plan && program == country.GameRoute && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir") && plan.Arguments[plan.Arguments.Count - 1].EndsWith("game.log"), "Play starts the game with it");
 
             Check(StraightIn.Press(view) && launches.Plans.Count == 1, "opening the app does not start the game by itself");
             controller.Commit(StraightIn.Option, OptionValue.From(true)); view.Navigate("play"); Pump();

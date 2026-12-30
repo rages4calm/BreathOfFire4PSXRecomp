@@ -283,7 +283,7 @@ void build() {
             if (o->desktop > 0 ? dots() > 0 : o->desktop < 0 && dots() <= 0) continue;
 #endif
             Row r; r.kind = Row::OPTION; r.option = o; r.label = o->label; r.help = o->help; r.live = usable(*o);
-            const std::string value = bof4_hack_blocks(o) ? o->def : value_of(*o);
+            const std::string value = bof4_hack_blocks(o) ? bof4_option_blocked(o) : value_of(*o);
             const int at = choice_of(*o, value);
             r.value = at >= 0 ? o->labels[at] : o->stick ? std::to_string(percent(value)) + "%" : value;
             if (const int s = shortcut_of(o); s >= 0) {

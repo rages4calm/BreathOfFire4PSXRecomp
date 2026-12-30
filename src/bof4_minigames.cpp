@@ -6,11 +6,14 @@
  * was earned. What the most is comes from the code around each call. */
 #include "bof4_where.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <string>
 
 #include "bof4_options.h"
+#include "bof4_voice.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "host_osd.h"
@@ -96,6 +99,18 @@ constexpr How kHow[] = {
     {0x101F, -1, 14, 9, 10, "Gate: line up the wagons with the edge of the house's roof. Cray pushes. Then jump off the roof."},
     {0x824, -1, 0, -1, -1, "Sandflier: speed counts most, then jumps over the mounds. You can always come back and do better."},
 };
+/* A hint that names one or two buttons, by the signs the player sees: they may have changed places. */
+const char *said(const char *a, int first, const char *b, int second = -1, const char *c = "") {
+    static std::string text;
+    const auto name = [](int sign) {
+        std::string s = sign < 0 ? "" : bof4_button_name(sign);
+        for (char &ch : s) ch = (char)std::toupper((unsigned char)ch);
+        return s;
+    };
+    text = a + name(first) + b + name(second) + c;
+    return text.c_str();
+}
+
 enum Other { CRANE = 1, MAST = 7, TAVERN = 100, BROKER, WHEEL };
 static_assert(kHow[CRANE].map == 0x820 && kHow[MAST].map == 0x81F);
 bool plays(int which) { return which == CRANE || which == MAST || which >= TAVERN; }      /* it can play this one itself */
@@ -104,11 +119,11 @@ const char *now(int &which) {
     const int map = half(kMap), section = psx_mod_read_byte(kSection), mode = half(kMode);
     if (mode != kField) return which = -2, nullptr;    /* a menu, a fight, a map on its way: the game goes on after it */
     if (psx_mod_read_word(kContestCall) == kContestRuns && psx_mod_read_byte(kContest) - 1u < 15)
-        return which = TAVERN, "Tavern: never the same drink twice in a row. CIRCLE and TRIANGLE by turns will do.";
+        return which = TAVERN, said("Tavern: never the same drink twice in a row. ", 0, " and ", 2, " by turns will do.");
     if (map == 0x1000 && psx_mod_read_word(kBrokerCall) == kBrokerRuns && psx_mod_read_byte(kBroker) == 1)
         return which = BROKER, "Broker: offer 123 zenny, right away. LEFT goes to the next number, UP adds to it.";
     if (map == 0x405 && section == 2 && story(1, 1) && !story(1, 9) && psx_mod_read_byte(kWheel + 4) == 32)
-        return which = WHEEL, "Wheel: at each push circle the direction buttons, evenly. CIRCLE throws the switch.";
+        return which = WHEEL, said("Wheel: at each push circle the direction buttons, evenly. ", 0, " throws the switch.");
     for (int i = 0; i < (int)(sizeof kHow / sizeof *kHow); ++i) {
         const How &h = kHow[i];
         if (h.map == map && (h.section < 0 || h.section == section) && (h.from < 0 || story(h.area, h.from)) && (h.to < 0 || !story(h.area, h.to)))

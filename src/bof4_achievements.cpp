@@ -256,6 +256,7 @@ std::vector<Bof4GuideRow> bof4_achievement_rows(int list) {
             account.value = "not signed in";
             account.help = !state.empty() ? state : "With your name and password from retroachievements.org. The password is sent there once and never kept; only a sign-in token stays.";
         }
+        if (bof4_option_find("retroachievements.enabled")->not_in & kGame) account.help = "Only in the American game: the achievements on the site are made for that disc.";
         rows.push_back(account);
         Bof4GuideRow all;
         all.label = "Achievements";

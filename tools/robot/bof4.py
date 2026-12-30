@@ -245,7 +245,7 @@ class Game:
     def _slot(self, op):
         before = self.cmd("savestate_status")["generation"]
         self.cmd("savestate", op=op, slot=0)
-        for _ in range(120):
+        for _ in range(500):            # while the program starts the game cannot be saved for some seconds
             self.step(1)
             now = self.cmd("savestate_status")
             if now["generation"] != before:

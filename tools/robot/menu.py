@@ -77,7 +77,7 @@ def main():
         page = 0
         for key, value in CHANGES.items():        # E: the next page; the first page is the menu itself
             to = 1 + [p["id"] for p in LIST["pages"]].index(OPTIONS[key]["page"])
-            rows = [o["id"] for o in LIST["options"] if o["page"] == OPTIONS[key]["page"]]
+            rows = [o["id"] for o in LIST["options"] if o["page"] == OPTIONS[key]["page"] and o.get("phone") != "only"]
             press(g, *["E"] * (to - page), *["Down"] * rows.index(key), "Right")
             page, (section, name) = to, key.split(".")
             file = settings if OPTIONS[key]["store"] == "settings" else own

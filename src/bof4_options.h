@@ -18,7 +18,7 @@ typedef struct Bof4Option {
     int voices;                     /* 1: its choices are also the voices of the computer */
     int clash;                      /* stays at its default while playing: 1 a hack, 2 any hack or translation, 3 a translation */
     int desktop;                    /* 1: of no use on a phone, and not shown there; -1: only of use there */
-    int not_in;                     /* the games (bof4_where.h, GAME_...) that do not have it: it stays at its default there */
+    int not_in;                     /* the games (bof4_where.h, GAME_...) that do not have it: a switch is off there, anything else stays at its default */
 } Bof4Option;
 
 int bof4_option_count(void);
@@ -27,6 +27,7 @@ const Bof4Option *bof4_option_find(const char *id);
 /* The hack or translation the launcher switched on (mods/state.toml), or "" for the original game. */
 const char *bof4_hack_name(void);
 int bof4_hack_blocks(const Bof4Option *option);
+const char *bof4_option_blocked(const Bof4Option *option);      /* its value while it is blocked */
 int bof4_page_count(void);
 const char *bof4_page_label(int page);
 const char *bof4_page_about(int page);

@@ -294,6 +294,9 @@ int bof4_hack_blocks(const Bof4Option *o) {
     if (bof4_ap_on() && !std::strcmp(o->id, "randomizer.enabled")) return 1;
     return h.kind && (h.own.find(std::string(" ") + o->id + " ") != std::string::npos || o->clash == 2 || (o->clash == 1 && h.kind == 2) || (o->clash == 3 && h.kind == 1));
 }
+const char *bof4_option_blocked(const Bof4Option *o) {
+    return o->not_in & kGame && !std::strcmp(o->def, "true") ? "false" : o->def;
+}
 int bof4_page_count(void) { return (int)(sizeof kPages / sizeof *kPages); }
 const char *bof4_page_label(int page) { return kPages[page][0]; }
 const char *bof4_page_about(int page) { return kPages[page][1]; }
@@ -313,7 +316,7 @@ const char *bof4_option_get(const char *id) {
 
 int bof4_option_index(const char *id) {
     const Bof4Option *o = bof4_option_find(id);
-    return o ? index_of(*o, bof4_hack_blocks(o) ? o->def : bof4_option_get(id)) : 0;
+    return o ? index_of(*o, bof4_hack_blocks(o) ? bof4_option_blocked(o) : bof4_option_get(id)) : 0;
 }
 
 int bof4_option_set(const char *id, const char *value) {
