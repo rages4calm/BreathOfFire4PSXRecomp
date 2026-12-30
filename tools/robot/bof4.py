@@ -48,6 +48,9 @@ BATTLE, ENEMIES, FIGHTERS = 0x8011DED4, 0x801C6EC0, 0x801C79B8
 WORLD, NODES, NODE = 0x805, 0x800FAE9C, 0x8011B728      # the world map, its 108 places of 20 bytes, the one the party is at
 MODES = {1: "loading", 2: "field", 3: "menu", 4: "message", 5: "battle", 6: "turning", 7: "shop", 8: "inn", 10: "manillo"}
 
+# The robot thinks in the American buttons. The Japanese game has another one for each of these jobs (its own table at ACTIONS says so).
+# A few small games look at the button itself, the same one in both games: "!CIRCLE" is really that one.
+JAPAN_PAD = {"CROSS": "CIRCLE", "TRIANGLE": "CROSS", "SQUARE": "TRIANGLE", "CIRCLE": "SQUARE"}
 WAITING = 0x8011B898                                    # who stays behind while the party is split: their map, +3 the first of them
 PAD = "L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE SELECT L3 R3 START UP RIGHT DOWN LEFT".split()     # the game's own bit order
 ARROWS = ("UP",), ("UP", "RIGHT"), ("RIGHT",), ("DOWN", "RIGHT"), ("DOWN",), ("DOWN", "LEFT"), ("LEFT",), ("UP", "LEFT")
@@ -55,6 +58,21 @@ ARROWS = ("UP",), ("UP", "RIGHT"), ("RIGHT",), ("DOWN", "RIGHT"), ("DOWN",), ("D
 
 class Stuck(RuntimeError):
     pass
+
+
+def japan():
+    """Where a thing of the American game lies in the Japanese one. What our source names is in src/japan_where.inc; the rest of the memory in
+    front of the program, and the part that stays loaded, lie 32 KB lower."""
+    text = (Path(__file__).resolve().parents[2] / "src/japan_where.inc").read_text(encoding="utf-8")
+    known = {int(a, 16): int(b, 16) for a, b in re.findall(r"\{(0x\w+), (0x\w+)\}", text)}
+    # what only the robot reads: the sandflier's ride and the contest in Sarai
+    known.update({0x801F745C: 0x801F7428, 0x801F7588: 0x801F7554, 0x801F7BE4: 0x801F7BB0, 0x8014A8A0: 0x80142524, 0x80153A3C: 0x8014BD68, 0x80153958: 0x8014BC84})
+
+    def there(address):
+        if address in known:
+            return known[address]
+        return address - 0x8000 if 0x80024000 <= address < 0x80139598 or 0x8018D800 <= address < 0x801AA000 else address
+    return there
 
 
 def plain(raw):
@@ -81,13 +99,15 @@ class Game:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
         exe = Path(exe).resolve()
+        self.there = japan() if "Japan" in exe.name else lambda address: address
+        self.pad = JAPAN_PAD if "Japan" in exe.name else {}
         env = dict(os.environ, PSX_X_DEBUG_PAUSE="1", SDL_AUDIODRIVER="dummy",
                    # a controller somebody plays another game with must not press buttons here
                    SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT="0x0001/0x0001", SDL_JOYSTICK_HIDAPI="0", SDL_XINPUT_ENABLED="0")
         self.log = open(self.work / "game.log", "w")
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         self.process = subprocess.Popen(
-            [str(exe), "--hidden-window", "--no-launcher", "--game", "game.toml", "--disc", str(Path(disc).resolve()),
+            [str(exe), "--hidden-window", "--no-launcher", "--game", "game_japan.toml" if "Japan" in exe.name else "game.toml", "--disc", str(Path(disc).resolve()),
              "--data-dir", str(self.work / "data"), "--memcard-dir", str(self.work / "cards"), "--debug-port", str(self.port)],
             cwd=exe.parent, env=env, stdout=self.log, stderr=subprocess.STDOUT, creationflags=flags)
         self._tie()
@@ -163,7 +183,7 @@ class Game:
     def step(self, frames=1, *buttons):
         mask = 0xFFFF
         for b in buttons:
-            mask &= ~BUTTONS[b]
+            mask &= ~BUTTONS[b[1:] if b[0] == "!" else self.pad.get(b, b)]
         while frames > 0:
             now = min(frames, 1000)
             self.frame = self.cmd("step", frames=now, buttons=f"0x{mask:04X}", wait=True)["frame"]
@@ -184,13 +204,15 @@ class Game:
 
     # --- memory -----------------------------------------------------------------------------
     def read(self, address, size):
+        address = self.there(address)
         return bytes.fromhex(self.cmd("read_ram", addr=f"0x{address:08X}", len=size)["hex"])
 
     def memory(self):
         """All two megabytes of it."""
-        return b"".join(self.read(0x80000000 + i, 0x8000) for i in range(0, 0x200000, 0x8000))
+        return b"".join(bytes.fromhex(self.cmd("read_ram", addr=f"0x{0x80000000 + i:08X}", len=0x8000)["hex"]) for i in range(0, 0x200000, 0x8000))
 
     def write(self, address, data):
+        address = self.there(address)
         for i in range(0, len(data), 1024):
             self.cmd("write_bulk", addr=f"0x{address + i:08X}", hex=data[i:i + 1024].hex())
 
@@ -369,7 +391,7 @@ class Game:
         key += tuple((round(p["x"]), round(p["z"]), round(p["h"])) for p in everyone if p["type"] == 128 or p["kind"] == "thing" and (55 <= p["type"] <= 57 or p["type"] == 77))
         # one copy of the memory will do until the map changes, or the ground does: a handle turned, a bridge gone, a crate let down
         if self._ground[0] != key or self._ground[1].floor(s["layer"]) != self.ground():
-            self._ground = key, Ground(self.memory())
+            self._ground = key, Ground(self.memory(), self.there)
         shut = {(round(p["x"]), round(p["z"]), p["layer"]) for p in people if p["flags"] & 10 == 10 or p["type"] == CHEST}      # bit 1: drawn; who is not can be walked through
         shut |= {(round(p["x"]), round(p["z"]), n) for p in everyone if p["kind"] == "thing" and p["type"] == TRAP for n in (0, 1)}
         walls = self.walls.setdefault(key, set())
@@ -436,7 +458,7 @@ class Game:
     # --- walking ------------------------------------------------------------------------------
     def button(self, action):
         """The button that does something now: 0 confirm, 1 cancel, 2 action, 3 menu, 4 dash, 5 and 6 turn the camera."""
-        return PAD[self.u16(ACTIONS + 2 * action).bit_length() - 1]
+        return "!" + PAD[self.u16(ACTIONS + 2 * action).bit_length() - 1]
 
     def arrows(self, way):
         """What to press to go one of the eight WAYS, with the camera as it is."""
@@ -812,7 +834,7 @@ class Game:
 
     def camp(self):
         """Pitch the tent on the world map and go inside."""
-        self.tap("TRIANGLE", 4, 60)
+        self.tap("!SQUARE" if self.pad else "TRIANGLE", 4, 60)            # the only place where the Japanese game has the button that runs for it
         self.tap("CROSS", 4, 60)
         self.play_on(2000)
         return self.leave(0x21E) and self.play_on(1500)
@@ -839,18 +861,18 @@ class Game:
     # --- the world map ------------------------------------------------------------------------
     def places(self):
         """The places on the world map: {number: name, position, and the place each arrow leads to}."""
-        out = {}
+        out, names = {}, (Path(__file__).parent / "places.txt").read_text(encoding="utf-8").split("\n") if self.pad else None     # the American names, by number
         for i in range(108):
             r = self.read(NODES + 20 * i, 20)
             if r[0] == 255:
                 break
             at = 0x80010000 + self.u16(0x80010000 + 2 * struct.unpack_from("<H", r, 14)[0])
-            name = "".join(chr(c) for c in self.read(at, 24).split(b"\0")[0] if 32 <= c < 127)
+            name = names[i] if names else "".join(chr(c) for c in self.read(at, 24).split(b"\0")[0] if 32 <= c < 127)
             out[i] = dict(name=name, x=r[0], z=r[1], to={d: n for d, n in zip(("UP", "DOWN", "RIGHT", "LEFT"), r[8:12]) if n != 255})
         return out
 
     def place(self):
-        return (self.u32(NODE) - NODES) // 20
+        return (self.u32(NODE) - self.there(NODES)) // 20
 
     def travel(self, to):
         """Go to a place on the world map, by name. True there, None when a scene or a fight began."""

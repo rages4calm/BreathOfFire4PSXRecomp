@@ -3,6 +3,7 @@
 functions of the boot program.
 
     python tools/make_code_map.py --disc "path/to/Breath of Fire IV (USA).cue"
+    python tools/make_code_map.py --region japan --disc "path/to/Breath of Fire IV (Japan).cue"
     python tools/make_code_map.py --disc ... --check path/to/funcs.tsv
 
 Most of the game's code sits in EMI containers on the disc. Everything here is found in the disc's own
@@ -27,6 +28,9 @@ SECTOR = 2048
 JR_RA = 0x03E00008
 # Where the game loads code. An entry is code when it goes to one of these and holds a function return.
 SLOTS = (0x8003E000, 0x800F8800, 0x8018D800, 0x801AA000, 0x801CC800, 0x801E6800, 0x801EE800, 0x801F0800, 0x801F8800)
+# The Japanese game is 32 KB bigger, for its letters. What lies in front of it lies that much lower.
+JAPAN_SLOTS = tuple(s - 0x8000 if s < 0x801A0000 else s for s in SLOTS)
+REGIONS = {None: ("SLUS-01324", "SLUS_013.24", SLOTS), "japan": ("SLPS-02728", "SLPS_027.28", JAPAN_SLOTS)}
 
 
 class Disc:
@@ -171,10 +175,14 @@ def starts(body, load, first, end):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--disc", type=Path, required=True)
-    p.add_argument("--out", type=Path, default=ROOT / "aot" / "overlays.json")
-    p.add_argument("--seeds", type=Path, default=ROOT / "seeds" / "ghidra_funcs.txt")
+    p.add_argument("--region", choices=[r for r in REGIONS if r])
+    p.add_argument("--out", type=Path)
+    p.add_argument("--seeds", type=Path)
     p.add_argument("--check", type=Path)
     a = p.parse_args()
+    serial, program, slots = REGIONS[a.region]
+    a.out = a.out or ROOT / "aot" / (f"overlays_{a.region}.json" if a.region else "overlays.json")
+    a.seeds = a.seeds or ROOT / "seeds" / (f"{a.region}_funcs.txt" if a.region else "ghidra_funcs.txt")
     disc = Disc(a.disc)
 
     images = {}
@@ -188,12 +196,12 @@ def main():
         for i in range(count):
             size, load, number = struct.unpack_from("<III", data, 16 + 16 * i)
             body = data[at:at + size]
-            if load in SLOTS and struct.pack("<I", JR_RA) in body and returns_in(words(body)):
+            if load in slots and struct.pack("<I", JR_RA) in body and returns_in(words(body)):
                 assert number == words(body)[0], (name, i)     # every code file starts with its own number
                 images.setdefault((load, body), {"file": name, "at": at, "number": number})
             at += (size + SECTOR - 1) // SECTOR * SECTOR
 
-    exe = disc.read("SLUS_013.24")
+    exe = disc.read(program)
     entry, _, boot_load, boot_size = struct.unpack_from("<IIII", exe, 16)
     boot = exe[SECTOR:SECTOR + boot_size]
     called = calls(words(boot))
@@ -225,16 +233,16 @@ def main():
         check(a.check, images)
         del images[boot_load, boot]
     a.seeds.parent.mkdir(parents=True, exist_ok=True)
-    a.seeds.write_text("# Function starts of SLUS_013.24, written by tools/make_code_map.py\n" +
+    a.seeds.write_text(f"# Function starts of {program}, written by tools/make_code_map.py\n" +
                        "".join(f"0x{f:08X}\n" for f in sorted(functions)), encoding="utf-8", newline="\n")
     print(f"boot program: code {boot_load + first:#x} to {boot_load + end:#x}, {len(functions)} function starts -> {a.seeds}")
 
     disc.image.seek(0)
     profile = {
         "schema": "psxrecomp AOT methods v1",
-        "game_id": "SLUS-01324",
+        "game_id": serial,
         "disc_hashes": {"sha1": hashlib.file_digest(disc.image, "sha1").hexdigest()},
-        "static_output": "build/generated/game/overlays_static.c",
+        "static_output": f"build/generated/{a.region or 'game'}/overlays_static.c",
         "cross_image_call_roots": True,
         "strict_bounds": True,
         "images": [{"method": "fixed_address_extents", "allow_missing": True, "extents": extents}],

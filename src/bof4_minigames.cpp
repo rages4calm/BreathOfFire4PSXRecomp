@@ -4,6 +4,7 @@
  *
  * Every game but the contest on the mast adds its points through 80196034, so that is where the most is put in the place of what
  * was earned. What the most is comes from the code around each call. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -17,15 +18,15 @@
 
 namespace {
 
-constexpr uint32_t kAddPoints = 0x80196034;            /* (how many, below zero takes away): never under 0 or over 99,999 */
-constexpr uint32_t kMap = 0x8011C944, kSection = 0x8011C946, kMode = 0x80114850, kStory = 0x8011B7D0;
-constexpr uint32_t kContestCall = 0x801FA718, kContestRuns = 0x801F8A28, kContest = 0x801FA810;      /* drinking in Sarai */
-constexpr uint32_t kBrokerCall = 0x801F26B8, kBrokerRuns = 0x801F1428, kBroker = 0x801F26D4;         /* the one who sells what he knows */
-constexpr uint32_t kWheel = 0x8011B898;                /* the wheel at the Dam: +2 it wants a push, +4 strength left */
-constexpr uint32_t kCraneScore = 0x801F27D6, kRaceScore = 0x801F7C0C, kRaceWay = 0x801F7C1C, kRaceBest = 0x8011B9AC;
-constexpr uint32_t kPaid = 0x801F26CE, kOffer = 0x801F26D0, kDigit = 0x801F26D6;     /* the broker: given so far, this offer, which digit */
-constexpr uint32_t kThings = 0x801192CC, kObject = 0x80149818, kFrame = 0x80116B20;
-constexpr uint32_t kClock = 0x801FD012, kMastScore = 0x801FD014, kNina = 0x801FD020, kIggy = 0x801FD024;      /* the contest on the mast: time left; where the two are */
+constexpr uint32_t kAddPoints = us(0x80196034);            /* (how many, below zero takes away): never under 0 or over 99,999 */
+constexpr uint32_t kMap = us(0x8011C944), kSection = us(0x8011C946), kMode = us(0x80114850), kStory = us(0x8011B7D0);
+constexpr uint32_t kContestCall = us(0x801FA718), kContestRuns = us(0x801F8A28), kContest = us(0x801FA810);      /* drinking in Sarai */
+constexpr uint32_t kBrokerCall = us(0x801F26B8), kBrokerRuns = us(0x801F1428), kBroker = us(0x801F26D4);         /* the one who sells what he knows */
+constexpr uint32_t kWheel = us(0x8011B898);                /* the wheel at the Dam: +2 it wants a push, +4 strength left */
+constexpr uint32_t kCraneScore = us(0x801F27D6), kRaceScore = us(0x801F7C0C), kRaceWay = us(0x801F7C1C), kRaceBest = us(0x8011B9AC);
+constexpr uint32_t kPaid = us(0x801F26CE), kOffer = us(0x801F26D0), kDigit = us(0x801F26D6);     /* the broker: given so far, this offer, which digit */
+constexpr uint32_t kThings = us(0x801192CC), kPeople = kThings - 0x2CC, kObject = us(0x80149818), kFrame = us(0x80116B20);
+constexpr uint32_t kClock = us(0x801FD012), kMastScore = us(0x801FD014), kNina = us(0x801FD020), kIggy = us(0x801FD024);      /* the contest on the mast: time left; where the two are */
 constexpr int kField = 2;
 
 int half(uint32_t at) { return psx_mod_read_half(at); }
@@ -37,7 +38,7 @@ int byte(uint32_t at) { return psx_mod_read_byte(at); }
  * the voyage is on the same map. */
 bool on_mast() {
     const int clock = half(kMap) == 0x81F && story(14, 16) && !story(14, 17) ? half(kClock) : 0;
-    return clock > 0 && clock < 3600 && psx_mod_read_word(kNina) - 0x80119000u < 0x1000 && psx_mod_read_word(kIggy) - 0x80119000u < 0x1000;
+    return clock > 0 && clock < 3600 && psx_mod_read_word(kNina) - kPeople < 0x1000 && psx_mod_read_word(kIggy) - kPeople < 0x1000;
 }
 
 /* ---- the most points ---- */
@@ -51,23 +52,23 @@ void look() {
 }
 
 constexpr struct { uint32_t back; int most; } kPays[] = {
-    {0x801F110C, 1000},                                /* the broker in Sarai */
-    {0x801F9888, 1000},                                /* the tavern in Sarai */
-    {0x801F95C4, 1500},                                /* the wheel at the Dam */
-    {0x801F2150, 5300},                                /* the storeroom at the wharf */
-    {0x801F0AF8, 2000},                                /* the herbs in Pabpab */
-    {0x801F0A3C, 4800}, {0x801F09FC, 480},             /* the raft on Mt. Ryft, and again */
-    {0x801F16C4, 6900}, {0x801F17E0, 690},             /* the chickens by Pauk, and again as pigs */
+    {behind(0x801F110C, 0x80196034), 1000},                                /* the broker in Sarai */
+    {behind(0x801F9888, 0x80196034), 1000},                                /* the tavern in Sarai */
+    {behind(0x801F95C4, 0x80196034), 1500},                                /* the wheel at the Dam */
+    {behind(0x801F2150, 0x80196034), 5300},                                /* the storeroom at the wharf */
+    {behind(0x801F0AF8, 0x80196034), 2000},                                /* the herbs in Pabpab */
+    {behind(0x801F0A3C, 0x80196034), 4800}, {behind(0x801F09FC, 0x80196034), 480},             /* the raft on Mt. Ryft, and again */
+    {behind(0x801F16C4, 0x80196034), 6900}, {behind(0x801F17E0, 0x80196034), 690},             /* the chickens by Pauk, and again as pigs */
 };
 
 int add_points(CPUState *cpu) {
     look();
     if (!s_most || (int32_t)cpu->gpr[4] < 0) return 0;
     const uint32_t back = cpu->gpr[31];
-    if (back == 0x801F0A88) {                          /* the crane: a tenth when it was done before */
+    if (back == behind(0x801F0A88, 0x80196034)) {                          /* the crane: a tenth when it was done before */
         const uint32_t score = psx_mod_read_half(kCraneScore);
         cpu->gpr[4] = cpu->gpr[4] == score ? 7000 : 700;
-    } else if (back == 0x801F5E8C) {                   /* the sandflier: what this run is better by than the best one on this way */
+    } else if (back == behind(0x801F5E8C, 0x80196034)) {                   /* the sandflier: what this run is better by than the best one on this way */
         const uint32_t way = 2 * psx_mod_read_word(kRaceWay) + psx_mod_read_word(kRaceWay + 4);
         const int best = way < 6 ? half(kRaceBest + 2 * way) : 10000;
         if (best < 10000 && (int32_t)psx_mod_read_word(kRaceScore) < 10000) {
@@ -199,7 +200,7 @@ uint16_t hands(CPUState *cpu) {
     const int map = half(kMap);
     if (map == 0x1000 && psx_mod_read_word(kBrokerCall) == kBrokerRuns && byte(kBroker) == 1) {
         int missing = 123 - half(kPaid), offer = half(kOffer);
-        if (missing <= 0 || offer == missing) return tap(CROSS, 2, 15);
+        if (missing <= 0 || offer == missing) return tap(kJapan ? CIRCLE : CROSS, 2, 15);       /* yes */
         for (int i = byte(kDigit); i > 0; --i) missing /= 10, offer /= 10;
         return tap(missing % 10 != offer % 10 ? UP : LEFT, 2, 4);
     }
@@ -232,8 +233,8 @@ int command(const char *, char *out, int cap) {
 
 struct Register {
     Register() {
-        static const uint32_t first[] = {0x3C028012, 0x2445A94C, 0x8CA20E18, 0x00000000};
-        func_override_add_guarded("bof4.points", kAddPoints, add_points, first, 4, FO_CREDIT_SELF);
+        static constexpr uint32_t kAddPointsIs[] = {code(0x80196034, 0, 0x3C028012), code(0x80196034, 1, 0x2445A94C), code(0x80196034, 2, 0x8CA20E18), code(0x80196034, 3, 0x00000000)};
+        func_override_add_guarded("bof4.points", kAddPoints, add_points, kAddPointsIs, 4, FO_CREDIT_SELF);
         psx_mod_register_command("bof4.smallgame", command);
     }
 } s_register;

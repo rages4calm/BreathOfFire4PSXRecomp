@@ -1,5 +1,6 @@
 /* The option table, bof4.ini, and the first settings.toml. */
 #include "bof4_options.h"
+#include "bof4_where.h"
 #include "bof4_ap.h"
 #include "bof4_rando.h"
 #include "bof4_voice.h"
@@ -205,6 +206,7 @@ void keep_log() {
  * the game starts as it was, so the first start writes our defaults. A file that is there is left alone. */
 struct FirstSettings {
     FirstSettings() {
+        bof4_other_disc();
         keep_log();
         std::error_code ignored;
         /* The launcher's guided setup for a controller SDL does not know. SDL reads the file as it starts, so it is named here. */
@@ -286,6 +288,7 @@ const Bof4Option *bof4_option_find(const char *id) {
 }
 const char *bof4_hack_name(void) { return bof4_ap_on() ? "Archipelago" : bof4_rando_on() && !hack().kind ? "the randomizer" : hack().name.c_str(); }
 int bof4_hack_blocks(const Bof4Option *o) {
+    if (o->not_in & kGame) return 1;
     const Hack &h = hack();
     if ((bof4_rando_on() || bof4_ap_on()) && !std::strcmp(o->id, "retroachievements.enabled")) return 1;
     if (bof4_ap_on() && !std::strcmp(o->id, "randomizer.enabled")) return 1;

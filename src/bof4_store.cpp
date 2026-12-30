@@ -5,6 +5,7 @@
  * shopkeepers' faces, which the English version still has elsewhere. Our own translation, in the way of speaking the English
  * version gives the other Manillos. Where the two maps and the story bits are is
  * from the documentation of bof4-recomp; navarchos, Ratty and FlamePurge reopened the store first, in a patch for the disc. */
+#include "bof4_where.h"
 #include "bof4_options.h"
 #include "cpu_state.h"
 #include "mod_plugins.h"
@@ -14,12 +15,13 @@
 #include <iterator>
 #include <vector>
 
+#ifndef BOF4_JAPAN
 namespace {
 
-constexpr uint32_t kMap = 0x8011C944, kWood = 0x0444, kStore = 0x0234, kWorld = 0x0805;
-constexpr uint32_t kGlom = 0x8011B883, kGlomBit = 0x04;                /* story bits: the way to Mt. Glom is known; */
-constexpr uint32_t kDoor = 0x8011B889, kRoad = 0x8011B88C, kBit = 0x20;      /* the store is open; its road is shown */
-constexpr uint32_t kTexts = 0x80010000, kCount = 256;     /* 256 places, then the lines */
+constexpr uint32_t kMap = us(0x8011C944), kWood = 0x0444, kStore = 0x0234, kWorld = 0x0805;
+constexpr uint32_t kGlom = us(0x8011B883), kGlomBit = 0x04;                /* story bits: the way to Mt. Glom is known; */
+constexpr uint32_t kDoor = us(0x8011B889), kRoad = us(0x8011B88C), kBit = 0x20;      /* the store is open; its road is shown */
+constexpr uint32_t kTexts = us(0x80010000), kCount = 256;     /* 256 places, then the lines */
 
 struct Line { const char *text; uint32_t size; };
 #define LINE(s) {s, sizeof(s)}                         /* some codes in a line are 0, so its length counts */
@@ -76,8 +78,8 @@ bool japanese() {
 
 /* The two Manillos' faces were taken out of the store's file. They are the same picture in two colours, and the file of another
  * map has both: put that picture and the colours where the text box looks for faces 0 and 1. */
-constexpr uint32_t kLoadImage = 0x8016BBBC, kFree = 0x80012000;        /* (rectangle, picture); far behind the lines */
-constexpr uint32_t kFaces = 0x1E080200, kColours = 0x80037C00;         /* the parts of a map's file; the second is also where it stays */
+constexpr uint32_t kLoadImage = us(0x8016BBBC), kFree = us(0x80012000);        /* (rectangle, picture); far behind the lines */
+constexpr uint32_t kFaces = 0x1E080200, kColours = us(0x80037C00);         /* the parts of a map's file; the second is also where it stays */
 constexpr uint32_t kShown = 0x4000;                                    /* from the colours to the copy that is shown */
 constexpr uint32_t kFaceX = 962, kFaceY = 256, kFaceW = 10, kFaceH = 48;     /* video memory, two bytes a step */
 
@@ -152,3 +154,7 @@ void bof4_store_arrive(CPUState *cpu) {
     psx_mod_write_byte(kTexts + at, 0);
     if (map == kStore) faces(cpu);
 }
+#else                                                  /* the Japanese disc has the store, and its way is open */
+void bof4_store_step(void) {}
+void bof4_store_arrive(CPUState *) {}
+#endif

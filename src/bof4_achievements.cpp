@@ -8,6 +8,7 @@
  * over HTTPS, and is never written or logged. Without that file the game never contacts the site.
  *
  * Tests only, never in a release: BOF4_RA_HOST names a stand-in server. */
+#include "bof4_where.h"
 #include "bof4_achievements.h"
 #include "bof4_options.h"
 extern "C" {
@@ -27,7 +28,7 @@ extern "C" {
 namespace {
 /* The one disc this port runs, as RetroAchievements knows it: game 11292. The sum of the program on the disc and its name. */
 constexpr const char *kDisc = "118dc6b29c2fc5644f0bcee40c39a382";
-constexpr uint32_t kBlanks = 0x80176514;
+constexpr uint32_t kBlanks = us(0x80176514);
 constexpr const char *kRests = "Nothing unlocks while Party health, AP, Enemies, Max stats, Small games pay or Add items and skills on the page Cheats is changed, or while small games play themselves. ";
 constexpr uint32_t kNotAnUnlock = 101000001;             /* the site's own notes to a client start here */
 
@@ -74,7 +75,7 @@ uint32_t RC_CCONV read_memory(uint32_t address, uint8_t *buffer, uint32_t count,
     uint32_t n = 0;
     for (; n < count; ++n) {
         const uint32_t at = address + n;
-        if (at < 0x200000) buffer[n] = psx_mod_read_byte(0x80000000u | at);
+        if (at < 0x200000) buffer[n] = psx_mod_read_byte(us(0x80000000) | at);
         else if (at < 0x200400) buffer[n] = psx_mod_read_byte(0x1F800000u + (at - 0x200000));
         else break;
     }

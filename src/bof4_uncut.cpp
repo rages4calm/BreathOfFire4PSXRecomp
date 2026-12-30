@@ -8,18 +8,20 @@
  * Scenes: the people, their movements and the sounds of a cut scene are still on the disc, too. In the English version only the
  * script of one of them ends early. While the map's people are put in place, that script is copied to free memory up to the cut,
  * and the rest is added there; nothing on the disc or in a save changes. The commands are in docs/FUNCTIONS.md. */
+#include "bof4_where.h"
 #include "bof4_options.h"
 #include "bof4_voice.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
 
+#ifndef BOF4_JAPAN
 namespace {
 
-constexpr uint32_t kText = 0x80140B2C;                 /* draw a line of text: x, y, colour, letters at most; [sp+0x10] the text */
-constexpr uint32_t kDrawMode = 0x8016EA14, kAdd = 0x8013AE34, kFree = 0x80116CC0;   /* the next free packet, and adding it */
-constexpr uint32_t kWindow = 0x801E9868, kWindowCode = 0x27BDFFC0;      /* the window's code, while its spell is loaded */
-constexpr uint32_t kSkill = 239, kScias = 3, kRecords = 0x8011A94C, kRecord = 0x98, kSpells = 30, kSlots = 16;
+constexpr uint32_t kText = us(0x80140B2C);                 /* draw a line of text: x, y, colour, letters at most; [sp+0x10] the text */
+constexpr uint32_t kDrawMode = us(0x8016EA14), kAdd = us(0x8013AE34), kFree = us(0x80116CC0);   /* the next free packet, and adding it */
+constexpr uint32_t kWindow = us(0x801E9868), kWindowCode = code(0x801E9868, 0, 0x27BDFFC0);      /* the window's code, while its spell is loaded */
+constexpr uint32_t kSkill = 239, kScias = 3, kRecords = us(0x8011A94C), kRecord = 0x98, kSpells = 30, kSlots = 16;
 constexpr uint32_t kWeak = 2, kStrong = 3;             /* the colours the window uses: red and blue */
 
 bool s_identify, s_scenes;
@@ -62,15 +64,15 @@ int text(CPUState *cpu) {
     const auto element = [&](int e) { sign(cpu, kElements[e], x + e, y, cpu->gpr[6]); return 1; };     /* one dot more between them */
     const auto letter = [&](char c) { psx_mod_write_byte(psx_mod_read_word(cpu->gpr[29] + 0x10), (uint8_t)c); };
     switch (from) {
-    case 0x801E9A50: letter('/'); return 0;            /* HP now / HP at most: it was a "?" */
-    case 0x801E9AFC: return n < 4 ? element(n) : 0;
-    case 0x801E9B64: return element(4);
-    case 0x801E9BEC: return n < 3 ? element(5 + n) : 0;
-    case 0x801E9C90:
+    case us(0x801E9A50): letter('/'); return 0;            /* HP now / HP at most: it was a "?" */
+    case us(0x801E9AFC): return n < 4 ? element(n) : 0;
+    case us(0x801E9B64): return element(4);
+    case us(0x801E9BEC): return n < 3 ? element(5 + n) : 0;
+    case us(0x801E9C90):
         if (n < 3) { sign(cpu, kKinds[n], x + n, y, cpu->gpr[6]); return 1; }
         cpu->gpr[4] = (uint32_t)(x + 6);               /* "Dragon" has room and no sign of its own */
         return 0;
-    case 0x801E9E48: case 0x801E9F94:                  /* "?????": as wide as letters here. The game keeps one "?" for both */
+    case us(0x801E9E48): case us(0x801E9F94):                  /* "?????": as wide as letters here. The game keeps one "?" for both */
         letter('?');
         cpu->gpr[4] = (uint32_t)(x - 4 * n);
         return 0;
@@ -80,8 +82,8 @@ int text(CPUState *cpu) {
 
 /* ---- the scenes */
 
-constexpr uint32_t kPlacePeople = 0x801DFDBC, kMap = 0x8011C944;       /* it runs once for each arrival, before any script does */
-constexpr uint32_t kTexts = 0x80010000, kFreeText = 0x80016000, kFreeScript = 0x801F8000;     /* behind the biggest map's own */
+constexpr uint32_t kPlacePeople = us(0x801DFDBC), kMap = us(0x8011C944);       /* it runs once for each arrival, before any script does */
+constexpr uint32_t kTexts = us(0x80010000), kFreeText = us(0x80016000), kFreeScript = us(0x801F8000);     /* behind the biggest map's own */
 
 struct Scene {
     uint32_t map, pointer, script, cut;                /* who points at the script, where it begins and where it was cut */
@@ -109,8 +111,8 @@ const uint8_t kThrone[] = {0x17, 0x18, 0x10,           /* next step; wait for st
                            0x08, 0x10, 0x01, 0x18, 0x16, 0x14, 0xC4};               /* the last movement, and the end */
 
 const Scene kScenes[] = {
-    {0x101F, 0x801F2034, 0x801F1FCC, 0x801F1FF9, {0x18, 0x12, 0x02, 0x0B}, kGate, sizeof kGate, 0, nullptr},
-    {0x049D, 0x801F4D6C, 0x801F4A88, 0x801F4B03, {0xC0, 0x20, 0x48, 0x02}, kThrone, sizeof kThrone, 29,
+    {0x101F, us(0x801F2034), us(0x801F1FCC), us(0x801F1FF9), {0x18, 0x12, 0x02, 0x0B}, kGate, sizeof kGate, 0, nullptr},
+    {0x049D, us(0x801F4D6C), us(0x801F4A88), us(0x801F4B03), {0xC0, 0x20, 0x48, 0x02}, kThrone, sizeof kThrone, 29,
      "\x17\x02\x02\"Well! So that is\x01\x09V\x01...\x02" "Even in the hands\x01of a fool, it has\x01wounded a god.\""},
 };
 
@@ -161,3 +163,6 @@ void bof4_uncut_step(void) {
     if (!s_identify && at < kSlots)
         for (; at < kSlots; at++) psx_mod_write_byte(spells + at, at + 1 < kSlots ? psx_mod_read_byte(spells + at + 1) : 0);
 }
+#else                                                  /* the Japanese game never lost any of this */
+void bof4_uncut_step(void) {}
+#endif

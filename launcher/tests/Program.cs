@@ -21,14 +21,16 @@ GameProcess.Pretend = _ => running;
 var profile = GameAdapter.Original;
 var track = MadeUpDisc.Track("SLUS_013.24");
 var toml = MadeUpDisc.GameToml(track);
+var trackJapan = MadeUpDisc.Track("SLPS_027.28")[..^2352];                 // another length than the American one
+var tomlJapan = MadeUpDisc.GameToml(trackJapan, "SLPS-02728");
 string NewGame(string name)
 {
     var folder = Path.Combine(root, name);
     Directory.CreateDirectory(folder);
-    File.WriteAllText(Path.Combine(folder, GameProcess.ExeName), "not a program");
+    foreach (var country in Country.All) File.WriteAllText(Path.Combine(folder, country.ExeName), "not a program");
     return folder;
 }
-GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml);
+GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan);
 JsonElement On(string value) => OptionValue.From(value);
 
 try
@@ -266,6 +268,28 @@ try
         await adapter.RunCheckAsync(profile, values, null, default);
         Check(With(Path.Combine(root, "renamed", "Game.cue")).Ready && File.ReadAllText(adapter.BuildLaunchPlan(profile, values, false).Arguments[2]).Contains($"\"{renamed}\""), "a .cue that names other files is put right");
 
+        // The Japanese disc: its own program, its own saves, and without what only the American game has.
+        var japan = MadeUpDisc.Write(Path.Combine(root, "disc-japanese"), trackJapan);
+        With(japan);
+        await adapter.RunCheckAsync(profile, values, null, default);
+        Check(With(japan) is { Ready: true } right && right.Summary.Contains("(Japan)"), "the Japanese disc is right: " + With(japan).Summary);
+        Check(adapter.BuildLaunchPlan(profile, values, false) is var plays && plays.Executable == Path.Combine(folder, Country.Japan.ExeName) && plays.Arguments[2] == japan, "it starts the Japanese program");
+        var without = adapter.CheckOptions(profile, values);
+        Check(new[] { "voice.read", "comfort.descriptions", "uncut.scenes", "randomizer.enabled", "archipelago.enabled", "retroachievements.enabled", GameAdapter.PlayId }.All(id => without.Options.ContainsKey(id))
+            && !without.Options.ContainsKey("picture.shape") && !without.Options.ContainsKey("cheats.give"), "what needs the American disc is greyed out");
+        Check(NativeConfig.CardPath(folder, 1, Country.Japan) == Path.Combine(folder, "saves", "japan", "card1.mcd") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "each game has its own memory cards");
+        var wholeJapan = Path.Combine(root, "whole-japan.bin");
+        File.WriteAllBytes(wholeJapan, trackJapan.Concat(new byte[7 * 2352]).ToArray());
+        With(wholeJapan);
+        await adapter.RunCheckAsync(profile, values, null, default);
+        var after = trackJapan.Length / 2352;
+        Check(With(wholeJapan).Ready && File.ReadAllText(adapter.BuildLaunchPlan(profile, values, false).Arguments[2]).Contains($"    INDEX 01 00:{after / 75:D2}:{after % 75:D2}\n"), "the Japanese disc in one .bin is right too");
+        File.Delete(Path.Combine(folder, Country.Japan.ExeName));
+        try { adapter.BuildLaunchPlan(profile, values, false); Check(false, "no start without the Japanese program"); }
+        catch (InvalidOperationException error) { Check(error.Message.Contains(Country.Japan.ExeName), "a missing Japanese program is named"); }
+        With(cue);
+        Check(adapter.BuildLaunchPlan(profile, values, false).Executable == Path.Combine(folder, Country.America.ExeName) && !adapter.CheckOptions(profile, values).Options.ContainsKey("voice.read"), "back to the American disc");
+
         Check(!With(Path.Combine(root, "nothing.cue")).Ready, "a file that is gone");
         var chd = Path.Combine(root, "disc.chd");
         File.WriteAllBytes(chd, MadeUpDisc.Chd(MadeUpDisc.Bytes / 2352));
@@ -273,7 +297,7 @@ try
         File.WriteAllBytes(chd, MadeUpDisc.Chd(99));
         Check(!With(chd).Ready, "a CHD of another size");
         // The real files can be read.
-        _ = new DiscCheck(GameOptions.Resource("game.toml"), new FileHashCache(Path.Combine(root, "x.json")));
+        _ = new DiscCheck(Country.Tomls(), new FileHashCache(Path.Combine(root, "x.json")));
 
         Check(MenuSounds.Ensure(root, whole) is null && MenuSounds.Ensure(root, null) is null, "no menu sounds without the real disc");
         // Your own disc, read in place.

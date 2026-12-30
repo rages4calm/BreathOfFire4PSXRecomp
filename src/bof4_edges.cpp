@@ -4,6 +4,7 @@
  * of the last dots of the picture, so half of each black one belongs to the tile. The console, with its big dots, hardly ever showed
  * one. Drawn sharper they are a row of small black triangles along a cliff or a roof. Here such an edge goes one dot of the
  * picture inwards: where the tile is stays the same, only what it shows begins a dot later. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -20,7 +21,7 @@
 
 namespace {
 
-constexpr uint32_t kMode = 0x80114850, kMap = 0x8011C944;
+constexpr uint32_t kMode = us(0x80114850), kMap = us(0x8011C944);
 constexpr int kDark = 9, kStep = 21;                   /* red, green and blue together, of 93: what counts as black, and how much lighter the tile is beside it */
 
 struct Key { std::array<uint8_t, 8> uv; uint32_t colours, count; auto operator<=>(const Key &) const = default; };
@@ -92,7 +93,7 @@ void bof4_edges_list(uint32_t list) {
     if (const uint32_t now = (uint32_t)psx_mod_read_half(kMode) << 16 | psx_mod_read_half(kMap); now != place || bof4_picture_loaded()) place = now, s_known.clear(), s_done.clear();
     if (++pictures % 30 == 0) s_known.clear();         /* other pictures may have come in the same places */
     for (int i = 0; i < 20000; ++i) {
-        const uint32_t at = 0x80000000u | (list & 0xFFFFFC), tag = psx_mod_read_word(at), length = tag >> 24;
+        const uint32_t at = us(0x80000000) | (list & 0xFFFFFC), tag = psx_mod_read_word(at), length = tag >> 24;
         const uint32_t kind = length ? psx_mod_read_byte(at + 7) : 0;
         if ((kind & 0xE4) == 0x24) {
             const uint32_t step = 8 + (kind & 0x10 ? 4 : 0), count = kind & 8 ? 4 : 3;

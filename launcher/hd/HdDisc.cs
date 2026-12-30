@@ -48,7 +48,17 @@ internal sealed class HdDisc : IDisposable
     }
 
     public IEnumerable<string> Names => all.Keys;
-    public byte[]? Get(string path) => all.TryGetValue(path, out var place) ? Read(place.Sector, place.Size) : null;
+    public byte[]? Get(string path)
+    {
+        if (!all.TryGetValue(path, out var place)) return null;
+        var data = Read(place.Sector, place.Size);
+        // The Japanese game loads the same things 32 KB lower, except what comes behind its program: here they get the American places.
+        if (all.ContainsKey("SLPS_027.28") && path.EndsWith(".EMI", StringComparison.OrdinalIgnoreCase))
+            for (int i = 0, count = BinaryPrimitives.ReadInt32LittleEndian(data); i < count && 32 + 16 * i <= 0x800; i++)
+                if (BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(28 + 16 * i)) == 0 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(20 + 16 * i)) is >= 0x8001C000 and < 0x801A2000 and var address)
+                    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20 + 16 * i), address + 0x8000);
+        return data;
+    }
     public void Dispose() => file.Dispose();
 
     public sealed record Part(int Type, uint Address, byte[] Data);

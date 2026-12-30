@@ -4,6 +4,7 @@
  * telescope. What fills that picture from edge to edge is drawn wider here, right before the picture is sent. Spells build it from every
  * kind of piece, so it is known by what it does: pieces of one kind, one after the other, that cover the old picture exactly once. A
  * thing in three dimensions never does that. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -16,7 +17,7 @@
 
 namespace {
 
-constexpr uint32_t kPacket = 0x80116CC0;         /* the next free packet */
+constexpr uint32_t kPacket = us(0x80116CC0);         /* the next free packet */
 
 int half(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
 uint32_t point(int x, int y) { return (uint32_t)(x & 0xFFFF) | (uint32_t)y << 16; }
@@ -77,13 +78,13 @@ void read_list(uint32_t at, int margin, std::vector<Piece> &all) {
             if (*right > -margin && *left < 320 + margin && *bottom > 0 && *top < 240) all.push_back(p);      /* some are parked far outside */
         }
         if (head & 0x800000) return;
-        at = 0x80000000 | (head & 0xFFFFFF);
+        at = us(0x80000000) | (head & 0xFFFFFF);
     }
 }
 
 /* A spell may keep its pieces in a room of its own and only change some of them. One that still stands where it was put here, with all
  * its corners, is not moved again. (A single corner says nothing: in a ground of squares a new piece may well have one there.) */
-constexpr uint32_t kRooms = 0x80024000, kRoomsEnd = 0x80036000;        /* the game's rooms: made anew for every picture */
+constexpr uint32_t kRooms = us(0x80024000), kRoomsEnd = us(0x80036000);        /* the game's rooms: made anew for every picture */
 std::unordered_map<uint32_t, int> s_moved;
 
 bool kept(uint32_t at) { return at < kRooms || at >= kRoomsEnd; }

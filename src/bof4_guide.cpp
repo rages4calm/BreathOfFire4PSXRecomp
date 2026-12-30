@@ -2,6 +2,7 @@
  * for are the ones in the game's own code: the masters' share is in every map with a master (800F8800, rewards 800F9684, what
  * each one checks in the map's part), the dragons' marks at 801E4EEC in the battle's part. The words are ours. Where things lie
  * was looked up in the players' guides named in README.md and compared with the game. */
+#include "bof4_where.h"
 #include "bof4_guide.h"
 
 #include <cstdint>
@@ -16,18 +17,17 @@
 #include "bof4_options.h"
 #include "bof4_rando.h"
 #include "host_osd.h"
-#include "mod_plugins.h"
+#include "bof4_names.h"
 
 namespace {
 
-constexpr uint32_t kGame = 0x8011A94C, kRecord = 0x98;         /* the saved game begins with seven characters: +8 number, +0xA level, +0x84 the master */
-constexpr uint32_t kMode = 0x80114850, kHours = 0x8011AD90, kBags = 0x8011AD98, kKeyItems = 0x8011B598;
-constexpr uint32_t kSpecies = 0x8011B61C, kFights = 0x8011B67C, kHits = 0x8011B694, kMet = 0x8011B6A0, kStage = kGame + 0xD55;
-constexpr uint32_t kBall = 0x8011B6E4, kHelpers = 0x8011B72C, kCombo = 0x8011B734, kBlow = 0x8011B760, kPoints = 0x8011B764;
-constexpr uint32_t kStory = 0x8011B7D0, kRyu = 0x8011B8D8, kFou = 0x8011B8FC, kFish = 0x8011B95C, kRaces = 0x8011B9AC, kFaeries = 0x8011B9FC;
-constexpr uint32_t kNames = 0x80021800;                        /* names by kind and number: see 80193704 */
-constexpr uint32_t kParty = 0x8011AD88, kSkills = 0x8011B5C8, kLearned = 0x2E;         /* who walks along; a bit for each skill from 84 on; where a character keeps eight of them */
-constexpr uint32_t kFile = 0x8011C998, kDoing = 0x80114870, kBusy = 0x801172AA;
+constexpr uint32_t kGame = us(0x8011A94C), kRecord = 0x98;         /* the saved game begins with seven characters: +8 number, +0xA level, +0x84 the master */
+constexpr uint32_t kMode = us(0x80114850), kHours = us(0x8011AD90), kBags = us(0x8011AD98), kKeyItems = us(0x8011B598);
+constexpr uint32_t kSpecies = us(0x8011B61C), kFights = us(0x8011B67C), kHits = us(0x8011B694), kMet = us(0x8011B6A0), kStage = kGame + 0xD55;
+constexpr uint32_t kBall = us(0x8011B6E4), kHelpers = us(0x8011B72C), kCombo = us(0x8011B734), kBlow = us(0x8011B760), kPoints = us(0x8011B764);
+constexpr uint32_t kStory = us(0x8011B7D0), kRyu = us(0x8011B8D8), kFou = us(0x8011B8FC), kFish = us(0x8011B95C), kRaces = us(0x8011B9AC), kFaeries = us(0x8011B9FC);
+constexpr uint32_t kParty = us(0x8011AD88), kSkills = us(0x8011B5C8), kLearned = 0x2E;         /* who walks along; a bit for each skill from 84 on; where a character keeps eight of them */
+constexpr uint32_t kFile = us(0x8011C998), kDoing = us(0x80114870), kBusy = us(0x801172AA);
 constexpr int kLogo = 571, kTitle = 572;               /* the files of the logo and the title screen */
 constexpr int kField = 2, kSkill = 4, kAccessory = 3, kFirstSkill = 84;
 
@@ -46,19 +46,7 @@ std::string number(int n) {                                    /* 12,531 */
     return s;
 }
 std::string of(int n, int all) { return std::to_string(n) + " of " + std::to_string(all); }
-std::string read(uint32_t at) {
-    std::string s;
-    for (int i = 0; i < 24; ++i) {
-        const int c = byte(at + (uint32_t)i);
-        if (!c) break;
-        if (c >= 32 && c < 127) s += (char)c;
-    }
-    return s;
-}
-std::string name(int kind, int id) {
-    const uint32_t list = kNames + psx_mod_read_word(kNames + 4 * (uint32_t)kind);
-    return list >> 24 != 0x80 ? "" : read(list + psx_mod_read_half(list + 2 * (uint32_t)id));
-}
+std::string name(int kind, int id) { return bof4_called(kind, id); }
 
 /* ---- dragons ---- */
 struct Dragon { const char *name, *grown, *where; uint32_t at; };
@@ -175,7 +163,7 @@ std::string shown(int master, int n) { return master == 12 ? ball(n) : number(n)
 std::string pupils(int master) {
     std::string s;
     for (uint32_t i = 0; i < 7; ++i)
-        if (byte(kGame + kRecord * i + 0x84) == master) s += (s.empty() ? "" : ", ") + read(kGame + kRecord * i);
+        if (byte(kGame + kRecord * i + 0x84) == master) s += (s.empty() ? "" : ", ") + bof4_person(i);
     return s;
 }
 
@@ -205,7 +193,7 @@ std::vector<Bof4GuideRow> learners(int master) {
         if (who > 6 || !byte(kGame + kRecord * who)) continue;
         const int free = places(who);
         any |= free > 0;
-        rows.push_back({read(kGame + kRecord * who), std::to_string(8 - free) + " of 8", !free ? "Knows eight things already. The master can put a new one in place of an old one." : now ? "Learns " + what + "." : later, now && free, -(16 * master + 1 + (int)who)});
+        rows.push_back({bof4_person(who), std::to_string(8 - free) + " of 8", !free ? "Knows eight things already. The master can put a new one in place of an old one." : now ? "Learns " + what + "." : later, now && free, -(16 * master + 1 + (int)who)});
     }
     if (!any) rows.push_back({"Nobody yet", "", now ? "The party knows " + what + " then. Who uses it is chosen under Skills at a camp, for one Aurum." : later, now, -16 * master});
     return rows;
@@ -226,7 +214,7 @@ std::string learn(int master, int who) {               /* who: -1 nobody */
             while (place < end && byte(place)) ++place;
             if (place == end) return "No place is free.";
             psx_mod_write_byte(place, (uint8_t)what);
-            said = read(kGame + kRecord * (uint32_t)who) + " learned " + said + ".";
+            said = bof4_person((uint32_t)who) + " learned " + said + ".";
         } else said = "The party knows " + said + " now.";
         psx_mod_write_byte(known, (uint8_t)(byte(known) | 1u << skill % 8));
     }

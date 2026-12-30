@@ -1,6 +1,7 @@
 /* Chests left to find. Every chest has a number, and the game keeps one bit for each that was opened. The list of a map's chests
  * is part of the map's data: records of people, helpers and chests, some of them only at a certain point of the story. The game
  * walks it in 801DFDE8 when a map is entered; this reads the same list without changing anything. */
+#include "bof4_where.h"
 #include "bof4_chests.h"
 
 #include <bitset>
@@ -14,8 +15,8 @@
 
 namespace {
 
-constexpr uint32_t kOpened = 0x8011B63C, kStory = 0x8011B7D0, kMapData = 0x80116BE8;
-constexpr uint32_t kMode = 0x80114850, kField = 0x80114870, kBusy = 0x801172AA, kMap = 0x8011C944, kLevel = 0x8011A956;
+constexpr uint32_t kOpened = us(0x8011B63C), kStory = us(0x8011B7D0), kMapData = us(0x80116BE8);
+constexpr uint32_t kMode = us(0x80114850), kField = us(0x80114870), kBusy = us(0x801172AA), kMap = us(0x8011C944), kLevel = us(0x8011A956);
 constexpr int kMapMode = 2, kWorld = 0x805, kNoNumber = 255, kDam = 0x400, kKeyBack = 9;
 
 int byte(uint32_t at) { return psx_mod_read_byte(at); }
@@ -25,9 +26,9 @@ bool memory(uint32_t at) { return at >= 0x80010000 && at < 0x80200000; }
 int answer(int kind, uint32_t at, int section) {
     switch (kind) {
     case 7: return section < 0 ? 2 : section == byte(at);
-    case 0: return byte(0x8011B7C0) == byte(at);
-    case 3: return byte(0x8011B7A5) == byte(at);
-    case 4: return byte(0x8011B7B5) == byte(at);
+    case 0: return byte(us(0x8011B7C0)) == byte(at);
+    case 3: return byte(us(0x8011B7A5)) == byte(at);
+    case 4: return byte(us(0x8011B7B5)) == byte(at);
     case 14: return psx_mod_read_word(kStory + 4u * (uint32_t)byte(at)) >> (byte(at + 1) & 31) & 1;
     default: return 2;
     }

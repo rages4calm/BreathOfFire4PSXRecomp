@@ -2,7 +2,7 @@
 
 > **Stuck on a white screen after the Capcom logo, or on black after naming the hero? [Get 0.1.1 or newer](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest).** Both are fixed. Your saves and settings stay.
 
-**Breath of Fire IV** (PlayStation, **American disc**) as a native game for Windows, Linux and Android: fast loading, widescreen up to 48:9, 3D up to 16 times sharper, smooth motion,
+**Breath of Fire IV** (PlayStation, **American or Japanese disc**) as a native game for Windows, Linux and Android: fast loading, widescreen up to 48:9, 3D up to 16 times sharper, smooth motion,
 a free camera, save anywhere, rewind, a guide that reads your own game, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a hundred settings, all changed in
 the launcher or **while you play with Esc**. It is built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
@@ -74,8 +74,9 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 > | Language | How |
 > |---|---|
 > | **English** | American disc, SLUS-01324 |
+> | **Japanese** | Japanese disc, SLPS-02728 |
 > | **Any other** | A fan translation you have, made for the American disc. The German and the French one were tried on a computer |
-> | European or Japanese disc | Not yet |
+> | European disc | Not yet |
 >
 > The menus we added are in English. There is **no download with the game in it**, and please don't ask for one.
 
@@ -96,7 +97,8 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 | **Randomizer, Archipelago** | **Yes, built in** | Their own pages. Nobody has played a whole seed or finished a room yet |
 | **RetroAchievements** | **Built in, Casual only** | No real unlock has been earned with it yet |
 | **Controllers** | **Should work** | Xbox, PlayStation and others: plug in and play, or change the buttons in the launcher. For an old or unusual USB joystick, the page **Controller** sets it up with you, button by button. Tried only with a simulated one so far |
-| **European or Japanese disc** | **No** | |
+| **Japanese disc** (SLPS-02728) | **Yes, new: please tell us how** | Choose it on the page **Disc**: [what works with it](#the-japanese-disc) |
+| **European disc** | **No** | |
 | **The Windows version from GOG or Steam** | **No** | This port needs the PlayStation disc |
 
 ### What works together
@@ -113,11 +115,20 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 **Not together:** the randomizer and Archipelago, and achievements with either of them. **You don't have to remember this:** what does not fit
 your choice is **greyed out and says why**. Each hack, translation, seed and room has saves of its own.
 
+### The Japanese disc
+
+Choose a Japanese disc, SLPS-02728, on the page **Disc** and press **Play**: the Companion sees which game it is and starts the right program. The text is that disc's own, in Japanese. The picture options, sound,
+loading, comfort, cheats, map, guide, timer, save states and the rest work as they do with the American disc. Its saves are kept apart, in `saves/japan`. Buttons are as on that disc: **circle** says yes and
+**cross** goes back, and **Yes and back buttons** on the page **Game** changes that.
+
+**Only with the American disc for now:** hacks and translations, the page **Uncut** (it puts back what the English version left out), randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions. They need that disc's
+English texts or numbers, so they are greyed out. The menus we added are in English.
+
 ## Quick start
 
 1. Download `breathoffire4-x.y.z-windows-x64.zip` from the [**latest release**](https://github.com/rages4calm/BreathOfFire4PSXRecomp/releases/latest) and unzip it into a folder of its own, one you can
    write to (not Program Files).
-2. Run **Breath of Fire IV Companion.exe**, choose your own **Breath of Fire IV** disc (American) and press **Play**. The disc is a `.cue` file with its `.bin`
+2. Run **Breath of Fire IV Companion.exe**, choose your own **Breath of Fire IV** disc (American or Japanese) and press **Play**. The disc is a `.cue` file with its `.bin`
    files beside it, or a `.chd`. It is checked once and never changed.
 3. In the game press **Esc** (on a controller the **guide button**, or **both sticks pressed in**). Try **Picture shape: 16:9**, **3D sharpness: 4x**, **Steady 3D** and
    **Smooth motion** first.
@@ -339,7 +350,7 @@ The logo and the picture of the dragon were made for this project: the letters a
 
 ### Getting it running
 
-**Which disc works?** The American version, SLUS-01324 ([exact numbers](#disc-identity)). A `.cue` with its `.bin` files, or a `.chd`. The launcher checks it and
+**Which disc works?** The American version, SLUS-01324, and the Japanese one, SLPS-02728 ([exact numbers](#disc-identity)). A `.cue` with its `.bin` files, or a `.chd`. The launcher checks it and
 says what is wrong with any other. Please don't ask where to find one.
 
 **I only have an `.iso`, `.pbp`, `.ecm` or `.img`.** These don't work. Make a `.cue` and `.bin`, or a `.chd`, from your own disc.
@@ -413,7 +424,9 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **Can I play in another language?** With a fan translation made for the American disc, on the page **Hacks & languages**. Some of them, the Spanish one among them, come with a program that changes a disc in one file: Companion, **Tools**, **Copy your disc for a patch program** makes such a copy, so your own disc stays as it is.
 
-**Can I play with my European or Japanese disc?** Not yet: each is another build of the game.
+**Can I play with my Japanese disc?** Yes, with SLPS-02728: [what works with it](#the-japanese-disc). The later Japanese edition, SLPM-87159, was never here to try. If you have it, please [tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/11) what the launcher says.
+
+**Can I play with my European disc?** Not yet: it is another build of the game.
 
 **Do achievements work?** They are built in, in Casual mode, and were tested with a stand-in for the site only. Hardcore is not possible with save states and rewind. If one unlocks for you, please tell us.
 
@@ -450,14 +463,14 @@ put that file in. The form also asks for your version, your device and where you
 
 ## Disc identity
 
-| | American |
-|---|---|
-| Disc | Breath of Fire IV (USA), SLUS-01324 |
-| Publisher | Capcom |
-| Data track (Track 1) | 645066576 bytes |
-| CRC32 | `29d0f94c` |
-| SHA-1 | `24be71b32aeb52a930bc08dccda5db61e904de8a` |
-| SHA-256 | `c088a272db214ec274f68de45a2be1ff69796ef948d671240f3e35854bd8c0db` |
+| | American | Japanese |
+|---|---|---|
+| Disc | Breath of Fire IV (USA), SLUS-01324 | Breath of Fire IV: Utsurowazaru Mono (Japan), SLPS-02728 |
+| Publisher | Capcom | Capcom |
+| Data track (Track 1) | 645066576 bytes | 654589824 bytes |
+| CRC32 | `29d0f94c` | `33362413` |
+| SHA-1 | `24be71b32aeb52a930bc08dccda5db61e904de8a` | `2c50bca24e0cf644e6dc4a30b2887b676bf16698` |
+| SHA-256 | `c088a272db214ec274f68de45a2be1ff69796ef948d671240f3e35854bd8c0db` | `ab32c851cc068d828502876c5848b7bffb67f50e652497e4b37d1236c63e9995` |
 
 ## All documents
 

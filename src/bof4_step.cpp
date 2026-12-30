@@ -1,4 +1,5 @@
 /* What this port does once in every step of the game. */
+#include "bof4_where.h"
 #include <initializer_list>
 #include "bof4_achievements.h"
 #include "bof4_ap.h"
@@ -18,8 +19,8 @@
 
 namespace {
 
-constexpr uint32_t kVSync = 0x801617B4;                /* VSync, which the game waits in: menus, movies and the title too */
-constexpr uint32_t kFrameWait = 0x801396D8;            /* where the main loop goes on after it; the loop asks a second time only to know how long it took */
+constexpr uint32_t kVSync = us(0x801617B4);                /* VSync, which the game waits in: menus, movies and the title too */
+constexpr uint32_t kFrameWait = behind(0x801396D8, 0x801617B4);            /* where the main loop goes on after it; the loop asks a second time only to know how long it took */
 
 int vsync(CPUState *cpu) {
     bof4_screen_step();

@@ -64,7 +64,7 @@ def play(g):
         was = cubes()
         if not g.go(cell) or not g.face(way):
             return False
-        g.tap("CROSS" if forward else "CIRCLE", 4, 40)
+        g.tap("!CROSS" if forward else "!CIRCLE", 4, 40)
         if cubes() == was:
             return False
     g.step(240)

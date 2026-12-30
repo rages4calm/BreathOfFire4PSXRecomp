@@ -1,7 +1,7 @@
 # Every setting
 
 All of them are in the Companion and in the menu of the game (**Esc**). The choice in **bold** is the one it starts with, and it is
-nearly always the original. This page is written by `tools/make_settings_doc.py`.
+nearly always the original. **¹** only with the American disc: it needs that disc's English texts or numbers. This page is written by `tools/make_settings_doc.py`.
 
 ## Display
 
@@ -60,7 +60,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Enemy HP | **Original** · Always a bar · Bar and number | What you see of an enemy while you choose whom to attack. The game shows a bar, and a ? for some. |
 | Loading | Original · **Fast** | Fast leaves out the wait for the disc drive, so the start, doors, menus and battles come sooner. Speech and movies keep their time. Original waits as long as the PlayStation did. The game counts on while it waits, so random battles can come at other steps. |
 | Transitions | Original · **Quick** | Quick makes the dark at doors and around the menu shorter and turns pages faster, and a button ends messages in battle and the night at an inn or in the tent. Scenes of the story keep their time. |
-| Descriptions | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
+| Descriptions ¹ | **Original** · Clear | What the menus say about equipment. Clear tells the rules of the pieces that keep something to themselves, such as the Cursed Sword and the Rigs, in our own words. |
 | Masters' lessons | **Visit them** · From the Guide | From the Guide: when you have what a master asks for and somebody studies there, the page Guide of this menu gives you the lesson without the walk. You have to have met the master. |
 | Shift | **As in the game** · From the start | The game's own way to travel at once: SELECT on the world map, then a place where the party has been. It is taught late, in Shyde. From the start: it is open from the beginning, for places you have been to since this is on, as far as the open roads lead. |
 | Chests left | **Say nothing** · Where they go for good · On every map | Says how many chests are still shut when you walk into a place. Where they go for good: only where the story closes the place or takes the chests away later. The Guide has the count for every place. |
@@ -76,11 +76,11 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Read text aloud | **Off** · On | A voice of your computer reads conversations, questions, shop talk, battle messages and level-ups. The next page cuts it off, and the game never waits for it. |
-| Voice | what is there on your computer | Every voice installed in Windows. More can be added in the Windows settings under Time & language, Speech. On Linux the desktop chooses the voice. |
-| Voice speed | Slow · **Normal** · Fast · Fastest | How fast the voice reads. |
-| Voice volume | 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the voice is, beside the game's own volume. |
-| Captions | **Off** · On | Shows the same text once more in large plain letters, above or below the game's own box. Works with or without the voice. |
+| Read text aloud ¹ | **Off** · On | A voice of your computer reads conversations, questions, shop talk, battle messages and level-ups. The next page cuts it off, and the game never waits for it. |
+| Voice ¹ | what is there on your computer | Every voice installed in Windows. More can be added in the Windows settings under Time & language, Speech. On Linux the desktop chooses the voice. |
+| Voice speed ¹ | Slow · **Normal** · Fast · Fastest | How fast the voice reads. |
+| Voice volume ¹ | 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the voice is, beside the game's own volume. |
+| Captions ¹ | **Off** · On | Shows the same text once more in large plain letters, above or below the game's own box. Works with or without the voice. |
 
 ## Game
 
@@ -133,34 +133,34 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Cut scenes | **Off** · On | Brings back what was cut from two scenes: a joke at a guarded gate, and a killing in a castle late in the game. Safe with old saves. |
-| Dengeki Store | **Off** · On | Opens a cut shop with a lottery, in a wood south-west of Mt. Glom, once you know the way to the mountain. In English. Safe with old saves. |
-| Scias can Identify | **Off** · On | His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves. |
+| Cut scenes ¹ | **Off** · On | Brings back what was cut from two scenes: a joke at a guarded gate, and a killing in a castle late in the game. Safe with old saves. |
+| Dengeki Store ¹ | **Off** · On | Opens a cut shop with a lottery, in a wood south-west of Mt. Glom, once you know the way to the mountain. In English. Safe with old saves. |
+| Scias can Identify ¹ | **Off** · On | His cut skill: shows an enemy's HP, treasure and what hurts it. Red is weak, blue is strong. Safe with old saves. |
 
 ## Randomizer
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Randomizer | **Off** · On | A new game with everything below shuffled. Your normal saves are not used and not changed. Achievements are off. |
-| Seed | text | The same seed with the same choices is the same game for everybody. Any text. Empty: the game makes one up. |
-| Chests | Off · **On** | What lies in the 167 chests. |
-| Hiding places | Off · **On** | What lies in the 39 places to search: barrels, cupboards, corners. Together with the chests, things move between both. |
-| Shops | **Off** · On | What the shops sell. A weapon shop still sells weapons, and each thing keeps its price. Three shops with rare goods stay. |
-| What enemies leave behind | **Off** · On | Each kind of enemy leaves other things behind. Meat, straw and scrap stay with those who have them: people ask for them. |
-| Spells learned by level | **Off** · On | Your friends learn each other's spells: healing in place of healing, attacks in place of attacks. What they can do from the start stays. |
-| What masters teach | **Off** · On | The 39 lessons of the masters change places. What a master asks for stays. |
-| Who fights together | **Off** · On | The enemies of a place stand together in other groups. No enemy leaves its place, so its strength stays fair. Bosses stay. |
-| Music of places | **Off** · On | Towns, dungeons and the world map play each other's songs. Battles and scenes keep their own. |
-| Spoiler file | **Off** · On | Writes what lies where into spoiler.txt in the save folder of the seed. |
+| Randomizer ¹ | **Off** · On | A new game with everything below shuffled. Your normal saves are not used and not changed. Achievements are off. |
+| Seed ¹ | text | The same seed with the same choices is the same game for everybody. Any text. Empty: the game makes one up. |
+| Chests ¹ | Off · **On** | What lies in the 167 chests. |
+| Hiding places ¹ | Off · **On** | What lies in the 39 places to search: barrels, cupboards, corners. Together with the chests, things move between both. |
+| Shops ¹ | **Off** · On | What the shops sell. A weapon shop still sells weapons, and each thing keeps its price. Three shops with rare goods stay. |
+| What enemies leave behind ¹ | **Off** · On | Each kind of enemy leaves other things behind. Meat, straw and scrap stay with those who have them: people ask for them. |
+| Spells learned by level ¹ | **Off** · On | Your friends learn each other's spells: healing in place of healing, attacks in place of attacks. What they can do from the start stays. |
+| What masters teach ¹ | **Off** · On | The 39 lessons of the masters change places. What a master asks for stays. |
+| Who fights together ¹ | **Off** · On | The enemies of a place stand together in other groups. No enemy leaves its place, so its strength stays fair. Bosses stay. |
+| Music of places ¹ | **Off** · On | Towns, dungeons and the world map play each other's songs. Battles and scenes keep their own. |
+| Spoiler file ¹ | **Off** · On | Writes what lies where into spoiler.txt in the save folder of the seed. |
 
 ## Archipelago
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Archipelago | **Off** · On | The room decides what lies in chests, in hiding places and where seven things of the story were, and keeps saves of its own. The randomizer and achievements are off meanwhile. |
-| Server | text | Address and port as your room's page shows them, for example archipelago.gg:12345. |
-| Slot name | text | Your player name in the room, exactly as in your YAML file. |
-| DeathLink | **Off** · On | When your party falls in battle, everybody with DeathLink falls, and the other way round. The room's own choice counts when you connect. |
+| Archipelago ¹ | **Off** · On | The room decides what lies in chests, in hiding places and where seven things of the story were, and keeps saves of its own. The randomizer and achievements are off meanwhile. |
+| Server ¹ | text | Address and port as your room's page shows them, for example archipelago.gg:12345. |
+| Slot name ¹ | text | Your player name in the room, exactly as in your YAML file. |
+| DeathLink ¹ | **Off** · On | When your party falls in battle, everybody with DeathLink falls, and the other way round. The room's own choice counts when you connect. |
 
 ## Packs
 
@@ -174,4 +174,4 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Use RetroAchievements | Off · **On** | Unlocks achievements while you play, once you are signed in. Without a sign-in the game never contacts the site. Casual only: save states and rewind rule out Hardcore. |
+| Use RetroAchievements ¹ | Off · **On** | Unlocks achievements while you play, once you are signed in. Without a sign-in the game never contacts the site. Casual only: save states and rewind rule out Hardcore. |

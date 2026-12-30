@@ -1,0 +1,50 @@
+# Written by tools/make_region_map.py from game.toml: the Japanese game, SLPS-02728. Do not edit.
+
+[game]
+name = "Breath of Fire IV"
+id = "SLPS-02728"
+players = 1
+exe = "build/disc_japan/SLPS_027.28"
+disc = "build/disc_japan/Breath of Fire IV - Utsurowazaru Mono (Japan).cue"
+load_address = "0x800f0800"
+entry_pc = "0x801313b0"
+text_size = "0x00108800"
+stack_base = "0x801FFFF0"
+
+[prepare_disc]
+out_dir = "build/disc_japan"
+bin_name = "Breath of Fire IV - Utsurowazaru Mono (Japan) (Track 1).bin"
+cue_name = "Breath of Fire IV - Utsurowazaru Mono (Japan).cue"
+boot_exe = "SLPS_027.28"
+known_sizes = [654589824]
+known_md5 = ["540b8d43425a4cbecd2ae4aa0b92e389"]
+known_sha1 = ["2c50bca24e0cf644e6dc4a30b2887b676bf16698"]
+known_sha256 = ["ab32c851cc068d828502876c5848b7bffb67f50e652497e4b37d1236c63e9995"]
+known_crc32 = ["33362413"]
+
+[recompiler]
+seeds = "seeds/japan_funcs.txt"
+out_dir = "build/generated/japan"
+strict = true
+
+[runtime]
+window_title = "Breath of Fire IV"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+pgxp_tolerance = -1.0
+
+[timing]
+guest_cycle_scale = 4
+guest_cycle_scale_gated = true
+
+[controller]
+default_mode = "digital"
+deadzone = 7849
+
+[widescreen.cull]
+bias_sites = ["0x80139D10", "0x8013B894", "0x8013B8CC", "0x8013B904", "0x8013B93C", "0x8013C840", "0x8013C878", "0x8013C8B0", "0x8013C8E8", "0x8013E180", "0x8013E1B8", "0x8013E1F0", "0x8013E228", "0x8013FA10", "0x8013FA48", "0x8013FA80", "0x8013FAB8", "0x801407C0", "0x801407F8", "0x80140830", "0x80140868", "0x80140E78", "0x80140EB0", "0x80140EE8", "0x80140F20"]
+range_sites = ["0x80139D18", "0x8013B89C", "0x8013B8D4", "0x8013B90C", "0x8013B944", "0x8013C848", "0x8013C880", "0x8013C8B8", "0x8013C8F0", "0x8013E188", "0x8013E1C0", "0x8013E1F8", "0x8013E230", "0x8013FA18", "0x8013FA50", "0x8013FA88", "0x8013FAC0", "0x801407C8", "0x80140800", "0x80140838", "0x80140870", "0x80140E80", "0x80140EB8", "0x80140EF0", "0x80140F28"]

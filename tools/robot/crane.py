@@ -59,7 +59,7 @@ def load(g):
     if s["map"] != MAP or s["mode"] != "field" or not look(g)["going"]:
         return False
     cpu = Cpu(g.memory())
-    where = [cpu.call(OBJECT, 0, i) for i in range(CRATE + 1)]
+    where = [cpu.call(g.there(OBJECT), 0, i) for i in range(CRATE + 1)]
     for _ in range(24):
         c = look(g)
         if g.state()["map"] != MAP or not c["going"] or c["loaded"] >= 10:

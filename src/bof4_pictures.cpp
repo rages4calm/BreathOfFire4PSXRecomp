@@ -1,4 +1,5 @@
 /* Picture packs, and the HD pictures the Companion makes from the player's disc. The toolkit finds and draws the new pictures; this tells it which folder to take them from. */
+#include "bof4_where.h"
 #include "bof4_options.h"
 #include "gpu_hd_textures.h"
 #include "mod_plugins.h"
@@ -24,7 +25,7 @@ static bool plants() {
 /* A spell darkens the place, a scene fades: the game then writes other colours into the sets it shows, 32 rows of 256 that go to rows
  * 240 and 496 of video memory, and keeps the real ones beside them. With those the HD pictures stay, drawn as dark as the game wants them. */
 static int real_colours(int x, int y, int count, const uint16_t *shown, uint16_t *real) {
-    constexpr uint32_t kReal = 0x80036000, kShown = 0x8003A000;
+    constexpr uint32_t kReal = us(0x80036000), kShown = us(0x8003A000);
     const int row = y >= 496 ? y - 480 : y >= 240 && y < 256 ? y - 240 : -1;
     if (row < 0 || x + count > 256) return 0;
     const uint32_t at = (uint32_t)(row * 256 + x) * 2;

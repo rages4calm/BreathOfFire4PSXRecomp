@@ -2,6 +2,7 @@
  * wait. That is a message in a battle, which stands for a second and a half, and the night at an inn or in the tent, which lasts as
  * long as its melody. And the empty box between two pages of a conversation is there for a moment only. The scenes of the story
  * keep their own time: people, music and pictures belong together there. */
+#include "bof4_where.h"
 #include "bof4_options.h"
 #include "cpu_state.h"
 #include "func_override.h"
@@ -9,17 +10,17 @@
 
 namespace {
 
-constexpr uint32_t kPressed = 0x80116D3A;              /* the buttons that were just pressed */
+constexpr uint32_t kPressed = us(0x80116D3A);              /* the buttons that were just pressed */
 
-constexpr uint32_t kPage = 0x8014D274, kBox = 0x8011DECC;              /* the box waits for the button that turns the page; then its state is 1, and it stays empty for the steps at +6 */
+constexpr uint32_t kPage = us(0x8014D274), kBox = us(0x8011DECC);              /* the box waits for the button that turns the page; then its state is 1, and it stays empty for the steps at +6 */
 
-constexpr uint32_t kMessages = 0x801C35CC, kList = 0x8011DFD8; /* shows the first of four messages: its text (-1: none), the steps left (-1: until something else takes it away) */
-constexpr uint32_t kMessagesCode[] = {0x3C028012, 0x9442DEE4, 0x27BDFFD8, 0xAFBF0020};
+constexpr uint32_t kMessages = us(0x801C35CC), kList = us(0x8011DFD8); /* shows the first of four messages: its text (-1: none), the steps left (-1: until something else takes it away) */
+constexpr uint32_t kMessagesCode[] = {code(0x801C35CC, 0, 0x3C028012), code(0x801C35CC, 1, 0x9442DEE4), code(0x801C35CC, 2, 0x27BDFFD8), code(0x801C35CC, 3, 0xAFBF0020)};
 
 /* A night. The record it gets: +1 how far it is, 2 while the melody plays; kWho 2: a night the story sends. The melody comes from the
  * disc and ends when the disc has got as far as kMelodyEnd, so that is how it is ended here too: its player then comes to rest by itself. */
-constexpr uint32_t kNight = 0x801E25E0, kWho = 0x8011B697, kMelodyEnd = 0x8011CCDC;
-constexpr uint32_t kNightCode[] = {0x27BDFFE0, 0xAFB00010, 0x00808021, 0xAFBF001C};
+constexpr uint32_t kNight = us(0x801E25E0), kWho = us(0x8011B697), kMelodyEnd = us(0x8011CCDC);
+constexpr uint32_t kNightCode[] = {code(0x801E25E0, 0, 0x27BDFFE0), code(0x801E25E0, 1, 0xAFB00010), code(0x801E25E0, 2, 0x00808021), code(0x801E25E0, 3, 0xAFBF001C)};
 
 bool quick() {
     static unsigned seen = ~0u;

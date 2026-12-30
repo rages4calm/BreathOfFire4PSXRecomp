@@ -144,7 +144,7 @@ public static class NativeConfig
         // it at its start, and here it only goes away again with the one it is for.
         var written = settings.Get("memcard", "dir") is { Kind: TomlKind.String, Text.Length: > 0 } set ? set.Text : null;
         var seed = written is null ? "" : SeedFolder.Match(written).Value;
-        var ordinary = written is null ? null : HackFolder.Replace(written[..^seed.Length], "");
+        var ordinary = written is null ? null : HackFolder.Replace(CountryFolder.Replace(written[..^seed.Length], ""), "");
         if (!(after.TryGetValue(seed.Length > 0 && seed[1] == 'r' ? "randomizer.enabled" : "archipelago.enabled", out var kept) && GameOptions.TextOf(kept) == "true")) seed = "";
         var wanted = hackSaves is not null ? $"{ordinary ?? "saves"}/hacks/{hackSaves}{seed}" : seed.Length > 0 ? ordinary + seed : ordinary == "saves" && ordinary != written ? null : ordinary;
         if (wanted is null && written is not null) settings.Remove("memcard", "dir");
@@ -175,7 +175,8 @@ public static class NativeConfig
     /// <summary>The room password the game would send.</summary>
     public static string StoredPassword(string folder) => Load(folder, RoomFile).Bytes is { Length: > 4 } bytes ? Dpapi.Unprotect(System.Text.Encoding.ASCII.GetString(bytes).Trim()) : "";
 
-    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$"), SeedFolder = new(@"[\\/](rando|ap)[\\/][^\\/]+$");
+    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$"), SeedFolder = new(@"[\\/](rando|ap)[\\/][^\\/]+$"),
+        CountryFolder = new(@"[\\/]japan$");
 
     private static TomlValue Number(GameOptions.Entry entry, string text)
     {
@@ -211,13 +212,16 @@ public static class NativeConfig
         return new(Path.Combine(folder, SettingsFile), bytes, revision, settings.ToBytes());
     }
 
-    /// <summary>The file of memory card 1 or 2: saves/card1.mcd, unless settings.toml names another.</summary>
-    public static string CardPath(string folder, int card)
+    /// <summary>The file of memory card 1 or 2: saves/card1.mcd, unless settings.toml names another. The Japanese game keeps its own in the folder japan below
+    /// that; it writes so in settings.toml when it starts, and the American game takes it out again.</summary>
+    public static string CardPath(string folder, int card, Country? country = null)
     {
         TomlDocument settings;
         try { settings = Toml(Load(folder, SettingsFile).Bytes); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { settings = TomlDocument.Parse(""); }
         string? Named(string key) => settings.Get("memcard", key) is { Kind: TomlKind.String, Text.Length: > 0 } value ? value.Text : null;
-        return Path.GetFullPath(Path.Combine(folder, Named("card" + card) ?? Path.Combine(Named("dir") ?? "saves", $"card{card}.mcd")));
+        var saves = CountryFolder.Replace(Named("dir") ?? "saves", "");
+        if (country is { American: false }) saves = HackFolder.Replace(SeedFolder.Replace(saves, ""), "") + country.Saves;
+        return Path.GetFullPath(Path.Combine(folder, Named("card" + card) ?? Path.Combine(saves, $"card{card}.mcd")));
     }
 }

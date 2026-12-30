@@ -1,0 +1,10 @@
+# Written by tools/make_region_map.py. The rest is that of title.toml.
+inherits = "title.toml"
+
+[title]
+executable = "BreathOfFire4Japan"
+game_config = "game_japan.toml"
+
+[build]
+definitions = ["BOF4_JAPAN"]
+native_idle_wait_sites = ["0x80159C60", "0x80159CA8"]

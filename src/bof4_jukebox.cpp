@@ -4,6 +4,7 @@
  * here too: they stand in for the place's own in the same way.
  *
  * What is chosen is kept in the game's memory, so saved states and rewinding stay right. */
+#include "bof4_where.h"
 #include "bof4_music.h"
 #include "bof4_rando.h"
 
@@ -16,14 +17,14 @@
 #include <iterator>
 
 namespace {
-constexpr uint32_t kGameMode = 0x80114850, kWanted = 0x80116BCE, kFile = 0x80116BD0, kNow = 0x80116BDC;    /* two songs each: the second lies over the first */
-constexpr uint32_t kTracks = 0x801A0E7C, kLoader = 0x8011C99E;          /* (music file, song in it) by track; 4: nothing is being loaded */
-constexpr uint32_t kPlaceMusic = 0x801CFE5C, kRequest = 0x80190FA4, kStart = 0x80191018, kStop = 0x801910C4, kPause = 0x80191134;
-constexpr uint32_t kStartId = 0x8013E320, kStopId = 0x8013E54C, kLoop = 0x801396D8;
+constexpr uint32_t kGameMode = us(0x80114850), kWanted = us(0x80116BCE), kFile = us(0x80116BD0), kNow = us(0x80116BDC);    /* two songs each: the second lies over the first */
+constexpr uint32_t kTracks = us(0x801A0E7C), kLoader = us(0x8011C99E);          /* (music file, song in it) by track; 4: nothing is being loaded */
+constexpr uint32_t kPlaceMusic = us(0x801CFE5C), kRequest = us(0x80190FA4), kStart = us(0x80191018), kStop = us(0x801910C4), kPause = us(0x80191134);
+constexpr uint32_t kStartId = us(0x8013E320), kStopId = us(0x8013E54C), kLoop = behind(0x801396D8, 0x801617B4);
 constexpr int kTrackCount = 129, kNone = 0xFF;
 
 /* Ours, in memory the game keeps nothing in, behind what bof4_buttons.cpp needs. */
-constexpr uint32_t kOurs = 0x8001D7E0, kMark = 0x314B554A;
+constexpr uint32_t kOurs = us(0x8001D7E0), kMark = 0x314B554A;
 enum Kept : uint32_t { SONG = 4, PLACE, PLACE2, STATE, NEXT, NEXT2 };
 enum State { IDLE, ASKED, LOADING };
 
@@ -92,18 +93,18 @@ bool through_the_fight(void) {
 }
 int pause(CPUState *cpu) {
     const uint32_t from = cpu->gpr[31];
-    return (from == 0x80190914 || from == 0x8019092C) && through_the_fight();
+    return (from == behind(0x80190914, 0x80191134) || from == behind(0x8019092C, 0x80191134)) && through_the_fight();
 }
 int start_id(CPUState *cpu) {
     const uint32_t from = cpu->gpr[31];
-    if (from != 0x80190934 && from != 0x801D2420) return 0;            /* the fight begins; it is won */
+    if (from != behind(0x80190934, 0x8013E320) && from != behind(0x801D2420, 0x8013E320)) return 0;            /* the fight begins; it is won */
     if (!through_the_fight() && !(kept(SONG) && !psx_mod_read_half(kFile))) return 0;      /* no file: a scene's fight came while it was loading */
     cpu->gpr[2] = (uint32_t)-1;
     return 1;
 }
 int stop_id(CPUState *cpu) {
     if ((cpu->gpr[4] & 0xFFFE) != 0x100) return 0;
-    for (const uint32_t from : {0x801D2418u, 0x801AB79Cu, 0x801AB7A4u, 0x801ABA4Cu, 0x801AC330u}) if (cpu->gpr[31] == from) return through_the_fight();
+    for (const uint32_t from : {behind(0x801D2418, 0x8013E54C), behind(0x801AB79C, 0x8013E54C), behind(0x801AB7A4, 0x8013E54C), behind(0x801ABA4C, 0x8013E54C), behind(0x801AC330, 0x8013E54C)}) if (cpu->gpr[31] == from) return through_the_fight();
     return 0;
 }
 

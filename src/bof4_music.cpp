@@ -4,6 +4,7 @@
  * all still work, and this file only has to look at the game's list of running songs, once a step, and play the file
  * that belongs to them at the volume the game asks for. Because everything is read from the game's own memory, save
  * states and rewinding need nothing special. A song without a file is played by the game as always. */
+#include "bof4_where.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
 #include "cpu_state.h"
@@ -33,11 +34,11 @@
 #include <vector>
 
 namespace {
-constexpr uint32_t kSets = 0x8017C8E0, kSongSize = 0xB0;       /* libsnd: the open sets of songs; the game has one, of 6 songs */
+constexpr uint32_t kSets = us(0x8017C8E0), kSongSize = 0xB0;       /* libsnd: the open sets of songs; the game has one, of 6 songs */
 constexpr int kSetCount = 1, kInSet = 6;
-constexpr uint32_t kSepPlay = 0x801596B4, kKeyOn = 0x8015E344;
+constexpr uint32_t kSepPlay = us(0x801596B4), kKeyOn = us(0x8015E344);
 /* The 24 channels of the sound chip. Each remembers which song plays on it, or 0x21 for a sound effect. */
-constexpr uint32_t kChannels = 0x8017D178, kChannelSize = 56, kOwner = 16, kChannelNow = 0x8017D9C0, kChannelStart = 0x8015CEB4;
+constexpr uint32_t kChannels = us(0x8017D178), kChannelSize = 56, kOwner = 16, kChannelNow = us(0x8017D9C0), kChannelStart = us(0x8015CEB4);
 constexpr int kEffect = 0x21;
 enum : uint32_t { PLAYING = 1, PAUSED = 2, ENDED = 0x200 };
 

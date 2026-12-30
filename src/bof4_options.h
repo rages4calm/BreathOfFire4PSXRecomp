@@ -18,6 +18,7 @@ typedef struct Bof4Option {
     int voices;                     /* 1: its choices are also the voices of the computer */
     int clash;                      /* stays at its default while playing: 1 a hack, 2 any hack or translation, 3 a translation */
     int desktop;                    /* 1: of no use on a phone, and not shown there; -1: only of use there */
+    int not_in;                     /* the games (bof4_where.h, GAME_...) that do not have it: it stays at its default there */
 } Bof4Option;
 
 int bof4_option_count(void);
@@ -66,6 +67,8 @@ unsigned short bof4_minigames_press(struct CPUState *cpu);   /* what a small gam
 void bof4_cheats_step(void);                           /* health and AP that stay full */
 int bof4_comfort_wait(struct CPUState *cpu);           /* the game waits for the next blank of the screen: 1 = it need not */
 
+/* Started with the disc of another country: starts the program made for it, and does not come back. */
+void bof4_other_disc(void);
 /* The folder of the player's files, with a slash at the end. */
 const char *bof4_folder(void);
 /* Whether this word is on the command line. */

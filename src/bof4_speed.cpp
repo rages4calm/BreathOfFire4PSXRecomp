@@ -1,5 +1,6 @@
 /* How fast the game really runs, for the log and the problem report: "it is slow" can be the phone, the heat or one place on
  * the map, and these numbers tell them apart. Nothing is written while all is well, but for one line every ten minutes. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -11,8 +12,8 @@
 extern "C" int psx_audio_out_stats(double *fill_ms, double *target_ms, uint64_t *underruns, uint64_t *overflow_drops, double *correction, int *legacy, int *host_rate);      /* main.cpp of the toolkit */
 
 namespace {
-constexpr uint32_t kBlanks = 0x80176514;               /* the PlayStation's own count of pictures, about 59.8 a second */
-constexpr uint32_t kMode = 0x80114850, kMap = 0x8011C944;
+constexpr uint32_t kBlanks = us(0x80176514);               /* the PlayStation's own count of pictures, about 59.8 a second */
+constexpr uint32_t kMode = us(0x80114850), kMap = us(0x8011C944);
 constexpr double kRate = 59.82;
 constexpr int kSlow = 96, kFast = 110;                 /* per cent; above it the player is fast-forwarding */
 

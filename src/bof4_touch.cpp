@@ -7,6 +7,7 @@
  * (the opening, the title, a movie) every button is shown, with the PlayStation's own signs.
  *
  * Compiled everywhere, so the tests can press the same buttons on a computer (command bof4.touch). */
+#include "bof4_where.h"
 #include "bof4_touch.h"
 
 #include <atomic>
@@ -25,7 +26,7 @@ extern "C" int psx_rewind_enabled(void);
 extern "C" void replay_host_set_fast_forward(int enabled);
 
 namespace {
-constexpr uint32_t kMode = 0x80114850, kMap = 0x8011C944, kButtons = 0x80116D84, kFile = 0x8011C998, kWaiting = 0x8011B898, kMapDoes = 0x8011936D;
+constexpr uint32_t kMode = us(0x80114850), kMap = us(0x8011C944), kButtons = us(0x80116D84), kFile = us(0x8011C998), kWaiting = us(0x8011B898), kMapDoes = us(0x8011936D);
 enum { kWorld = 0x805, kMist = 0x433, kLogo = 571, kTitle = 572 };        /* the last two: the file that was loaded last */
 enum Does { YES, BACK, ACT, MENU, DASH, TURN_LEFT, TURN_RIGHT };          /* places in kButtons */
 enum : uint32_t { A = 1, B = 2, X = 4, Y = 8, L = 16, R = 32, T_START = 64, T_SELECT = 128, UP = 256, RIGHT = 512, DOWN = 1024, LEFT = 2048, LEAD = 4096 };
@@ -69,10 +70,13 @@ uint16_t bof4_touch_pad() {
     const uint32_t tapped = s_tapped.exchange(0), t = s_pressed | (now - before < 250 ? tapped : 0);     /* not one from before a movie */
     if (!t) return 0;
     uint16_t out = 0;
-    if (t & A) out |= button(YES, P_CROSS);
-    if (t & B) out |= walking ? button(DASH, P_CIRCLE) : state == BIG_MAP ? P_CIRCLE : button(BACK, P_TRIANGLE);
-    if (t & X) out |= walking ? button(MENU, P_SQUARE) : P_SQUARE;
-    if (t & Y) out |= walking ? button(ACT, P_TRIANGLE) : P_CIRCLE;
+    /* The American game: cross yes, triangle back, square the menu, circle the rest. The Japanese one: circle, cross, triangle, square. */
+    constexpr uint16_t kYes = kJapan ? P_CIRCLE : P_CROSS, kBack = kJapan ? P_CROSS : P_TRIANGLE, kMenu = kJapan ? P_TRIANGLE : P_SQUARE, kRest = kJapan ? P_SQUARE : P_CIRCLE;
+    const bool land = kJapan && state == WORLD;        /* there the button for the rest shows the whole land, here the one that acts */
+    if (t & A) out |= button(YES, kYes);
+    if (t & B) out |= land ? button(BACK, kBack) : walking ? button(DASH, kRest) : state == BIG_MAP ? kRest : button(BACK, kBack);
+    if (t & X) out |= walking ? button(MENU, kMenu) : kMenu;
+    if (t & Y) out |= land ? kRest : walking ? button(ACT, kBack) : kRest;
     if (t & L) out |= walking ? button(TURN_RIGHT, P_L1) : P_L1;
     if (t & R) out |= walking || state == BATTLE ? button(TURN_LEFT, P_R1) : P_R1;                        /* in a battle: the second page of commands */
     if (t & LEAD) out |= P_R2;

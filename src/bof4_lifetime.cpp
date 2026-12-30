@@ -4,7 +4,9 @@
  * faerie in the village tells them. The others of a save live in 32 bytes of it that no code on the disc uses and that stay
  * empty in a whole game, so they follow the save wherever it goes: other slots, save states and rewinding keep them right by
  * themselves. The numbers of everything ever played are in stats.json beside the game. */
+#include "bof4_where.h"
 #include "bof4_lifetime.h"
+#include "bof4_names.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -22,23 +24,23 @@
 
 namespace {
 
-constexpr uint32_t kMode = 0x80114850, kFile = 0x8011C998, kMap = 0x8011C944, kBlanks = 0x80176514;
+constexpr uint32_t kMode = us(0x80114850), kFile = us(0x8011C998), kMap = us(0x8011C944), kBlanks = us(0x80176514);
 constexpr uint32_t kLogo = 571, kTitle = 572;          /* the files of the logo and the title screen: nobody plays */
-constexpr uint32_t kMoney = 0x8011AD80, kClock = 0x8011AD90, kStory = 0x8011B7D0, kAreas = 43;
-constexpr uint32_t kFree = 0x8011B780, kMark = 0x31544C42;             /* our 32 bytes; "BLT1" */
-constexpr uint32_t kBattle = 0x8011DED4, kNumber = kBattle + 0x17, kExp = 0x8011DF48;      /* phase; which fight of the story, 0: a chance one; what it brings */
-constexpr uint32_t kEnemies = 0x801C6EC0, kEnemy = 0x1C8, kName = 0x9C, kKind = 0x122;
-constexpr uint32_t kParty = 0x801C79B8, kMember = 0x1A4, kWho = 0xA4, kHp = 0xB0, kMostHp = 0xD4;      /* the last two are the enemies' as well */
-constexpr uint32_t kLeader = 0x801172AF, kObjects = 0x80116FB0, kObject = 0xFC;            /* who walks in front; the cell at +0xE and +0x16 */
-constexpr uint32_t kWords = 0x801B86DC, kWord = 0x801C3B1D;            /* fishing: the big words on the picture, one step; which one */
-constexpr uint32_t kWordsIs[] = {0x27BDFFD0, 0xAFB00018, 0x00808021, 0x3C028012};
+constexpr uint32_t kMoney = us(0x8011AD80), kClock = us(0x8011AD90), kStory = us(0x8011B7D0), kAreas = 43;
+constexpr uint32_t kFree = us(0x8011B780), kMark = 0x31544C42;             /* our 32 bytes; "BLT1" */
+constexpr uint32_t kBattle = us(0x8011DED4), kNumber = kBattle + 0x17, kExp = us(0x8011DF48);      /* phase; which fight of the story, 0: a chance one; what it brings */
+constexpr uint32_t kEnemies = us(0x801C6EC0), kEnemy = 0x1C8, kName = 0x9C, kKind = 0x122;
+constexpr uint32_t kParty = us(0x801C79B8), kMember = 0x1A4, kWho = 0xA4, kHp = 0xB0, kMostHp = 0xD4;      /* the last two are the enemies' as well */
+constexpr uint32_t kLeader = us(0x801172AF), kObjects = us(0x80116FB0), kObject = 0xFC;            /* who walks in front; the cell at +0xE and +0x16 */
+constexpr uint32_t kWords = us(0x801B86DC), kWord = us(0x801C3B1D);            /* fishing: the big words on the picture, one step; which one */
+constexpr uint32_t kWordsIs[] = {code(0x801B86DC, 0, 0x27BDFFD0), code(0x801B86DC, 1, 0xAFB00018), code(0x801B86DC, 2, 0x00808021), code(0x801B86DC, 3, 0x3C028012)};
 enum { FIELD = 2, BATTLE = 5, WON_IT = 7, CATCH = 10 };
 
 /* What is counted. The first ones are ours and kept with the save, `at` and `bytes`: where; the others the game counts. */
 enum Number { WON, FLED, BOSSES, TAKEN, FALLEN, FISH, STEPS, EXP, ZENNY, KEPT, LOST = KEPT, FRAMES, OWN, FIGHTS = OWN, KILLS, CHESTS, FOUND, NIGHTS, TOP, HIT = TOP, HITS, COMBO, NUMBERS };
 struct Kept { uint8_t at, bytes; };
 constexpr Kept kKept[KEPT] = {{4, 2}, {6, 2}, {8, 2}, {10, 2}, {12, 2}, {14, 2}, {16, 4}, {20, 4}, {24, 4}};
-constexpr uint32_t kOwn[NUMBERS - OWN] = {0x8011B67C, 0x8011B738, 0x8011B688, 0x8011B684, 0x8011B73C, 0x8011B760, 0x8011B694, 0x8011B734};      /* totals first, then the best */
+constexpr uint32_t kOwn[NUMBERS - OWN] = {us(0x8011B67C), us(0x8011B738), us(0x8011B688), us(0x8011B684), us(0x8011B73C), us(0x8011B760), us(0x8011B694), us(0x8011B734)};      /* totals first, then the best */
 constexpr const char *kKeys[NUMBERS] = {"battles_won", "battles_fled", "story_battles_won", "biggest_hit_taken", "knock_outs", "fish_caught", "steps", "experience", "zenny",
                                         "battles_lost", "frames", "battles", "enemies_defeated", "chests", "things_found", "nights", "biggest_hit", "combo_hits", "combo_damage"};
 
@@ -152,7 +154,12 @@ void fight_step() {
         const Fighter now = look(at, kKind);
         if (now.here && f.here && now.who == f.who && now.max == f.max && f.hp && !now.hp && s_stats.now()) {
             ++s_kills[now.who]; s_changed = true;
-            if (const std::string is = name(at + kName); !is.empty()) s_names[now.who] = is;
+#ifdef BOF4_JAPAN
+            const std::string is = bof4_foe(now.who);
+#else
+            const std::string is = name(at + kName);
+#endif
+            if (!is.empty()) s_names[now.who] = is;
         }
         f = now;
     }

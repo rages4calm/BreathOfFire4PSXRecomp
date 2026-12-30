@@ -15,6 +15,7 @@
  *
  * The keys are taken before anything else sees them, so they never reach the game while this is on. Vulkan never calls
  * our drawing, so there a mark has no pictures. */
+#include "bof4_where.h"
 #include "bof4_playtest.h"
 #include "bof4_options.h"
 #include "boot_state.h"
@@ -50,9 +51,9 @@
 namespace {
 namespace fs = std::filesystem;
 
-constexpr uint32_t kBlanks = 0x80176514, kGameMode = 0x80114850, kMap = 0x8011C944, kSection = 0x8011C946;
-constexpr uint32_t kParty = 0x80116FB0, kLeads = 0x801172AF;   /* 0xFC bytes each, their cell in the halves at +0xE and +0x16; which one walks in front */
-constexpr uint32_t kPad = 0x80116D36;                      /* what is held on controller 1 */
+constexpr uint32_t kBlanks = us(0x80176514), kGameMode = us(0x80114850), kMap = us(0x8011C944), kSection = us(0x8011C946);
+constexpr uint32_t kParty = us(0x80116FB0), kLeads = us(0x801172AF);   /* 0xFC bytes each, their cell in the halves at +0xE and +0x16; which one walks in front */
+constexpr uint32_t kPad = us(0x80116D36);                      /* what is held on controller 1 */
 constexpr int kBattle = 5;
 constexpr uint32_t kHalfMinute = 1800, kTenMinutes = 36000;
 constexpr int kClipFrames = 90, kClipHeight = 360;

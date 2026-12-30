@@ -7,6 +7,7 @@
  * People are flat pictures without a distance. They get that of an upright card at the place they stand on.
  *
  * Places here are in halves of the game's own units, 128 to a cell, x and y along the map, the third one up. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -31,8 +32,8 @@
 
 namespace {
 
-constexpr uint32_t kFile = 0x8011C954, kMapNumber = 0x8011C944, kSection = 0x8011C946;       /* the map that is loaded */
-constexpr uint32_t kCamera = 0x80138168, kLayers = kCamera + 8, kTables = 0x1F800114;        /* the textures' colours and pages, by number */
+constexpr uint32_t kFile = us(0x8011C954), kMapNumber = us(0x8011C944), kSection = us(0x8011C946);       /* the map that is loaded */
+constexpr uint32_t kCamera = us(0x80138168), kLayers = kCamera + 8, kTables = 0x1F800114;        /* the textures' colours and pages, by number */
 
 struct Corner { float x, y, up, u, v; };
 constexpr int kOpen = 256;

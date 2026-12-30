@@ -4,6 +4,7 @@
  * would.
  *
  * Which bytes hold these numbers is from the documentation of bof4-recomp. */
+#include "bof4_where.h"
 #include <cstdint>
 
 #include "bof4_ap.h"
@@ -14,19 +15,19 @@
 
 namespace {
 
-constexpr uint32_t kMode = 0x80114850, kPhase = 0x8011DED4;      /* 5 is a battle; what the battle is doing, 3 is a round */
-constexpr uint32_t kSaved = 0x8011A94C, kRecord = 0x98;          /* seven characters: +0x14 HP and AP now, +0x38 the most */
-constexpr uint32_t kParty = 0x801C79B8, kMember = 0x1A4;         /* six in a battle: byte 0 bit 0 in use, +0xB0 HP, +0xB4 AP, +0xB8 AP that comes back by resting, +0xD4 and +0xD8 the most */
-constexpr uint32_t kEnemies = 0x801C6EC0, kEnemy = 0x1C8;        /* six in a battle, the same places */
+constexpr uint32_t kMode = us(0x80114850), kPhase = us(0x8011DED4);      /* 5 is a battle; what the battle is doing, 3 is a round */
+constexpr uint32_t kSaved = us(0x8011A94C), kRecord = 0x98;          /* seven characters: +0x14 HP and AP now, +0x38 the most */
+constexpr uint32_t kParty = us(0x801C79B8), kMember = 0x1A4;         /* six in a battle: byte 0 bit 0 in use, +0xB0 HP, +0xB4 AP, +0xB8 AP that comes back by resting, +0xD4 and +0xD8 the most */
+constexpr uint32_t kEnemies = us(0x801C6EC0), kEnemy = 0x1C8;        /* six in a battle, the same places */
 constexpr uint32_t kWho = 0xA4, kHp = 0xB0, kAp = 0xB4, kResting = 0xB8, kMostHp = 0xD4, kMostAp = 0xD8;
 constexpr uint32_t kStats[] = {0xDE, 0xE0, 0xE2, 0xE4, 0x102, 0x104, 0x106, 0x108};       /* power, defense, agility, wisdom: as they are now, and as they were before magic */
-constexpr uint32_t kWritesBack = 0x801CDAC0, kCopy = 0x9C;       /* the end of a battle: everyone's copy goes back over the character it was made from */
-constexpr uint32_t kGive = 0x80194AE8;                 /* puts something into the bag or takes it out: kind, which, how many */
-constexpr uint32_t kUsedInMenu = 0x801B3510, kUsedAtCamp = 0x801AB110;     /* where it is asked to take out what was just used */
-constexpr uint32_t kChosen = 0x801D53CC, kItem = 0x13A, kPlace = 0x188;    /* an item was chosen in battle and leaves the bag at once; what it was, and its place in the bag, to give it back when the choice is taken back */
-constexpr uint32_t kLeaves = 0x801B7284, kCarries = 0x124;       /* (enemy, first or second thing): does it leave that behind; the things, +2 the chance, 7 is always */
-constexpr uint32_t kSteal = 0x801DBBB4, kStealOdds = 0x801E526C;     /* Steal and Pilfer at one enemy; the odds for the chances 0 to 7, against 2048 after a factor of 5 or more */
-constexpr uint32_t kTakeOff = 0x801D8ECC, kHit = 0x8011E130;     /* takes damage off somebody: +0xC whom, +0x10 the blow, whose +0xC is how much */
+constexpr uint32_t kWritesBack = us(0x801CDAC0), kCopy = 0x9C;       /* the end of a battle: everyone's copy goes back over the character it was made from */
+constexpr uint32_t kGive = us(0x80194AE8);                 /* puts something into the bag or takes it out: kind, which, how many */
+constexpr uint32_t kUsedInMenu = behind(0x801B3510, 0x80194AE8), kUsedAtCamp = behind(0x801AB110, 0x80194AE8);     /* where it is asked to take out what was just used */
+constexpr uint32_t kChosen = us(0x801D53CC), kItem = 0x13A, kPlace = 0x188;    /* an item was chosen in battle and leaves the bag at once; what it was, and its place in the bag, to give it back when the choice is taken back */
+constexpr uint32_t kLeaves = us(0x801B7284), kCarries = 0x124;       /* (enemy, first or second thing): does it leave that behind; the things, +2 the chance, 7 is always */
+constexpr uint32_t kSteal = us(0x801DBBB4), kStealOdds = us(0x801E526C);     /* Steal and Pilfer at one enemy; the odds for the chances 0 to 7, against 2048 after a factor of 5 or more */
+constexpr uint32_t kTakeOff = us(0x801D8ECC), kHit = us(0x8011E130);     /* takes damage off somebody: +0xC whom, +0x10 the blow, whose +0xC is how much */
 constexpr uint32_t kInvincible = 1000000;              /* the HP of those whom the story keeps standing; the game takes nothing off them */
 
 struct Choice {
@@ -98,7 +99,7 @@ int chosen(CPUState *cpu) {
     const uint32_t who = psx_mod_read_byte(menu + 0xE);
     if (who > 5) return 1;
     const uint32_t member = kParty + who * kMember, place = psx_mod_read_word(member + kPlace);
-    if (place < 0x8011AD98 || place >= 0x8011B598) return 1;     /* one of the first form's own choices, not from the bag */
+    if (place < us(0x8011AD98) || place >= us(0x8011B598)) return 1;     /* one of the first form's own choices, not from the bag */
     psx_mod_write_byte(place, (uint8_t)psx_mod_read_half(member + kItem));
     psx_mod_write_byte(place + 1, psx_mod_read_byte(place + 1) + 1);
     psx_mod_write_word(member + kPlace, 0);
@@ -133,9 +134,9 @@ void fill(uint32_t now, uint32_t most, uint32_t top) {
     if (full && full <= top && psx_mod_read_word(now) < full) psx_mod_write_word(now, full);
 }
 
-constexpr uint32_t kTakeOffIs[] = {0x3C058012, 0x24A4E130, 0x8C82000C, 0x3C03000F}, kGiveIs[] = {0x27BDFFD0, 0xAFB3001C, 0x00A09821, 0xAFB00010},
-                   kChosenIs[] = {0x3C028014, 0x9042816E, 0x27BDFFE0, 0xAFB10014}, kLeavesIs[] = {0x27BDFFE0, 0x30A500FF, 0x00052880, 0x24A50124},
-                   kStealIs[] = {0x27BDFFD8, 0xAFBF0020, 0xAFB3001C, 0xAFB20018}, kWritesBackIs[] = {0x27BDFFF8, 0x3C028012, 0x2443DED4, 0xAFB00000};
+constexpr uint32_t kTakeOffIs[] = {code(0x801D8ECC, 0, 0x3C058012), code(0x801D8ECC, 1, 0x24A4E130), code(0x801D8ECC, 2, 0x8C82000C), code(0x801D8ECC, 3, 0x3C03000F)}, kGiveIs[] = {code(0x80194AE8, 0, 0x27BDFFD0), code(0x80194AE8, 1, 0xAFB3001C), code(0x80194AE8, 2, 0x00A09821), code(0x80194AE8, 3, 0xAFB00010)},
+                   kChosenIs[] = {code(0x801D53CC, 0, 0x3C028014), code(0x801D53CC, 1, 0x9042816E), code(0x801D53CC, 2, 0x27BDFFE0), code(0x801D53CC, 3, 0xAFB10014)}, kLeavesIs[] = {code(0x801B7284, 0, 0x27BDFFE0), code(0x801B7284, 1, 0x30A500FF), code(0x801B7284, 2, 0x00052880), code(0x801B7284, 3, 0x24A50124)},
+                   kStealIs[] = {code(0x801DBBB4, 0, 0x27BDFFD8), code(0x801DBBB4, 1, 0xAFBF0020), code(0x801DBBB4, 2, 0xAFB3001C), code(0x801DBBB4, 3, 0xAFB20018)}, kWritesBackIs[] = {code(0x801CDAC0, 0, 0x27BDFFF8), code(0x801CDAC0, 1, 0x3C028012), code(0x801CDAC0, 2, 0x2443DED4), code(0x801CDAC0, 3, 0xAFB00000)};
 
 struct Register {
     Register() {

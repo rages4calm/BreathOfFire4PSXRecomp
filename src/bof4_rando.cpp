@@ -1,6 +1,7 @@
 /* The randomizer in the game. Which thing lies where is settled before main() from the seed; the game is only told when it is
  * about to use something: a chest, a hiding place, a shop, the enemies of a battle, a level or a lesson. Every seed has a save
  * folder of its own. */
+#include "bof4_where.h"
 #include "bof4_rando.h"
 #include "bof4_auto.h"
 #include "bof4_ap.h"
@@ -28,21 +29,21 @@
 
 namespace {
 /* A chest is one of the 24 people of a map: 200 bytes each, +8 its number, +9 kind, +10 which, +11 how many, or an amount at +10. */
-constexpr uint32_t kChest = 0x801D3944, kPeople = 0x801172B0, kPerson = 200;
-constexpr uint32_t kChestIs[] = {0x27BDFFD0, 0xAFB3001C, 0x00809821, 0xAFBF002C};
-constexpr uint32_t kSpot = 0x801D29F8;                  /* the party searches a hiding place: its record is at +0xDC of the first argument */
-constexpr uint32_t kSpotIs[] = {0x27BDFFD8, 0x3C028011, 0xAFB40020, 0x24544800};
-constexpr uint32_t kGoods = 0x801AF694, kShops = 0x801AF9A8;            /* a shop puts out what it sells */
-constexpr uint32_t kGoodsIs[] = {0x3C028012, 0x3C04801F, 0x24848AA8, 0x9043A909};
-constexpr uint32_t kFight = 0x801B9858, kEnemies = 0x801F5800;          /* a battle picks who stands there */
-constexpr uint32_t kFightIs[] = {0x27BDFFE8, 0x3C028012, 0x2442DED4, 0xAFBF0010};
+constexpr uint32_t kChest = us(0x801D3944), kPeople = us(0x801172B0), kPerson = 200;
+constexpr uint32_t kChestIs[] = {code(0x801D3944, 0, 0x27BDFFD0), code(0x801D3944, 1, 0xAFB3001C), code(0x801D3944, 2, 0x00809821), code(0x801D3944, 3, 0xAFBF002C)};
+constexpr uint32_t kSpot = us(0x801D29F8);                  /* the party searches a hiding place: its record is at +0xDC of the first argument */
+constexpr uint32_t kSpotIs[] = {code(0x801D29F8, 0, 0x27BDFFD8), code(0x801D29F8, 1, 0x3C028011), code(0x801D29F8, 2, 0xAFB40020), code(0x801D29F8, 3, 0x24544800)};
+constexpr uint32_t kGoods = us(0x801AF694), kShops = us(0x801AF9A8);            /* a shop puts out what it sells */
+constexpr uint32_t kGoodsIs[] = {code(0x801AF694, 0, 0x3C028012), code(0x801AF694, 1, 0x3C04801F), code(0x801AF694, 2, 0x24848AA8), code(0x801AF694, 3, 0x9043A909)};
+constexpr uint32_t kFight = us(0x801B9858), kEnemies = us(0x801F5800);          /* a battle picks who stands there */
+constexpr uint32_t kFightIs[] = {code(0x801B9858, 0, 0x27BDFFE8), code(0x801B9858, 1, 0x3C028012), code(0x801B9858, 2, 0x2442DED4), code(0x801B9858, 3, 0xAFBF0010)};
 constexpr uint32_t kFoe = 0x108;
-constexpr uint32_t kLevelUp = 0x80196EB8, kErshinWakes = 0x80197464, kLevels = 0x8019BBF8;
-constexpr uint32_t kLevelUpIs[] = {0x27BDFFB8, 0xAFB10024, 0x00A08821, 0xA3A40010};
-constexpr uint32_t kErshinIs[] = {0x3C028012, 0x2447AC44, 0x94E2000A, 0x00000000};
-constexpr uint32_t kMasterCode = 0x800F886C, kLessons = 0x800F9684;     /* in every map with a master: 24 bytes each, lessons as (kind, which) from +12 */
-constexpr uint32_t kMasterIs[] = {0x3C028010, 0xAC4497D0, 0x90830004, 0x00000000};
-constexpr uint32_t kNames = 0x80021800, kMode = 0x80114850;
+constexpr uint32_t kLevelUp = us(0x80196EB8), kErshinWakes = us(0x80197464), kLevels = us(0x8019BBF8);
+constexpr uint32_t kLevelUpIs[] = {code(0x80196EB8, 0, 0x27BDFFB8), code(0x80196EB8, 1, 0xAFB10024), code(0x80196EB8, 2, 0x00A08821), code(0x80196EB8, 3, 0xA3A40010)};
+constexpr uint32_t kErshinIs[] = {code(0x80197464, 0, 0x3C028012), code(0x80197464, 1, 0x2447AC44), code(0x80197464, 2, 0x94E2000A), code(0x80197464, 3, 0x00000000)};
+constexpr uint32_t kMasterCode = us(0x800F886C), kLessons = us(0x800F9684);     /* in every map with a master: 24 bytes each, lessons as (kind, which) from +12 */
+constexpr uint32_t kMasterIs[] = {code(0x800F886C, 0, 0x3C028010), code(0x800F886C, 1, 0xAC4497D0), code(0x800F886C, 2, 0x90830004), code(0x800F886C, 3, 0x00000000)};
+constexpr uint32_t kNames = us(0x80021800), kMode = us(0x80114850);
 constexpr int kField = 2, kSkill = 4, kMoney = 255;
 
 struct Session {
@@ -75,10 +76,11 @@ std::string &our_folder() { static std::string folder; return folder; }
 
 /* [memcard] dir of settings.toml: the toolkit keeps cards and save states there. Everything else in the file stays as it is.
  * False when that did not work. */
-bool save_folder(const std::string &sub) {
+bool save_folder(const std::string &asked) {
+    const std::string sub = kJapan ? BOF4_REGION : asked;
     const auto path = in_folder("settings.toml");
     std::string all;
-    if (const auto found = psx::read_player_file(path, all); found != psx::PlayerFile::Read) return found == psx::PlayerFile::Missing && sub.empty();
+    if (const auto found = psx::read_player_file(path, all); found != psx::PlayerFile::Read) return found == psx::PlayerFile::Missing && asked.empty();
     std::vector<std::string> lines;
     std::istringstream in(all);
     for (std::string line; std::getline(in, line);) { if (!line.empty() && line.back() == '\r') line.pop_back(); lines.push_back(line); }
@@ -103,6 +105,10 @@ bool save_folder(const std::string &sub) {
     our_folder().clear();
     for (const std::string own : {"/rando/", "/ap/"})
         if (const auto mark = dir.rfind(own); mark != std::string::npos && dir.find('/', mark + own.size()) == std::string::npos) dir.erase(mark);
+    /* Save states are named after the place where the program starts and the cards look the same in both games: the Japanese one has a folder of its own. */
+    if (const auto mark = dir.rfind("/japan"); mark != std::string::npos && mark + 6 == dir.size()) dir.erase(mark);
+    if (kJapan)
+        if (const auto mark = dir.rfind("/hacks/"); mark != std::string::npos && dir.find('/', mark + 7) == std::string::npos) dir.erase(mark);
     if (!sub.empty()) dir = (dir.empty() ? "saves" : dir) + "/" + sub;
     if (dir == before || (before.empty() && dir == "saves")) { our_folder() = sub; return true; }
     if (dir == "saves" && sub.empty()) { if (row >= 0) lines.erase(lines.begin() + row); }
@@ -129,7 +135,7 @@ void check_save_folder() {
     const auto last = root.rfind('/'), above = last && last != std::string::npos ? root.rfind('/', last - 1) : last;
     std::string taken = above == std::string::npos ? "" : root.substr(above + 1);
     const bool seed = taken.rfind("rando/", 0) == 0 && taken.size() == 6 + 8, room = taken.rfind("ap/", 0) == 0 && taken.find('-') != std::string::npos;
-    if (!seed && !room) taken.clear();
+    if (!seed && !room) taken = root.size() > 6 && root.compare(root.size() - 6, 6, "/japan") == 0 ? "japan" : "";
     if (taken == our_folder()) return;
     const char *title = "Breath of Fire IV", *text =
         "The game was closed to keep your saves safe.\n\n"

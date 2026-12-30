@@ -5,6 +5,7 @@
  * around them that opens and closes softly. The PlayStation can only draw see-through what is marked so in its colours; the
  * marked copies go to three rows of video memory which the game leaves empty.
  * They go there between two pictures: sent right before a list, they stop the sides of a wide picture. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -17,9 +18,9 @@
 namespace {
 
 constexpr uint32_t kPieces = 0x1F80006C, kPiece = 52;                 /* the next free piece of the map; the size of one */
-constexpr uint32_t kMode = 0x80114850, kLeader = 0x801172AF, kParty = 0x80116FB0, kMember = 0xFC, kShown = 0x54;
-constexpr uint32_t kColours = 0x80036000, kFirstRow = 240, kSecondRow = 496;       /* 16 rows of 256 colours each, as in video memory */
-constexpr uint32_t kLoadImage = 0x8016BBBC, kFree = 0x8001D000;       /* (rectangle, picture); the game keeps nothing there */
+constexpr uint32_t kMode = us(0x80114850), kLeader = us(0x801172AF), kParty = us(0x80116FB0), kMember = 0xFC, kShown = 0x54;
+constexpr uint32_t kColours = us(0x80036000), kFirstRow = 240, kSecondRow = 496;       /* 16 rows of 256 colours each, as in video memory */
+constexpr uint32_t kLoadImage = us(0x8016BBBC), kFree = us(0x8001D000);       /* (rectangle, picture); the game keeps nothing there */
 constexpr int kRows = 3, kRow = 501;                   /* the empty rows of video memory */
 constexpr double kWide = 46;                           /* the circle, in dots of the PlayStation's picture */
 enum { FIELD = 2, MESSAGE = 4, TURNING = 6 };
@@ -73,7 +74,7 @@ std::vector<Piece> in_front(uint32_t list) {
     const uint32_t end = psx_mod_read_word(kPieces), from = end & 0x1FFFFF;
     bool past = false;
     for (int n = 0; n < 20000; n++) {
-        const uint32_t at = 0x80000000 | (list & 0x1FFFFC), head = psx_mod_read_word(at);
+        const uint32_t at = us(0x80000000) | (list & 0x1FFFFC), head = psx_mod_read_word(at);
         if (at >= s_from && at < s_to) past = true, out.clear();
         else if (past && head >> 24 == 12 && (at & 0x1FFFFF) < from && from - (at & 0x1FFFFF) <= 1100 * kPiece
                  && psx_mod_read_byte(at + 7) == 0x3C && (psx_mod_read_half(at + 26) & 0x180) == 0x80)

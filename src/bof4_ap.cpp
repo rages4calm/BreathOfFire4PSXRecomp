@@ -11,6 +11,7 @@
  *   The Crank stays where it is: at the dam the party stands behind closed gates until it turns the handle, and could not go and look for it.
  * WHAT THE SAVE KNOWS. No code of the game names the 14 bytes of the save at 8011B6E8 (the 40 before them are the insurance). How many
  *   items were taken stands there, so it is right after any load; an older save gets back what came after it. */
+#include "bof4_where.h"
 #include "bof4_ap.h"
 #include "bof4_ap_net.h"
 #include "bof4_give.h"
@@ -48,15 +49,15 @@ enum Kind { CHEST = 1, HIDDEN = 2, KEY = 4 };
 enum { MONEY = 0x400, KEYS = 0x600, ONE_MORE = 0x1000, MONEY_UNIT = 20 };
 enum { FIELD = 2, BATTLE = 5 };
 
-constexpr uint32_t kMode = 0x80114850, kField = 0x80114870, kMap = 0x8011C944, kFrozen = 0x801172AA, kOrder = 0x8011B6B4;
-constexpr uint32_t kMoneyAt = 0x8011AD80, kClock = 0x8011AD90, kKeyBag = 0x8011B598, kAmounts = 0x8011A914;
-constexpr uint32_t kChestBits = 0x8011B63C, kHiddenBits = 0x8011B65C, kStory = 0x8011B7D0;
-constexpr uint32_t kBattle = 0x8011DED4, kParty = 0x801C79B8, kMember = 0x1A4, kHp = 0xB0;
-constexpr uint32_t kName = 0x8001DF00;                  /* ours: the name of what lies in the place that is being opened */
-constexpr uint32_t kGetName = 0x80193704, kAddKey = 0x80194CD0, kHasKey = 0x80194D6C, kBit = 0x80191828, kAsk = 0x801E1288;
-constexpr uint32_t kGetNameIs[] = {0x3C038002, 0x34631800, 0x308400FF, 0x00042080}, kAddKeyIs[] = {0x27BDFFE8, 0x3C02801A, 0x8C43BB5C, 0x24050018};
-constexpr uint32_t kHasKeyIs[] = {0x00003021, 0x3C02801A, 0x8C45BB5C, 0x24030018}, kBitIs[] = {0x30A200FF, 0x000210C2, 0x00822021, 0x90820000};
-constexpr uint32_t kAskIs[] = {0x27BDFFE0, 0xAFB10014, 0x00008821, 0x308300FF};
+constexpr uint32_t kMode = us(0x80114850), kField = us(0x80114870), kMap = us(0x8011C944), kFrozen = us(0x801172AA), kOrder = us(0x8011B6B4);
+constexpr uint32_t kMoneyAt = us(0x8011AD80), kClock = us(0x8011AD90), kKeyBag = us(0x8011B598), kAmounts = us(0x8011A914);
+constexpr uint32_t kChestBits = us(0x8011B63C), kHiddenBits = us(0x8011B65C), kStory = us(0x8011B7D0);
+constexpr uint32_t kBattle = us(0x8011DED4), kParty = us(0x801C79B8), kMember = 0x1A4, kHp = 0xB0;
+constexpr uint32_t kName = us(0x8001DF00);                  /* ours: the name of what lies in the place that is being opened */
+constexpr uint32_t kGetName = us(0x80193704), kAddKey = us(0x80194CD0), kHasKey = us(0x80194D6C), kBit = us(0x80191828), kAsk = us(0x801E1288);
+constexpr uint32_t kGetNameIs[] = {code(0x80193704, 0, 0x3C038002), code(0x80193704, 1, 0x34631800), code(0x80193704, 2, 0x308400FF), code(0x80193704, 3, 0x00042080)}, kAddKeyIs[] = {code(0x80194CD0, 0, 0x27BDFFE8), code(0x80194CD0, 1, 0x3C02801A), code(0x80194CD0, 2, 0x8C43BB5C), code(0x80194CD0, 3, 0x24050018)};
+constexpr uint32_t kHasKeyIs[] = {code(0x80194D6C, 0, 0x00003021), code(0x80194D6C, 1, 0x3C02801A), code(0x80194D6C, 2, 0x8C45BB5C), code(0x80194D6C, 3, 0x24030018)}, kBitIs[] = {code(0x80191828, 0, 0x30A200FF), code(0x80191828, 1, 0x000210C2), code(0x80191828, 2, 0x00822021), code(0x80191828, 3, 0x90820000)};
+constexpr uint32_t kAskIs[] = {code(0x801E1288, 0, 0x27BDFFE0), code(0x801E1288, 1, 0xAFB10014), code(0x801E1288, 2, 0x00008821), code(0x801E1288, 3, 0x308300FF)};
 constexpr int kFouLu = 6, kCredits = 0x48F, kLost = 6;
 
 /* In the order of the story. `item`: the key item. `map`: where the game hands it over. `shown`: who asks there whether it is in the bag to
@@ -64,17 +65,17 @@ constexpr int kFouLu = 6, kCredits = 0x48F, kLost = 6;
  * there (0: from anywhere); 0: the way asks for the item itself. */
 struct Key { uint8_t id, item; int map; const char *name; uint32_t shown; int way; uint32_t asks; int bit; const char *shut; };
 constexpr Key kKeys[] = {
-    {1, 7, 0x47C, "Wind Flute", 0, 0x1017, 0x801F0BA0, 10 << 8 | 3, "Only the Wind Flute opens the Tower of Wind"},
+    {1, 7, 0x47C, "Wind Flute", 0, 0x1017, behind(0x801F0BA0, 0x80191828), 10 << 8 | 3, "Only the Wind Flute opens the Tower of Wind"},
     {2, 43, 0x1020, "Bond", 0, 0x222, 0, 14 << 8 | 1, "Nobody sells a sandflier without the Bond"},
     {3, 42, 0x427, "Bead", 0, 0, 0, 0, ""},
     {4, 42, 0x428, "Bead", 0, 0, 0, 0, ""},
-    {5, 21, 0x4A1, "Blue Charm", 0x801F0904, 0, 0, 0, ""},
-    {6, 22, 0x4AE, "Yellow Charm", 0x801F14FC, 0, 0, 0, ""},
-    {7, 23, 0x4AF, "Red Charm", 0x801F0BBC, 0, 0, 0, ""},
+    {5, 21, 0x4A1, "Blue Charm", behind(0x801F0904, 0x80194D6C), 0, 0, 0, ""},
+    {6, 22, 0x4AE, "Yellow Charm", behind(0x801F14FC, 0x80194D6C), 0, 0, 0, ""},
+    {7, 23, 0x4AF, "Red Charm", behind(0x801F0BBC, 0x80194D6C), 0, 0, 0, ""},
 };
 constexpr int kCount = (int)std::size(kKeys);
 
-constexpr uint32_t kBlock = 0x8011B6E8, kIndex = kBlock + 2, kRoom = kBlock + 4, kReached = kBlock + 8, kGiven = kBlock + 10, kDone = kBlock + 12, kBlockEnd = kBlock + 14;
+constexpr uint32_t kBlock = us(0x8011B6E8), kIndex = kBlock + 2, kRoom = kBlock + 4, kReached = kBlock + 8, kGiven = kBlock + 10, kDone = kBlock + 12, kBlockEnd = kBlock + 14;
 constexpr int kMagic = 0x3441;                          /* "A4" */
 
 struct Place { Kind kind; int number; bool sent = false; };
@@ -135,7 +136,7 @@ bool ours(int64_t item) { return item > BASE && item < BASE + 0x64000; }
 
 /* Whichever language is in the player's game. */
 std::string game_name(int kind, int which) {
-    const uint32_t list = 0x80021800 + r32(0x80021800 + 4 * (uint32_t)kind);
+    const uint32_t list = us(0x80021800) + r32(us(0x80021800) + 4 * (uint32_t)kind);
     std::string out;
     if (list >> 24 != 0x80) return out;
     const uint32_t at = list + (uint32_t)r16(list + 2 * (uint32_t)which);

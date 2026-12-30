@@ -7,6 +7,7 @@
  *
  * The logo listens to START, the movie after it to three buttons. Here every button ends both, or they end by themselves
  * when the player wants that. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -24,22 +25,28 @@
 
 namespace {
 
-constexpr uint32_t kPadRead = 0x8013AFA4, kButtons = 3;               /* (, controller): what it sent, a 0 for every pressed button */
-constexpr uint32_t kFile = 0x8011C998, kLogo = 571, kTitle = 572;      /* the file that was loaded last; the title brings the movie with it */
-constexpr uint32_t kMovie = 0x801CCFE0, kMovieOver = 0x801CF29C, kPressed = 0x80116D3A;       /* one picture of a movie; 1 when that was the last; the buttons just pressed */
-constexpr uint32_t kMovieIs[] = {0x27BDFFD8, 0x24040001, 0x00002821, 0x3C06801D};
+constexpr uint32_t kPadRead = us(0x8013AFA4), kButtons = 3;               /* (, controller): what it sent, a 0 for every pressed button */
+constexpr uint32_t kFile = us(0x8011C998), kLogo = 571, kTitle = 572;      /* the file that was loaded last; the title brings the movie with it */
+constexpr uint32_t kMovie = us(0x801CCFE0), kMovieOver = us(0x801CF29C), kPressed = us(0x80116D3A);       /* one picture of a movie; 1 when that was the last; the buttons just pressed */
+constexpr uint32_t kMovieIs[] = {code(0x801CCFE0, 0, 0x27BDFFD8), code(0x801CCFE0, 1, 0x24040001), code(0x801CCFE0, 2, 0x00002821), code(0x801CCFE0, 3, 0x3C06801D)};
 constexpr uint16_t START = 1 << 3, STICKS = 3 << 1;
-constexpr uint32_t kMap = 0x8011C944, kWorld = 0x805;
-constexpr uint32_t kLoadImage = 0x8016BBBC, kFree = 0x8001D640, kSlot = 0x60;      /* (rectangle, picture); behind what bof4_walls.cpp needs */
+constexpr uint32_t kMap = us(0x8011C944), kWorld = 0x805;
+constexpr uint32_t kLoadImage = us(0x8016BBBC), kFree = us(0x8001D640), kSlot = 0x60;      /* (rectangle, picture); behind what bof4_walls.cpp needs */
 constexpr int kSlots = 4;
 enum Sign { CIRCLE, CROSS, TRIANGLE, NONE };
 constexpr uint8_t kBit[] = {0x20, 0x40, 0x10};
 
-/* What the game takes a button for: kPlays[wish][the button that is pressed]. */
+/* What the game takes a button for: kPlays[wish][the button that is pressed]. In the American game cross is yes and triangle back, in the
+ * Japanese one circle and cross. */
 constexpr Sign kPlays[3][3] = {
     {CIRCLE, CROSS, TRIANGLE},
+#ifdef BOF4_JAPAN
+    {CROSS, CIRCLE, TRIANGLE},                         /* cross yes, circle back */
+    {CIRCLE, CROSS, TRIANGLE},                         /* circle yes, cross back: as it is */
+#else
     {TRIANGLE, CROSS, CIRCLE},                         /* cross yes, circle back */
     {CROSS, TRIANGLE, CIRCLE},                         /* circle yes, cross back */
+#endif
 };
 
 int wish(void) {
@@ -97,7 +104,7 @@ int pad_read(CPUState *cpu) {
             psx_mod_write_byte(at - 1, (uint8_t)~press);
             psx_mod_write_byte(at, (uint8_t)~(press >> 8));
             func_override_call_original(cpu);
-            if (psx_mod_read_half(0x8011C944) == 0x81F) return 1;    /* on the mast the game reads these two again, for the direction */
+            if (psx_mod_read_half(us(0x8011C944)) == 0x81F) return 1;    /* on the mast the game reads these two again, for the direction */
             psx_mod_write_byte(at - 1, was[0]);
             psx_mod_write_byte(at, was[1]);
             return 1;
@@ -135,7 +142,7 @@ template <int W, int H> void put(CPUState *cpu, int slot, int x, int y, const Pi
 
 /* The font: circle, cross, triangle and square in a row, 16 colours. */
 using Letter = Picture<3, 11>;
-constexpr int kFontX = 1002, kFontY = 182;
+constexpr int kFontX = 1002, kFontY = 184;
 
 Sign letter(const Letter &p) {
     unsigned used = 0;
@@ -166,8 +173,12 @@ bool font(CPUState *cpu) {                             /* did it have to be put 
 using Mark = Picture<5, 8>;
 struct Place { int x, y; Sign sign; bool dark; };
 constexpr Place kPlaces[] = {
+#ifdef BOF4_JAPAN
+    {643, 149, CIRCLE, false}, {703, 215, CROSS, false}, {643, 133, CIRCLE, true},             /* its square and triangle never change */
+#else
     {643, 119, TRIANGLE, false}, {643, 149, CROSS, false}, {703, 215, TRIANGLE, false}, {739, 215, CIRCLE, false},
     {647, 172, TRIANGLE, false}, {643, 103, TRIANGLE, true}, {643, 133, CROSS, true},
+#endif
 };
 
 struct Seen { Sign sign; bool dark; };
@@ -182,7 +193,7 @@ Seen mark(const Mark &p) {
         case 0x0011: return {CIRCLE, false};
         case 0x0004: return {CROSS, false};
         case 0x0028: return {TRIANGLE, false};
-        case 0x0800: return {CIRCLE, true};
+        case 0x0800: case 0x0810: return {CIRCLE, true};
         case 0x1000: return {CROSS, true};
         case 0x0600: return {TRIANGLE, true};
     }
@@ -190,7 +201,7 @@ Seen mark(const Mark &p) {
 }
 
 Mark darker(Mark p) {
-    static constexpr uint8_t dark[] = {27, 17, 28, 25, 27, 26};                 /* for 16 to 21 */
+    static constexpr uint8_t dark[] = {27, 17, 28, 25, kJapan ? 20 : 27, 26};   /* for 16 to 21; the Japanese circle keeps a few bright dots */
     for (uint16_t &w : p) {
         int low = w & 255, high = w >> 8;
         if (low < 22) low = dark[low - 16];

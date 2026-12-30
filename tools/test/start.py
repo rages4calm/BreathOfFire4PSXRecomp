@@ -4,6 +4,7 @@ the opening has to play and a new game has to reach its first place. Hidden and 
     python tools/test/start.py FOLDER DISC                 as it comes, wide, fast text: about a minute
     python tools/test/start.py FOLDER DISC --every 0       every option once at another value, eight at a time (0, 1, 2 ...: which value)
     python tools/test/start.py FOLDER DISC id=value ...    these settings
+    ... --japan                                            with the Japanese disc
 
 FOLDER is the unpacked zip, DISC the .cue. The robot in tools/robot/new_game.py goes on from there, with a debug build.
 """
@@ -58,8 +59,8 @@ def write(folder, known, changed):
         (folder / name).write_text(head + "\n\n".join(f"[{s}]\n" + "\n".join(l) for (t, s), l in lines.items() if t == toolkit) + "\n")
 
 
-def buttons(path):
-    taps = [(1800, "START"), (2104, "START"), (2300, "CROSS")] + [(2430 + 12 * i, "CROSS") for i in range(24)]     # new game, a name, yes
+def buttons(path, yes):
+    taps = [(1800, "START"), (2104, "START"), (2300, yes)] + [(2430 + 12 * i, yes) for i in range(24)]     # new game, a name, yes
     path.write_text("".join(f"{at} {name}\n{at + 3} -\n" for at, name in taps))
 
 
@@ -68,9 +69,9 @@ def run(app, disc, known, name, changed, work):
     for part in ("data", "cards", "pictures"):
         (here / part).mkdir(parents=True)
     write(here / "data", known, changed)
-    buttons(here / "buttons.txt")
+    buttons(here / "buttons.txt", "CIRCLE" if JAPAN else "CROSS")
     env = dict(os.environ, SDL_AUDIODRIVER="dummy", BOF4_NO_BOXES="1", BOF4_LOG="1", BOF4_VOICE_WAV=str(here / "voice.wav"))
-    program = app / ("BreathOfFire4PSXRecomp.exe" if os.name == "nt" else "BreathOfFire4PSXRecomp")
+    program = app / ("BreathOfFire4PSXRecomp.exe" if os.name == "nt" else "BreathOfFire4PSXRecomp")       # it starts the one for the disc by itself
     began = time.time()
     with open(here / "log.txt", "w") as log:
         try:
@@ -110,8 +111,10 @@ def every(known, turn):
 
 
 def main():
+    global JAPAN
+    JAPAN = "--japan" in sys.argv
     app, disc = Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve())
-    known, rest = options(), sys.argv[3:]
+    known, rest = [o for o in options() if not JAPAN or "japan" not in o.get("not_in", ())], [r for r in sys.argv[3:] if r != "--japan"]
     if rest[:1] == ["--every"]:
         jobs = list(every(known, int(rest[1])))
     elif rest:

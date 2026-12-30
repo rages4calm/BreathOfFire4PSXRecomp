@@ -7,6 +7,7 @@
  *
  * Every playthrough has a folder of its own in saves/maps, named by a number in bytes of the save that the game never uses;
  * every part of a place is one small file in it. */
+#include "bof4_where.h"
 #include "bof4_map.h"
 #include "bof4_chests.h"
 #include "bof4_options.h"
@@ -29,11 +30,11 @@
 
 namespace {
 
-constexpr uint32_t kMode = 0x80114850, kField = 0x80114870, kMapNumber = 0x8011C944, kSection = 0x8011C946, kMapData = 0x80116BE8, kLevel = 0x8011A956;
-constexpr uint32_t kParty = 0x80116FB0, kLeader = 0x801172AF, kPeople = 0x801172B0, kFoundBits = 0x8011B65C, kStory = 0x8011B7D0;
+constexpr uint32_t kMode = us(0x80114850), kField = us(0x80114870), kMapNumber = us(0x8011C944), kSection = us(0x8011C946), kMapData = us(0x80116BE8), kLevel = us(0x8011A956);
+constexpr uint32_t kParty = us(0x80116FB0), kLeader = us(0x801172AF), kPeople = us(0x801172B0), kFoundBits = us(0x8011B65C), kStory = us(0x8011B7D0);
 /* The bits of the hiding places have room for 256, and there are 40. The last bytes of that room say which playthrough this is. */
-constexpr uint32_t kGame = 0x8011B674, kMark = 0x34474D42;
-constexpr uint32_t kSpots = 0x800FAE9C, kLists = 0x800FB788;                  /* the world map: its places, and lists of what shows them */
+constexpr uint32_t kGame = us(0x8011B674), kMark = 0x34474D42;
+constexpr uint32_t kSpots = us(0x800FAE9C), kLists = us(0x800FB788);                  /* the world map: its places, and lists of what shows them */
 constexpr int kWalking = 2, kWorld = 0x805, kChest = 9, kNoNumber = 255, kSide = 256, kStart = 12;
 
 enum Kind : uint8_t { CHEST, SPOT };

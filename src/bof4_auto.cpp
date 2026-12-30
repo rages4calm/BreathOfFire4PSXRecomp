@@ -6,6 +6,7 @@
  * quick save, can be touched. Memory cards are not part of a save state: what is on the card
  * stays. "..._quick.cards" beside it remembers what was on the cards; when that changed since, the card has a newer save
  * than the auto save, and going back to the older moment would invite saving over it. */
+#include "bof4_where.h"
 #include "bof4_auto.h"
 #include "bof4_lifetime.h"
 #include "bof4_map.h"
@@ -32,8 +33,8 @@
 namespace {
 namespace fs = std::filesystem;
 
-constexpr uint32_t kMode = 0x80114850, kFile = 0x8011C998, kLogo = 571, kTitle = 572;      /* the file read last: the logo or the title, nobody plays */
-constexpr uint32_t kBattle = 0x8011DED4;               /* what the fight is doing, and at +2 how far that is */
+constexpr uint32_t kMode = us(0x80114850), kFile = us(0x8011C998), kLogo = 571, kTitle = 572;      /* the file read last: the logo or the title, nobody plays */
+constexpr uint32_t kBattle = us(0x8011DED4);               /* what the fight is doing, and at +2 how far that is */
 enum { FIELD = 2, BATTLE = 5, LOST = 6, WORDS = 2 };
 enum { OFF, SAVE, RESUME };                            /* the choices of the option */
 enum { IDLE, ASKED, SAVING, LOADING };

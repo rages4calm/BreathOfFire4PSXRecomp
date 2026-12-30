@@ -7,6 +7,7 @@
  * from how things look: neighbours have the same picture, and a wrong partner bends the walls. A character is a few squares,
  * other ones at each picture of its walk: it moves as a whole. Letters, windows and menus stay unnamed, as the newer picture
  * has them. Addresses of functions are from the documentation of bof4-recomp and from the game's code. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -29,16 +30,16 @@ namespace {
 
 constexpr uint32_t kScratch = 0x1F800000;
 constexpr uint32_t kMapPacket = kScratch + 0x6C;       /* the next free packet for tiles and models */
-constexpr uint32_t kFloors = 0x80143958, kWalls = 0x80144800;          /* draw the listed tiles: first the ground, then what stands up */
-constexpr uint32_t kSquare = 0x8014BC44, kEffect = kScratch + 0xA8;    /* every square passes here if a map effect is on; its number, 0 for none */
+constexpr uint32_t kFloors = us(0x80143958), kWalls = us(0x80144800);          /* draw the listed tiles: first the ground, then what stands up */
+constexpr uint32_t kSquare = us(0x8014BC44), kEffect = kScratch + 0xA8;    /* every square passes here if a map effect is on; its number, 0 for none */
 constexpr uint32_t kTile = kScratch + 0xF8, kWall = kScratch + 0xFC, kModelFace = kScratch + 0x104, kTilePlace = kScratch + 0x40;
-constexpr uint32_t kModel = 0x80145D90, kPlaced = kScratch + 0x108;    /* draws one model of the map, this one */
-constexpr uint32_t kThings = 0x80145958, kThing = 0x80146FA0;          /* doors, chests and the like: draws them all; begins with one */
-constexpr uint32_t kSprite = 0x8014193C, kPacket = 0x80116CC0;         /* draws one person; the next free packet for these */
-constexpr uint32_t kShadows = 0x80118BB0, kShadowsEnd = kShadows + 35 * 52;
-constexpr uint32_t kDrawList = 0x8016C034;             /* DrawOTagEnv: sends the picture */
-constexpr uint32_t kTail = 0x8017C388;                 /* the library ends every picture with a copy of two dots onto themselves */
-constexpr uint32_t kMode = 0x80114850, kMap = 0x8011C944;
+constexpr uint32_t kModel = us(0x80145D90), kPlaced = kScratch + 0x108;    /* draws one model of the map, this one */
+constexpr uint32_t kThings = us(0x80145958), kThing = us(0x80146FA0);          /* doors, chests and the like: draws them all; begins with one */
+constexpr uint32_t kSprite = us(0x8014193C), kPacket = us(0x80116CC0);         /* draws one person; the next free packet for these */
+constexpr uint32_t kShadows = us(0x80118BB0), kShadowsEnd = kShadows + 35 * 52;
+constexpr uint32_t kDrawList = us(0x8016C034);             /* DrawOTagEnv: sends the picture */
+constexpr uint32_t kTail = us(0x8017C388);                 /* the library ends every picture with a copy of two dots onto themselves */
+constexpr uint32_t kMode = us(0x80114850), kMap = us(0x8011C944);
 constexpr uint32_t kFace = 52;                         /* a square of a map or model: POLY_GT4 */
 enum : uint64_t { SQUARE = 1ull << 60, GUESSED = 2ull << 60, PART = 3ull << 60 };
 
@@ -112,15 +113,15 @@ int square(CPUState *) {
 
 /* The map may have 1024 pieces in a picture. Ground and walls come first, so where a very wide picture needs more (Kyria at 48:9),
  * trees and roofs were missing. The game can go on in a second place, for 450 more, which only few maps have. */
-constexpr uint32_t kPieces = 0x1F800076, kSecond = 0x1F800080, kRooms = 0x80024000, kRoom = 0x9000, kPiece = 52,
-                   kMapRooms = 0x8011E168, kListBusy = 0x1F8010A8;     /* the map's own two rooms, one for each picture; bit 24: a list is being read */
+constexpr uint32_t kPieces = 0x1F800076, kSecond = 0x1F800080, kRooms = us(0x80024000), kRoom = 0x9000, kPiece = 52,
+                   kMapRooms = us(0x8011E168), kListBusy = 0x1F8010A8;     /* the map's own two rooms, one for each picture; bit 24: a list is being read */
 uint32_t s_room_used = kRoom, s_lent = 0;
 void more_pieces() {
     s_lent = 0;
     /* Where the last picture had its first 1024 is free as soon as the graphics chip has read them. */
     if (psx_mod_widescreen_view_x_margin() > 0 && !(psx_mod_read_word(kListBusy) & 0x01000000)) {
         psx_mod_write_half(kPieces, 0x800);
-        psx_mod_write_word(kSecond, kMapRooms + 0x400 * kPiece * (psx_mod_read_byte(0x80114A04) ? 0u : 1u));
+        psx_mod_write_word(kSecond, kMapRooms + 0x400 * kPiece * (psx_mod_read_byte(us(0x80114A04)) ? 0u : 1u));
         return;
     }
     /* Or else the end of the room for people and effects, as much as the last pictures left free and 4 KB less. */
@@ -309,7 +310,7 @@ uint32_t s_record;
  * drawn by a function that leaves out what cannot be seen and keeps no number either. What it drew is a part of that list, in
  * the same order and with the same places in the texture; among the ways to pick such a part, the right one lies nearest to
  * where the corners must be on the screen. Some of them sway, so near is not the same as there. */
-constexpr uint32_t kStiff = 0x80148EFC, kStiffModel = kScratch + 0xF0;
+constexpr uint32_t kStiff = us(0x80148EFC), kStiffModel = kScratch + 0xF0;
 
 bool stiff_squares(uint32_t who, uint32_t first, uint32_t end, const uint32_t *turn) {
     const uint32_t model = psx_mod_read_word(kStiffModel);
@@ -579,7 +580,7 @@ void rest(uint32_t list) {
     uint32_t page = 0;
     const bool fight = psx_mod_read_half(kMode) == BATTLE;
     for (int i = 0; i < 20000; i++) {
-        const uint32_t at = 0x80000000u | (list & 0xFFFFFC), tag = psx_mod_read_word(at), length = tag >> 24;
+        const uint32_t at = us(0x80000000) | (list & 0xFFFFFC), tag = psx_mod_read_word(at), length = tag >> 24;
         const uint32_t code = length ? psx_mod_read_byte(at + 7) : 0;
         /* A stove in a shop of Sarai has a face with no picture of its own: it shows what lies where the finished pictures are.
          * It is hidden behind the others, and no picture can be drawn in between while something reads one. So it goes. */
@@ -658,7 +659,7 @@ void rest(uint32_t list) {
 /* The two dots are in the corner of the picture on screen, so that copy looks like a change to it, though it changes
  * nothing. While pictures are drawn in between, the command is left empty. */
 void tail(bool empty) {
-    static const uint32_t copy[] = {0x80000000, 0, 0, 0x00010002};
+    static const uint32_t copy[] = {us(0x80000000), 0, 0, 0x00010002};
     for (uint32_t i = 0; i < 4; i++)
         if (psx_mod_read_word(kTail + 4 * i) != (empty ? copy[i] : 0)) return;
     for (uint32_t i = 0; i < 4; i++) psx_mod_write_word(kTail + 4 * i, empty ? 0 : copy[i]);
@@ -709,4 +710,4 @@ struct Register {
 }  // namespace
 
 void bof4_name(uint32_t first, uint32_t end, uint64_t name) { psx_mod_draw_owner_range(first, end, name, 0); s_named.insert(first); }
-uint32_t bof4_room_end(void) { return s_lent ? s_lent : kRooms + kRoom * (psx_mod_read_byte(0x80114A04) + 1u) - 0x34; }
+uint32_t bof4_room_end(void) { return s_lent ? s_lent : kRooms + kRoom * (psx_mod_read_byte(us(0x80114A04)) + 1u) - 0x34; }

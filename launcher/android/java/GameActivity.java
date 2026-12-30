@@ -33,7 +33,8 @@ public final class GameActivity extends SDLActivity {
 
     private TouchOverlay overlay;
 
-    @Override protected String[] getLibraries() { return new String[] {"main"}; }
+    /** The American game is libmain.so, the Japanese one libjapan.so; this process only ever loads one of them. */
+    @Override protected String[] getLibraries() { return new String[] {"japan".equals(getIntent().getStringExtra("companion.library")) ? "japan" : "main"}; }
 
     @Override public void loadLibraries() { super.loadLibraries(); nativeLoaded(); }
 

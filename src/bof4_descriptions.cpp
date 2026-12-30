@@ -1,6 +1,7 @@
 /* Clear descriptions. Most of the game's own lines already say what a thing does, in numbers; these are the ones that keep
  * something to themselves. Our words, from what the game's code does (damage: 801D3C80 on; equipment: 80193950, 80193C80).
  * That there is something to tell about these was found by bof4-recomp. */
+#include "bof4_where.h"
 #include <cstdint>
 #include <cstring>
 
@@ -9,11 +10,12 @@
 #include "func_override.h"
 #include "mod_plugins.h"
 
+#ifndef BOF4_JAPAN
 namespace {
 
-constexpr uint32_t kGetText = 0x8014C0DC;              /* (id): where the text is */
-constexpr uint32_t kLines = 0x80017000, kSize = 576 * 2;               /* the descriptions, ids from 0x4000, begin with a list of where each is */
-constexpr uint32_t kOwn = 0x8001E000, kRoom = 80;      /* ours go here; the game never keeps anything there */
+constexpr uint32_t kGetText = us(0x8014C0DC);              /* (id): where the text is */
+constexpr uint32_t kLines = us(0x80017000), kSize = 576 * 2;               /* the descriptions, ids from 0x4000, begin with a list of where each is */
+constexpr uint32_t kOwn = us(0x8001E000), kRoom = 80;      /* ours go here; the game never keeps anything there */
 
 /* Codes of the game's text: a number (1 power or defence, 2 weight), the element, the name of a skill, the end of a line. */
 #define PWR "Pwr\7\1 Wgt\7\2 "
@@ -74,3 +76,4 @@ struct Register {
 } s_register;
 
 }  // namespace
+#endif

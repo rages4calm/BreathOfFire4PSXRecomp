@@ -1,6 +1,6 @@
 # Android
 
-The same game and the same Companion, as an app. You need your own **Breath of Fire IV (USA)** PlayStation disc as a file, as on Windows. Nothing of the game is included.
+The same game and the same Companion, as an app. You need your own **Breath of Fire IV** PlayStation disc, American or Japanese, as a file, as on Windows. Nothing of the game is included.
 
 **This app is new.** Players have it running on real devices, one of them an AYN Thor. Tell us how yours does: [say how it went](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new?template=device.yml), with the name of the phone.
 

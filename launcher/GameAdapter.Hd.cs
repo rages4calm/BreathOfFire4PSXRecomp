@@ -7,7 +7,6 @@ public sealed partial class GameAdapter
     internal const string HdId = "picture.hd", PlantsId = "picture.plants";
     /// <summary>What the whole game takes, with some to spare.</summary>
     private const long HdRoom = 9L << 30, PlantsRoom = 1L << 30;
-    private const string Serial = "SLUS-01324";
 
     private IEnumerable<LauncherTool> HdTools()
     {
@@ -41,7 +40,7 @@ public sealed partial class GameAdapter
         if (disc.Kind == DiscCheck.Kind.LeftToGame) return LauncherToolResult.Failure("The launcher cannot look inside a .chd. For the HD pictures, choose your disc as .cue with its .bin files on the Disc page.");
         if (disc.Kind != DiscCheck.Kind.Right || DiscImage.Open(disc.Mount!).DataTrack is not { } track) return LauncherToolResult.Failure(disc.Message);
         if (!pictures.Exists && HostPlatform.FreeRoom(folder) < HdRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The HD pictures need about 9 GB while they are made.");
-        await Task.Run(() => pictures.Make(track, Serial, context.Progress, context.CancellationToken));
+        await Task.Run(() => pictures.Make(track, disc.Country.Serial, context.Progress, context.CancellationToken));
         return LauncherToolResult.Success("The HD pictures are ready. Switch HD pictures on to see them.");
     }
 

@@ -3,6 +3,7 @@
  * The toolkit draws the strips left and right of the old picture, and [widescreen.cull] in game.toml lets the game send it the
  * tiles, models and people out there. What is left is here: how much of the map the game looks at in the first place. Without
  * a wide picture nothing here does anything. Where the window of tiles is kept is from the documentation of bof4-recomp. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -23,16 +24,16 @@
 namespace {
 
 enum { GOING = 1, FIGHT = 5 };
-constexpr uint32_t kMode = 0x80114850;
-constexpr uint32_t kCamera = 0x80138168;               /* +0x7C how far the view reaches to the front and back, +0x7E to the sides */
+constexpr uint32_t kMode = us(0x80114850);
+constexpr uint32_t kCamera = us(0x80138168);               /* +0x7C how far the view reaches to the front and back, +0x7E to the sides */
 constexpr double kRound = 6.283185307179586 / 0x1000;  /* one of the game's angles */
 constexpr uint32_t kScratch = 0x1F800000;
 constexpr uint32_t kCentreX = kScratch + 0x84, kCentreZ = kScratch + 0x86, kReach = kScratch + 0x88, kSide = kScratch + 0x8A,
                    kView = kScratch + 0x8D;            /* bit 0: seen from a corner; bit 1: turned by a quarter */
-constexpr uint32_t kRuns = kScratch + 0x90, kNextRun = kScratch + 0xE0, kList = 0x8017C618, kMostRuns = 64;
-constexpr uint32_t kSlanted = 0x80143654, kStraight = 0x801437E4;      /* list the tiles to draw, seen from a corner or from a side */
-constexpr uint32_t kAddRun = 0x801434D4;               /* one row of tiles: x from, x to, z, x again, z again */
-constexpr uint32_t kDrawTiles = 0x80143930, kModelReach = 0x80145B30, kLayer = 0x80143304;
+constexpr uint32_t kRuns = kScratch + 0x90, kNextRun = kScratch + 0xE0, kList = us(0x8017C618), kMostRuns = 64;
+constexpr uint32_t kSlanted = us(0x80143654), kStraight = us(0x801437E4);      /* list the tiles to draw, seen from a corner or from a side */
+constexpr uint32_t kAddRun = us(0x801434D4);               /* one row of tiles: x from, x to, z, x again, z again */
+constexpr uint32_t kDrawTiles = us(0x80143930), kModelReach = us(0x80145B30), kLayer = us(0x80143304);
 
 unsigned s_sent = 2, s_drawn;                            /* pictures so far; the one in which a map was last drawn */
 bool s_turning;                                        /* a fight begins, and its map is not there yet */
@@ -68,7 +69,7 @@ std::vector<Bof4Run> s_more, s_beyond;                     /* those its list has
 /* The desert the sandflier crosses in the opening is a map of 20 by 20 tiles. The game lays it four times, two by two, and lets it move along
  * below the ship. A picture as wide as three screens looks over the edge of that: there the same map goes on. Not where one looks
  * at the horizon: the sky behind is made for the old edge. */
-constexpr uint32_t kMap = 0x8011C944, kTiles = kScratch + 0xDC, kShiftX = kScratch + 0xD4, kShiftZ = kScratch + 0xD8;
+constexpr uint32_t kMap = us(0x8011C944), kTiles = kScratch + 0xDC, kShiftX = kScratch + 0xD4, kShiftZ = kScratch + 0xD8;
 constexpr int kDesert = 20, kFromAbove = 0x900;
 
 bool desert(void) {
@@ -212,8 +213,8 @@ int model_reach(CPUState *) {
 
 /* The world map lies in a ring of darkness, which ends a little beyond the old picture. Its outer part, black all over,
  * reaches twice as far for a wide one, three times for one as wide as three screens. */
-constexpr uint32_t kRim = 0x801F3CB8, kPacket = 0x80116CC0, kFade = 36;    /* in the world map's own code; the next free packet */
-constexpr uint32_t kRimIs[] = {0x3C028011, 0x90426FAC, 0x27BDFFB8, 0xAFBF0044};
+constexpr uint32_t kRim = us(0x801F3CB8), kPacket = us(0x80116CC0), kFade = 36;    /* in the world map's own code; the next free packet */
+constexpr uint32_t kRimIs[] = {code(0x801F3CB8, 0, 0x3C028011), code(0x801F3CB8, 1, 0x90426FAC), code(0x801F3CB8, 2, 0x27BDFFB8), code(0x801F3CB8, 3, 0xAFBF0044)};
 
 int rim(CPUState *cpu) {
     const int margin = psx_mod_widescreen_view_x_margin(), beyond = margin > 320 ? 2 : 1;
@@ -234,7 +235,7 @@ int rim(CPUState *cpu) {
  * drawn 320 wide, or a sky put together from sprites. The first kind is drawn wider. A sky the game itself repeats is repeated on,
  * and so is the row of grass far away on the plains; any other sky is moved so that it covers the whole picture, and enlarged when
  * it is too narrow for that. */
-constexpr uint32_t kAddPiece = 0x8013AE34;        /* (layer, bytes): hands on the packet at kPacket */
+constexpr uint32_t kAddPiece = us(0x8013AE34);        /* (layer, bytes): hands on the packet at kPacket */
 constexpr int kBackdrop = 5, kTallest = 3;                              /* it grows to 3/2 of its height at most, the rest to the sides only */
 
 struct Piece { uint32_t at, page, window; int x, y, w, h; };
@@ -462,7 +463,7 @@ void widen_sky(const std::vector<Piece> &sky, int margin, bool ring) {
 
 /* The world map's sky runs all the way round in eight parts of 128 dots. The game draws five of them, from the camera's direction: more
  * than the old picture shows, but not enough for a very wide one. The next ones go on to both sides. */
-constexpr uint32_t kPanorama = 0x801F4EE0, kPanoramaIs[] = {0x27BDFF88, 0x3C028014, 0xAFB00050, 0x24508168}, kPanoramaParts = 0x801F7558, kPanoramaHeight = 0x801F760A;
+constexpr uint32_t kPanorama = us(0x801F4EE0), kPanoramaIs[] = {code(0x801F4EE0, 0, 0x27BDFF88), code(0x801F4EE0, 1, 0x3C028014), code(0x801F4EE0, 2, 0xAFB00050), code(0x801F4EE0, 3, 0x24508168)}, kPanoramaParts = us(0x801F7558), kPanoramaHeight = us(0x801F760A);
 bool s_panorama;
 
 int panorama(CPUState *) {
@@ -473,8 +474,8 @@ int panorama(CPUState *) {
 /* The desert's sky in the opening is a ring of three pieces. The game makes a list of the three and then draws four from it: the last
  * is whatever is left there. The old picture never reaches as far as that one, a wide one does. The first piece may stand a whole
  * width to the left, which is_ring would take for a single picture. One is the night, the other the day. */
-constexpr uint32_t kThreeSkies = 0x801F199C, kThreeSkiesIs[] = {0x3C028011, 0x90426FAC, 0x27BDFF98, 0xAFBF0064};
-constexpr uint32_t kThreeDaySkies = 0x801F94C8, kThreeDaySkiesIs[] = {0x27BDFF80, 0x3C028014, 0xAFB00058, 0x24508168};
+constexpr uint32_t kThreeSkies = us(0x801F199C), kThreeSkiesIs[] = {code(0x801F199C, 0, 0x3C028011), code(0x801F199C, 1, 0x90426FAC), code(0x801F199C, 2, 0x27BDFF98), code(0x801F199C, 3, 0xAFBF0064)};
+constexpr uint32_t kThreeDaySkies = us(0x801F94C8), kThreeDaySkiesIs[] = {code(0x801F94C8, 0, 0x27BDFF80), code(0x801F94C8, 1, 0x3C028014), code(0x801F94C8, 2, 0xAFB00058), code(0x801F94C8, 3, 0x24508168)};
 bool s_three_skies;
 
 int three_skies(CPUState *) {
@@ -522,7 +523,7 @@ void widen_carpet(const Carpet &c, int margin) {
 }
 
 /* A fight begins: the last picture turns away into one colour, each made from the one before, in two large pieces. */
-constexpr uint32_t kSwirl = 0x8018FEC4, kSwirlIs[] = {0x27BDFF70, 0xAFB10074, 0x00808821, 0x00002821}, kFirst = 0x8011DED9, kLast = 0x80116CF4;
+constexpr uint32_t kSwirl = us(0x8018FEC4), kSwirlIs[] = {code(0x8018FEC4, 0, 0x27BDFF70), code(0x8018FEC4, 1, 0xAFB10074), code(0x8018FEC4, 2, 0x00808821), code(0x8018FEC4, 3, 0x00002821)}, kFirst = us(0x8011DED9), kLast = us(0x80116CF4);
 
 int swirl(CPUState *cpu) {
     const int margin = psx_mod_widescreen_view_x_margin();
@@ -531,7 +532,7 @@ int swirl(CPUState *cpu) {
     func_override_call_original(cpu);
     const uint8_t who = psx_mod_read_byte(kFirst);         /* bit 1: they are first, red; bit 0: the party is, green; none: blue */
     const uint32_t kept = who & 2 ? 0 : who & 1 ? 8 : 16, dark = 0x2A000000 | (0x383838 & ~(0xFFu << kept)) | 8u << kept;
-    uint32_t last = 0x80000000 | psx_mod_read_word(kLast);
+    uint32_t last = us(0x80000000) | psx_mod_read_word(kLast);
     const auto shows = [](uint32_t at) { return psx_mod_read_byte(at + 7) >> 2 == 0x2C >> 2 && (psx_mod_read_half(at + 22) & 0x180) == 0x100; };
     if (shows(last) && shows(last - 40)) carry_on(last - 40), last = carry_on(last);
     Room room(last);
@@ -605,8 +606,8 @@ bool water_as_it_is(void) { return psx_mod_widescreen_view_x_margin() <= 0 && !m
 void name_water(uint32_t at, uint32_t end, int x, int z) { if (more()) bof4_name(at, end, 4ull << 60 | (uint64_t)(uint16_t)x << 16 | (uint16_t)z); }
 
 /* The sea around the ship: ten by ten squares below the camera, and as many again in three of the eight directions around, those it looks at. */
-constexpr uint32_t kSea = 0x801F2C78, kSeaIs[] = {0x27BDFFC0, 0xAFB20030, 0x00809021, 0xAFB1002C};         /* (how far aside, how far the water has run) */
-constexpr uint32_t kSine = 0x801F33B8, kWaves = kScratch + 0x200, kTime = 0x80116B20, kSetMode = 0x8016EA14, kPushView = 0x80169824, kPopView = 0x801698C8, kSetView = 0x80142FFC;
+constexpr uint32_t kSea = us(0x801F2C78), kSeaIs[] = {code(0x801F2C78, 0, 0x27BDFFC0), code(0x801F2C78, 1, 0xAFB20030), code(0x801F2C78, 2, 0x00809021), code(0x801F2C78, 3, 0xAFB1002C)};         /* (how far aside, how far the water has run) */
+constexpr uint32_t kSine = us(0x801F33B8), kWaves = kScratch + 0x200, kTime = us(0x80116B20), kSetMode = us(0x8016EA14), kPushView = us(0x80169824), kPopView = us(0x801698C8), kSetView = us(0x80142FFC);
 
 int sea(CPUState *cpu) {
     constexpr int kSize = 0x200, kAhead = 13;
@@ -651,7 +652,7 @@ int sea(CPUState *cpu) {
 }
 
 /* The poisoned water at the fishing spot of Chamba, which glimmers: each corner has a light of its own. */
-constexpr uint32_t kPoison = 0x801F0DD4, kPoisonIs[] = {0x27BDFFF0, 0x3C048014, 0x24848168, 0xAFB00008}, kGlimmer = 0x801F19A4, kLists = 0x80116B18;
+constexpr uint32_t kPoison = us(0x801F0DD4), kPoisonIs[] = {code(0x801F0DD4, 0, 0x27BDFFF0), code(0x801F0DD4, 1, 0x3C048014), code(0x801F0DD4, 2, 0x24848168), code(0x801F0DD4, 3, 0xAFB00008)}, kGlimmer = us(0x801F19A4), kLists = us(0x80116B18);
 
 int poison(CPUState *cpu) {
     constexpr int kSize = 0x100;
@@ -685,7 +686,7 @@ int poison(CPUState *cpu) {
 /* What is see-through and bends what lies behind it: the game copies its outline out of the picture so far, to (512, 0), and paints it with that.
  * The outline may begin left of the picture or above it. There video memory goes on at its other end, for a console; the toolkit stops
  * at the edge and copies nothing more. So only what can be seen is copied, to where it would have come. */
-constexpr uint32_t kCopy = 0x8016E8D4;                 /* (packet, rectangle, to x, to y) */
+constexpr uint32_t kCopy = us(0x8016E8D4);                 /* (packet, rectangle, to x, to y) */
 
 int copy(CPUState *cpu) {
     for (uint32_t axis = 0; axis < 2; axis++) {
@@ -705,7 +706,7 @@ constexpr int kCrater = 0x40D, kField = 2;
 
 void creature(uint32_t list) {
     for (int i = 0; i < 20000; ++i) {
-        const uint32_t at = 0x80000000u | (list & 0xFFFFFC), tag = psx_mod_read_word(at);
+        const uint32_t at = us(0x80000000) | (list & 0xFFFFFC), tag = psx_mod_read_word(at);
         if (tag >> 24 == 9 && (psx_mod_read_byte(at + 7) & 0xFD) == 0x2C && (psx_mod_read_half(at + 22) & 0x19F) == 0x108)
             for (uint32_t corner = 0; corner < 4; corner++)
                 if (const int x = half(at + 8 + 8 * corner); x < 0 || x > 320) {
@@ -737,7 +738,7 @@ struct Register {
 } s_register;
 
 /* Pictures have a number, here and in memory where the game keeps nothing. A saved state brings its own. */
-constexpr uint32_t kNumber = 0x8001F000;
+constexpr uint32_t kNumber = us(0x8001F000);
 bool s_loaded;
 
 }  // namespace

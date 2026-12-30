@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "robot"))
+import bof4  # noqa: E402
 import options  # noqa: E402
 
 # What players use, the plain game first. Each place is played with the next one.
@@ -61,8 +63,11 @@ def play(exe, disc, work, state, chosen, pictures, seed, more=(), env=None):
     data = work / "data"
     options.write(data, {k: v for k, v in chosen.items() if k in options.OPTIONS})
     script = work / "presses.txt"
-    script.write_text(presses(seed, pictures, state is None))
-    argv = [str(exe), "--hidden-window", "--no-launcher", "--game", "game.toml", "--disc", str(disc), "--data-dir", str(data), "--memcard-dir", str(work / "cards"),
+    pressed = presses(seed, pictures, state is None)
+    if "Japan" in exe.name:                             # there each thing is on another button
+        pressed = re.sub("CROSS|CIRCLE|TRIANGLE|SQUARE", lambda m: bof4.JAPAN_PAD[m[0]], pressed)
+    script.write_text(pressed)
+    argv = [str(exe), "--hidden-window", "--no-launcher", "--game", "game_japan.toml" if "Japan" in exe.name else "game.toml", "--disc", str(disc), "--data-dir", str(data), "--memcard-dir", str(work / "cards"),
             "--input-script", str(script), "--exit-at-frame", str(pictures), *more]
     if state:
         argv += ["--load-state", str(state)]
@@ -75,7 +80,8 @@ def play(exe, disc, work, state, chosen, pictures, seed, more=(), env=None):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--disc", type=Path, required=True)
-    p.add_argument("--exe", type=Path, default=ROOT / "build" / "train" / ("BreathOfFire4PSXRecomp" + (".exe" if os.name == "nt" else "")))
+    p.add_argument("--exe", type=Path, default=ROOT / "build" / "train" / ("BreathOfFire4PSXRecomp" + (".exe" if os.name == "nt" else "")),
+                   help="for the Japanese disc: build/train-japan/BreathOfFire4Japan.exe, with an --out of its own")
     p.add_argument("--states", type=Path, help="a folder of saved states to play from as well")
     p.add_argument("--only", help="names of states, with commas between them")
     p.add_argument("--pictures", type=int, default=1500, help="how long each place is played, 60 are a second")

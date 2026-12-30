@@ -4,7 +4,9 @@
  * Stamp Card and the Ship Parts. Important things have a bag of their own and are not offered at all: one too early would lead the
  * story astray. A skill becomes one the party knows, as when it is learned with eight others in the way; who uses it is chosen
  * under Skills at a camp, for one Aurum. Where the bags and the skills are is from the documentation of bof4-recomp and our own docs/FUNCTIONS.md. */
+#include "bof4_where.h"
 #include "bof4_give.h"
+#include "bof4_names.h"
 #include "bof4_options.h"
 #include "mod_plugins.h"
 
@@ -12,10 +14,9 @@
 
 namespace {
 
-constexpr uint32_t kMode = 0x80114850, kField = 0x80114870, kFrozen = 0x801172AA, kOrder = 0x8011B6B4;
-constexpr uint32_t kBags = 0x8011AD98, kAmounts = 0x8011A914, kSeen = 0x8011B5DC;
-constexpr uint32_t kSkills = 0x8011B5C8;               /* a bit for each skill from 84 on that somebody has learned */
-constexpr uint32_t kNames = 0x80021800;                /* by kind and number: see 80193704 */
+constexpr uint32_t kMode = us(0x80114850), kField = us(0x80114870), kFrozen = us(0x801172AA), kOrder = us(0x8011B6B4);
+constexpr uint32_t kBags = us(0x8011AD98), kAmounts = us(0x8011A914), kSeen = us(0x8011B5DC);
+constexpr uint32_t kSkills = us(0x8011B5C8);               /* a bit for each skill from 84 on that somebody has learned */
 constexpr int kFouLu = 6, kSkill = 4, kFirstSkill = 84, kMost = 99;
 
 struct Kind { int first, end; const char *button; };
@@ -23,19 +24,6 @@ constexpr Kind kKinds[kGiveKinds] = {{1, 119, "Add an item"}, {1, 88, "Add a wea
 constexpr int kNotOffered[] = {78, 79, 80};            /* items: Faerie Drop, Stamp Card, Ship Parts */
 
 uint8_t r8(uint32_t at) { return psx_mod_read_byte(at); }
-
-std::string name_of(int kind, int number) {
-    const uint32_t list = kNames + psx_mod_read_word(kNames + 4u * (uint32_t)kind);
-    std::string s;
-    if (list >> 24 != 0x80) return s;
-    const uint32_t at = list + psx_mod_read_half(list + 2u * (uint32_t)number);
-    for (uint32_t i = 0; i < 24; ++i) {
-        const uint8_t c = r8(at + i);
-        if (!c) break;
-        if (c >= 32 && c < 127) s += (char)c;
-    }
-    return s;
-}
 
 bool offered(int kind, int number) { return kind || std::find(std::begin(kNotOffered), std::end(kNotOffered), number) == std::end(kNotOffered); }
 
@@ -78,14 +66,14 @@ std::vector<Bof4Gift> bof4_gifts(int kind) {
     std::vector<Bof4Gift> all;
     for (int i = kKinds[kind].first; i < kKinds[kind].end; ++i)
         if (offered(kind, i))
-            if (std::string name = name_of(kind, i); !name.empty()) all.push_back({i, name, has(kind, i)});
+            if (std::string name = bof4_called(kind, i); !name.empty()) all.push_back({i, name, has(kind, i)});
     return all;
 }
 
 std::string bof4_give(int kind, int number) {
     if (kind < 0 || kind >= kGiveKinds || number < kKinds[kind].first || number >= kKinds[kind].end || !offered(kind, number)) return "";
     if (!bof4_give_ready()) return "Not now.";
-    const std::string name = name_of(kind, number);
+    const std::string name = bof4_called(kind, number);
     const int had = has(kind, number);
     if (kind == kSkill) {
         if (had) return "The party knows " + name + " already.";

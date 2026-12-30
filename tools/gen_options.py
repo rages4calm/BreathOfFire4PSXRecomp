@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 
 
+GAMES = {"usa": 1, "japan": 2}                          # as in src/bof4_where.h
+
+
 def text(value):
     return json.dumps(value, ensure_ascii=True)
 
@@ -25,10 +28,11 @@ def main(source, output):
         out.append("static const char *const labels_%d[] = {%s};" % (n, ", ".join(text(c[1]) for c in choices) or "0"))
         when, needs = next(iter(o["when"].items())) if o.get("when") else (None, [])
         clash = ("", "hack", "any", "translation").index(o.get("clash", ""))
-        rows.append("    {%s, %s, %s, %d, %d, %d, %s, values_%d, labels_%d, %d, %s, %s, %d, %s, %d, %d, %d}," % (
+        rows.append("    {%s, %s, %s, %d, %d, %d, %s, values_%d, labels_%d, %d, %s, %s, %d, %s, %d, %d, %d, %d}," % (
             text(o["id"]), text(o["label"]), text(o["help"]), pages.index(o["page"]), o["store"] == "game",
             o["kind"] == "bool" or o.get("number", False), text(o["default"]), n, n, len(choices),
-            text(when) if when else "0", text("|".join(needs)) if when else "0", o.get("controllers", False), text(o["folder"]) if "folder" in o else "0", o.get("list") == "voices", clash, {True: 0, False: 1, "only": -1}[o.get("phone", True)]))
+            text(when) if when else "0", text("|".join(needs)) if when else "0", o.get("controllers", False), text(o["folder"]) if "folder" in o else "0", o.get("list") == "voices", clash, {True: 0, False: 1, "only": -1}[o.get("phone", True)],
+            sum(GAMES[g] for g in o.get("not_in", ()))))
     for o in data["options"]:
         for name in o.get("when", {}):
             assert name in seen, (o["id"], name)

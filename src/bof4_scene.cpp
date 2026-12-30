@@ -3,6 +3,7 @@
  * corner, and what may be seen through. docs/FUNCTIONS.md describes the file.
  *
  * Doors, chests, cranes and people are things of their own and not among the pieces. */
+#include "bof4_where.h"
 #include "bof4_scene.h"
 #include "gpu.h"
 #include "mod_plugins.h"
@@ -13,7 +14,7 @@
 
 namespace {
 
-constexpr uint32_t kFile = 0x8011C954, kSection = 0x8011C946, kCamera = 0x80138168, kLayers = kCamera + 8, kTables = kCamera + 0xE0;
+constexpr uint32_t kFile = us(0x8011C954), kSection = us(0x8011C946), kCamera = us(0x80138168), kLayers = kCamera + 8, kTables = kCamera + 0xE0;
 constexpr double kDown = 0.64, kUp = 0.77;             /* the game looks down at 40 degrees, and so does the map; on the world map straight down */
 constexpr double kDots = 0.3;                          /* a cell of the ground is 19 dots wide, about as many as its picture has */
 constexpr int kMost = 6000;

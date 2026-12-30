@@ -22,6 +22,7 @@
 #include "bof4_mouse.h"
 #include "bof4_music.h"
 #include "bof4_options.h"
+#include "bof4_where.h"
 #include "bof4_playtest.h"
 #include "bof4_press.h"
 #include "bof4_ap.h"
@@ -478,7 +479,7 @@ void paint(int fb_w, int fb_h) {
     int help_h = split ? 0 : slots ? kThumbH + 12 : kHelp;
     if (!slots && !m.rows.empty()) {                   /* room for the longest text of the page, and for a note under it */
         const Row &r = m.rows[m.row];
-        help = wrap(r.option && bof4_hack_blocks(r.option) ? std::string("Not with ") + bof4_hack_name() + (r.option->clash ? ": only for the original English game." : ", which brings this itself.") : r.option && !r.live ? std::string("Needs \"") + bof4_option_find(r.option->when)->label + "\". " + r.help : r.help, across);
+        help = wrap(r.option && r.option->not_in & kGame ? std::string("Only in the American game: it needs the English texts or the numbers of that disc.") : r.option && bof4_hack_blocks(r.option) ? std::string("Not with ") + bof4_hack_name() + (r.option->clash ? ": only for the original English game." : ", which brings this itself.") : r.option && !r.live ? std::string("Needs \"") + bof4_option_find(r.option->when)->label + "\". " + r.help : r.help, across);
         size_t most = help.size();
         for (const Row &other : m.rows) most = std::max(most, wrap(other.help, across).size());
         if (!split) help_h = std::max(help_h, std::min(17 + 11 * (int)most, m.h - head - foot - 6 - 4 * line));

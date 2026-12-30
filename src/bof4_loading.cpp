@@ -15,6 +15,7 @@
  *
  * Quick transitions: the fades at a door and around the menu take half as many steps, and at a door the game does not wait for
  * the music to fade out over 16 steps. Fades that belong to a scene, a battle or an inn keep their time. */
+#include "bof4_where.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -31,20 +32,20 @@ extern "C" int psx_audio_out_stats(double *fill_ms, double *target_ms, uint64_t 
 
 namespace {
 
-constexpr uint32_t kLoad = 0x8013B6F4, kSector = 0x8013B86C;           /* (file); a sector is there: what the drive calls */
-constexpr uint32_t kFullQueue = 0x8013B964, kBadSector = 0x8013B89C, kBadSounds = 0x8013C608;       /* where these calls of kLoad come back to; the last also when no sector came for long */
-constexpr uint32_t kFile = 0x8011C998, kFirst = kFile + 4, kNext = kFile + 5, kState = kFile + 6, kIdle = kFile + 0x14, kQueue = kFile + 0x1C, kHeads = kFile + 0x34;       /* for each place on the queue a byte, 0x80: free; and a word, -1: a new set of sounds begins here */
-constexpr uint32_t kPartLeft = 0x8011CC98;             /* bytes of this part of the file that are still to come */
-constexpr uint32_t kMode = 0x80114850;
+constexpr uint32_t kLoad = us(0x8013B6F4), kSector = us(0x8013B86C);           /* (file); a sector is there: what the drive calls */
+constexpr uint32_t kFullQueue = behind(0x8013B964, 0x8013B6F4), kBadSector = behind(0x8013B89C, 0x8013B6F4), kBadSounds = behind(0x8013C608, 0x8013B6F4);       /* where these calls of kLoad come back to; the last also when no sector came for long */
+constexpr uint32_t kFile = us(0x8011C998), kFirst = kFile + 4, kNext = kFile + 5, kState = kFile + 6, kIdle = kFile + 0x14, kQueue = kFile + 0x1C, kHeads = kFile + 0x34;       /* for each place on the queue a byte, 0x80: free; and a word, -1: a new set of sounds begins here */
+constexpr uint32_t kPartLeft = us(0x8011CC98);             /* bytes of this part of the file that are still to come */
+constexpr uint32_t kMode = us(0x80114850);
 constexpr uint8_t kSounds = 4;                         /* what is on a place of the queue: a piece of sounds */
 constexpr int kPlaces = 24, kRoom = 8;                 /* place 0 is for the file's first sector */
 constexpr int kRate = 12;                              /* sectors for each blank of the screen: with more than 16 the game misses some and reads the file again */
 enum { LOADING = 1, READING = 2 };
 
-constexpr uint32_t kFade = 0x8018F880, kFadeStep = 0x8018F524;         /* starts one, beside the game; one step of it (count *, step, ...) */
-constexpr uint32_t kFadesOut = 0x8018F5F8, kFadesIn = 0x8018F6C8, kFadesDown = 0x80190E44;     /* where a fade beside the game calls that step from; the last goes down into a place on the world map */
-constexpr uint32_t kDoors = 0x8018DE00, kDoorsEnd = 0x8018F474;        /* the game's modes: a map is there, a door, the menu and back */
-constexpr uint32_t kMusicOut = 0x8018DF6C, kAtDoor = 0x8018E1C0, kDoorSteps = 0x80116BD4;      /* the music of this map ends, over this many steps */
+constexpr uint32_t kFade = us(0x8018F880), kFadeStep = us(0x8018F524);         /* starts one, beside the game; one step of it (count *, step, ...) */
+constexpr uint32_t kFadesOut = behind(0x8018F5F8, 0x8018F524), kFadesIn = behind(0x8018F6C8, 0x8018F524), kFadesDown = behind(0x80190E44, 0x8018F524);     /* where a fade beside the game calls that step from; the last goes down into a place on the world map */
+constexpr uint32_t kDoors = us(0x8018DE00), kDoorsEnd = us(0x8018F474);        /* the game's modes: a map is there, a door, the menu and back */
+constexpr uint32_t kMusicOut = us(0x8018DF6C), kAtDoor = behind(0x8018E1C0, 0x8018DF6C), kDoorSteps = us(0x80116BD4);      /* the music of this map ends, over this many steps */
 
 
 uint32_t s_careful = ~0u;                              /* the file that had to start over */

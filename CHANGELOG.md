@@ -1,5 +1,12 @@
 # Changes in each version
 
+## 0.3.0
+
+- **The Japanese disc works now** (Breath of Fire IV: Utsurowazaru Mono, SLPS-02728), as a player asked ([#11](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/11)): choose it on the page **Disc** and press **Play**. It is a game of its own inside the
+  same download, with its Japanese text, its own buttons (circle says yes) and its own saves. Widescreen, sharp 3D, smooth motion, fast loading, cheats, map, guide and the other options work with it. What needs the English texts or the numbers of the American disc is
+  greyed out: [the list](README.md#the-japanese-disc).
+- **Yes and back buttons:** with the Japanese disc they start from circle and cross, and every button sign follows your choice.
+
 ## 0.2.5
 
 - **RecompLauncher opens the Breath of Fire IV Companion now**, not the game itself: every setting, the disc check, hacks and translations, and the problem report are there, the same as from GitHub. It uses the memory cards, save states and settings you already have in RecompLauncher, right where they are; nothing is moved or copied. The short list of settings in RecompLauncher itself is gone, so the two cannot undo each other. That copy is still updated by RecompLauncher.

@@ -3,7 +3,7 @@
 
     python tools/make_recomplauncher.py OUT.json
 
-RecompLauncher checks the player's disc by its size and CRC32 (game.toml), then opens the Breath of Fire IV Companion with it, never
+RecompLauncher checks the player's disc by its size and CRC32 (game.toml, game_japan.toml), then opens the Breath of Fire IV Companion with it, never
 the game itself: players get the same thing as from GitHub, with every setting. The file has no settings of its own, because two
 places would undo each other. The Companion finds the saves and settings the player already has in RecompLauncher's folder by itself
 (launcher/RecompLauncherHome.cs); an update never replaces that folder. The file with the RetroAchievements sign-in is not listed as
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main(out):
-    disc = tomllib.loads((ROOT / "game.toml").read_text(encoding="utf-8"))["prepare_disc"]
+    discs = {name: tomllib.loads((ROOT / file).read_text(encoding="utf-8"))["prepare_disc"] for name, file in (("USA", "game.toml"), ("Japan", "game_japan.toml"))}
     manifest = {
         "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
         "format": 1,
@@ -26,11 +26,11 @@ def main(out):
         "repo": "rages4calm/BreathOfFire4PSXRecomp",
         "inputs": [{
             "id": "game",
-            "label": "Your own copy of the Breath of Fire IV disc for the PlayStation, American (SLUS-01324): pick the .cue file, "
-                     "with its .bin beside it. It is only read. European, Japanese and patched discs do not work here.",
+            "label": "Your own copy of the Breath of Fire IV disc for the PlayStation, American (SLUS-01324) or Japanese "
+                     "(SLPS-02728): pick the .cue file, with its .bin beside it. It is only read. European and patched discs do not work here.",
             "formats": [{"type": "file", "extensions": ["cue"]}],
             "check": {"iso9660": "SYSTEM.CNF"},                 # on every PlayStation disc; the game itself says when it is another one
-            "dumps": [{"name": "USA", "size": disc["known_sizes"][0], "crc32": disc["known_crc32"][0]}],
+            "dumps": [{"name": name, "size": disc["known_sizes"][0], "crc32": disc["known_crc32"][0]} for name, disc in discs.items()],
         }],
         "start": {
             # RecompLauncher takes the first one made for the player's system. In the AppImage, --launcher tells AppRun to open the Companion.

@@ -14,9 +14,10 @@ HEIGHT, NEXT, OTHER_FLOOR = 0x8014A8A0, 0x80153A3C, 0x80153958      # (position,
 
 
 class Ground:
-    def __init__(self, ram):
-        self.cpu, self.floors, self.heights = Cpu(ram), {}, {}
-        self.block, self.section = self.cpu.load(BLOCK, 4), self.cpu.load(SECTION, 1)
+    def __init__(self, ram, there=lambda address: address):
+        """there: where the game that runs has what the American one has at an address."""
+        self.cpu, self.floors, self.heights, self.there = Cpu(ram), {}, {}, there
+        self.block, self.section = self.cpu.load(there(BLOCK), 4), self.cpu.load(there(SECTION), 1)
 
     def floor(self, n):
         """One floor as (width, height, codes)."""
@@ -35,7 +36,7 @@ class Ground:
 
     def height(self, p):
         if p not in self.heights:
-            self.heights[p] = self.cpu.call(HEIGHT, self.cpu.words(p[0] << 16, 0, p[1] << 16), p[2])
+            self.heights[p] = self.cpu.call(self.there(HEIGHT), self.cpu.words(p[0] << 16, 0, p[1] << 16), p[2])
         return self.heights[p]
 
     @staticmethod
@@ -57,7 +58,7 @@ class Ground:
         if (code >> 4 == 12 or code >> 4 == 7 and code & 8) and d == (code & 3) * 2:
             cpu = self.cpu
             at = cpu.words(p[0] << 16, 0, p[1] << 16, p[2], 0, 0, 0, 0)
-            cpu.call(NEXT, at, at + 16, d, 1)
+            cpu.call(self.there(NEXT), at, at + 16, d, 1)
             return p[0] + dx, p[1] + dz, cpu.load(at + 28, 1)
         return p[0] + dx, p[1] + dz, p[2]
 
@@ -74,7 +75,7 @@ class Ground:
                 x, z = x + 3 * dx, z + 3 * dz
                 if code & 8:
                     at = self.cpu.words(x << 16, 0, z << 16, n)
-                    self.cpu.call(OTHER_FLOOR, at, n, code)
+                    self.cpu.call(self.there(OTHER_FLOOR), at, n, code)
                     n = self.cpu.load(at + 12, 1)
                 code = self.code((x, z, n))
                 if code != 0xE4:

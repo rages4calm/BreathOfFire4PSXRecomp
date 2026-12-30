@@ -25,6 +25,8 @@ public sealed class GameOptions
         public string Folder { get; init; } = "";
         /// <summary>Of use on a phone.</summary>
         public bool Phone { get; init; } = true;
+        /// <summary>The countries whose game does not have it.</summary>
+        public IReadOnlyList<string> NotIn { get; init; } = Array.Empty<string>();
         /// <summary>false: only a phone has a use for it.</summary>
         public bool Computer { get; init; } = true;
     }
@@ -90,7 +92,8 @@ public sealed class GameOptions
                 : new();
             all.Add(new(row, store, number, start, when) { Fraction = number && row.Choices!.Any(choice => choice.Value.Contains('.')), Clash = option.TryGetProperty("clash", out var clash) ? clash.GetString()! : "",
                 Folder = option.TryGetProperty("folder", out var packs) ? packs.GetString()! : "",
-                Phone = !option.TryGetProperty("phone", out var phone) || phone.ValueKind != JsonValueKind.False, Computer = phone.ValueKind != JsonValueKind.String });
+                Phone = !option.TryGetProperty("phone", out var phone) || phone.ValueKind != JsonValueKind.False, Computer = phone.ValueKind != JsonValueKind.String,
+                NotIn = option.TryGetProperty("not_in", out var others) ? others.EnumerateArray().Select(each => each.GetString()!).ToArray() : Array.Empty<string>() });
         }
         return new(all, intros);
     }

@@ -38,11 +38,11 @@ PAID, OFFER, DIGIT, PRICE = 0x801F26CE, 0x801F26D0, 0x801F26D6, 123
 
 def contest(g):
     """The same drink twice in a row costs points; CIRCLE and TRIANGLE by turns win in six."""
-    if g.u32(CONTEST_CALL) != 0x801F8A28 or not 0 < g.u8(CONTEST) < 16:
+    if g.u32(CONTEST_CALL) != g.there(0x801F8A28) or not 0 < g.u8(CONTEST) < 16:
         return False
     if g.u8(CONTEST) == 2:
         g.contest = getattr(g, "contest", 0) + 1
-        g.tap("CIRCLE" if g.contest % 2 else "TRIANGLE", 4, 20)
+        g.tap("!CIRCLE" if g.contest % 2 else "!TRIANGLE", 4, 20)
     else:
         g.step(10)
     return True
@@ -50,7 +50,7 @@ def contest(g):
 
 def broker(g):
     """Offer what is missing to the price, digit by digit: UP adds one to it, LEFT goes to the next higher one."""
-    if g.u32(BROKER_PHASES + 4) != 0x801F1428 or g.u8(BROKER) != 1:
+    if g.u32(BROKER_PHASES + 4) != g.there(0x801F1428) or g.u8(BROKER) != 1:
         return False
     missing, offer, digit = PRICE - g.u16(PAID), g.u16(OFFER), g.u8(DIGIT)
     if missing <= 0 or offer == missing:
@@ -80,7 +80,7 @@ def wheel(g):
             n += 1
         else:
             g.step(1)
-    g.tap("CIRCLE", 4, 60)
+    g.tap("!CIRCLE", 4, 60)              # the same button on the Japanese disc
     return True
 
 

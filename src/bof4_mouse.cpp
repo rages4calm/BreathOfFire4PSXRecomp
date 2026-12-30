@@ -6,6 +6,7 @@
  * for have no frame; there the game's numbers say what is chosen and where everybody stands. On a map, holding the left button
  * walks towards the pointer, and the wheel turns the camera. All of it goes in where the game reads its controller, so the game
  * cannot tell the difference. */
+#include "bof4_where.h"
 #include "bof4_mouse.h"
 
 #include <algorithm>
@@ -24,19 +25,19 @@
 
 namespace {
 
-constexpr uint32_t kFrame = 0x80151F54;                /* (x, y, width, height, shade): the frame around the chosen line */
-constexpr uint32_t kPortrait = 0x801E6D7C, kPortraitIs[] = {0x27BDFFD8, 0xAFB20018, 0x00009021, 0xAFB40020};      /* the one around somebody of the party; it comes with each menu */
-constexpr uint32_t kWindow = 0x8011DE24;               /* what is being drawn: +6 width, +7 height, +8 and +10 where */
-constexpr uint32_t kCardPart = 0x8011BF9C, kWhichCard = 0x8011BFB1, kWhichFile = 0x8011BFB2;     /* 1, 1 choosing a card; 3, 0 choosing a file */
-constexpr uint32_t kFile = 0x8011C998, kTitle = 572;    /* the file that was loaded last; the title with its movie */
-constexpr uint32_t kTitlePart = 0x801148D0, kTitleStep = 0x801148D2, kTitleLine = 0x801148E6;      /* 2 the movie, 1 the title; 1 "press start", 2 the menu; 0 new game, 1 load game, 80 option */
-constexpr uint32_t kMode = 0x80114850, kMap = 0x8011C944, kWorld = 0x805, kButtons = 0x80116D84;                  /* the last: which button does what */
-constexpr uint32_t kBattle = 0x8011DED4, kStep = kBattle + 6, kCard = kBattle + 0xE, kCommand = kBattle + 0xF, kAim = 0x8011E02C;      /* what is chosen now; whose turn to be told; which command; a record whose byte 4 says who is aimed at */
-constexpr uint32_t kEnemies = 0x801C6EC0, kEnemy = 0x1C8, kParty = 0x801C79B8, kMember = 0x1A4;
-constexpr uint32_t kLeader = 0x801172AF, kObjects = 0x80116FB0, kObject = 0xFC, kX = 0x58, kY = 0x5A;             /* where somebody's feet are on the screen, on a map as in a battle */
+constexpr uint32_t kFrame = us(0x80151F54);                /* (x, y, width, height, shade): the frame around the chosen line */
+constexpr uint32_t kPortrait = us(0x801E6D7C), kPortraitIs[] = {code(0x801E6D7C, 0, 0x27BDFFD8), code(0x801E6D7C, 1, 0xAFB20018), code(0x801E6D7C, 2, 0x00009021), code(0x801E6D7C, 3, 0xAFB40020)};      /* the one around somebody of the party; it comes with each menu */
+constexpr uint32_t kWindow = us(0x8011DE24);               /* what is being drawn: +6 width, +7 height, +8 and +10 where */
+constexpr uint32_t kCardPart = us(0x8011BF9C), kWhichCard = us(0x8011BFB1), kWhichFile = us(0x8011BFB2);     /* 1, 1 choosing a card; 3, 0 choosing a file */
+constexpr uint32_t kFile = us(0x8011C998), kTitle = 572;    /* the file that was loaded last; the title with its movie */
+constexpr uint32_t kTitlePart = us(0x801148D0), kTitleStep = us(0x801148D2), kTitleLine = us(0x801148E6);      /* 2 the movie, 1 the title; 1 "press start", 2 the menu; 0 new game, 1 load game, 80 option */
+constexpr uint32_t kMode = us(0x80114850), kMap = us(0x8011C944), kWorld = 0x805, kButtons = us(0x80116D84);                  /* the last: which button does what */
+constexpr uint32_t kBattle = us(0x8011DED4), kStep = kBattle + 6, kCard = kBattle + 0xE, kCommand = kBattle + 0xF, kAim = us(0x8011E02C);      /* what is chosen now; whose turn to be told; which command; a record whose byte 4 says who is aimed at */
+constexpr uint32_t kEnemies = us(0x801C6EC0), kEnemy = 0x1C8, kParty = us(0x801C79B8), kMember = 0x1A4;
+constexpr uint32_t kLeader = us(0x801172AF), kObjects = us(0x80116FB0), kObject = 0xFC, kX = 0x58, kY = 0x5A;             /* where somebody's feet are on the screen, on a map as in a battle */
 enum { FIELD = 2, BATTLE = 5, COMMANDS = 1, TARGET = 2, DATA = 3 };        /* the last three: kStep */
 enum Does { YES, BACK, ACT, MENU, DASH, TURN_LEFT, TURN_RIGHT };          /* one that turns the camera brings up the second page of commands, as long as it is down */
-enum : uint16_t { SQUARE = 1 << 7, START = 1 << 11, UP = 1 << 12, RIGHT = 1 << 13, DOWN = 1 << 14, LEFT = 1 << 15 };
+enum : uint16_t { FOES = kJapan ? 1 << 4 : 1 << 7, START = 1 << 11, UP = 1 << 12, RIGHT = 1 << 13, DOWN = 1 << 14, LEFT = 1 << 15 };
 constexpr int kFresh = 2;                              /* this many looks at the controller after it was drawn, a thing is still there */
 
 struct Watch {
@@ -182,7 +183,7 @@ Answer told(const Pointer &p, bool clicked) {
         for (uint32_t i = 0; i < 6; ++i) { people += byte(kParty + i * kMember) & 1; foes += byte(kEnemies + i * kEnemy) & 1; }
         const int card = (int)std::floor((p.x - (160 - kCardW / 2 * (float)people)) / kCardW);
         if (p.y >= kCards && card >= 0 && card < people) { if (card != byte(kCard)) step(false, card > byte(kCard) ? RIGHT : LEFT); }
-        else if (p.x >= 214 && p.x < 304 && p.y >= 14 && p.y < 24 + 12 * foes && !s_tries++) a.buttons = press(SQUARE);
+        else if (p.x >= 214 && p.x < 304 && p.y >= 14 && p.y < 24 + 12 * foes && !s_tries++) a.buttons = press(FOES);
         return a;
     }
     const int now = byte(psx_mod_read_word(kAim) + 4);

@@ -9,8 +9,7 @@ using System.Text;
 /// </summary>
 public static class GameProcess
 {
-    private const string Name = "BreathOfFire4PSXRecomp";
-    public static readonly string ExeName = OperatingSystem.IsWindows() ? Name + ".exe" : Name;
+    public static readonly string ExeName = Country.America.ExeName;
     /// <summary>The file that tells a game folder: the program itself; on a phone, where that is inside the app, a data file.</summary>
     public static readonly string Marker = HostPlatform.Mobile ? "game.toml" : ExeName;
 
@@ -27,7 +26,7 @@ public static class GameProcess
         if (string.IsNullOrEmpty(gameFolder)) return false;
         if (Pretend is { } pretend) return pretend(gameFolder);
         if (HostPlatform.Mobile) return HostPlatform.PackageGameRunning?.Invoke() == true;
-        return Runs(Name, Path.GetFullPath(Path.Combine(RecompLauncherHome.Shipped(gameFolder), ExeName)));
+        return Country.All.Any(country => Runs(country.Program, Path.GetFullPath(Path.Combine(RecompLauncherHome.Shipped(gameFolder), country.ExeName))));
     }
 
     private static bool Runs(string program, string expected)

@@ -88,11 +88,11 @@ def drive(game, log=print, frames=60 * 240):
         want = math.atan2(ahead[0] * 4 + 2 - x, ahead[1] * 4 + 2 - z) / math.tau * 4096
         turn = (want - game.u16(HEADING) + 2048) % 4096 - 2048
         keys = [] if abs(turn) < 60 else ["LEFT" if turn > 0 else "RIGHT"]
-        keys += ["CIRCLE"] if abs(turn) < 500 else ["CROSS"] if abs(turn) > 900 and last and math.dist(last, (x, z)) > .6 else []
+        keys += ["!CIRCLE"] if abs(turn) < 500 else ["!CROSS"] if abs(turn) > 900 and last and math.dist(last, (x, z)) > .6 else []
         still = still + 1 if last and math.dist(last, (x, z)) < .05 else 0
         if still > 60:                       # against a wall: turn on the spot, then on
             game.step(30, "LEFT" if turn > 0 else "RIGHT")
-            game.step(30, "CIRCLE")
+            game.step(30, "!CIRCLE")
             still = 0
         last = x, z
         game.step(4, *keys)

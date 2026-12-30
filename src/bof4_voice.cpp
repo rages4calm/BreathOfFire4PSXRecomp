@@ -10,6 +10,7 @@
  * Speech_OneCore. A voice takes either when it is given the full path, so both are offered.
  *
  * Tests: BOF4_VOICE_WAV=<file> speaks into a file. Without a sound card (SDL_AUDIODRIVER=dummy) nothing is ever heard. */
+#include "bof4_where.h"
 #include "bof4_voice.h"
 #include "bof4_options.h"
 #include "cpu_state.h"
@@ -42,12 +43,12 @@
 #endif
 
 namespace {
-constexpr uint32_t kBox = 0x8011DECC, kWindow = 0x8011DE24;   /* the box that is written now; where it stands: +0xA is its height on the picture */
+constexpr uint32_t kBox = us(0x8011DECC), kWindow = us(0x8011DE24);   /* the box that is written now; where it stands: +0xA is its height on the picture */
 enum { STATE = 0, PART = 1, PAGE = 0x0C, LETTERS = 0x1D };    /* 0: letters are written, 2: it closes, once PART is over 0; where this page begins; how many letters are there */
-constexpr uint32_t kNames = 0x8011A94C, kRecord = 0x98, kNameLength = 9, kParty = 0x8011AD88;  /* who is in the party; the first leads */
-constexpr uint32_t kVariables = 0x8011A64C;                   /* sixteen of 32 letters */
-constexpr uint32_t kThings = 0x80021800;                      /* the names of things: for each kind where its list is */
-constexpr uint32_t kMode = 0x80114850, kPart = 0x8011DED4;     /* what goes on; of a battle: 7 is the screen after it */
+constexpr uint32_t kNames = us(0x8011A94C), kRecord = 0x98, kNameLength = 9, kParty = us(0x8011AD88);  /* who is in the party; the first leads */
+constexpr uint32_t kVariables = us(0x8011A64C);                   /* sixteen of 32 letters */
+constexpr uint32_t kThings = us(0x80021800);                      /* the names of things: for each kind where its list is */
+constexpr uint32_t kMode = us(0x80114850), kPart = us(0x8011DED4);     /* what goes on; of a battle: 7 is the screen after it */
 enum { BATTLE = 5 };
 
 struct Watch {
@@ -85,9 +86,9 @@ void add(std::string &out, uint8_t c) {
 /* (id): 8014C0DC. The high bits say which list. */
 uint32_t text_at(uint32_t id) {
     const uint32_t list = (id & 0xFFFF) >> 13, n = id & 0xFFF;
-    uint32_t base = 0x80010000;
-    if (list == 2) base = 0x80017000;
-    else if (list == 4) base = 0x801DB000;
+    uint32_t base = us(0x80010000);
+    if (list == 2) base = us(0x80017000);
+    else if (list == 4) base = us(0x801DB000);
     else if (list) base += psx_mod_read_word(base + 4 * ((list - 1) / 2));
     return base + psx_mod_read_half(base + 2 * n);
 }
@@ -402,12 +403,12 @@ int command(const char *, char *reply, int cap) {
 void bof4_voice_line(CPUState *cpu) {
     if (!wanted() || psx_mod_read_half(kMode) != BATTLE) return;
     const uint32_t from = cpu->gpr[31];
-    if (from != 0x801C36D0 && from != 0x801C21F0 && from != 0x801C2390 && from != 0x801CE984 && from != 0x801D0488) return;
+    if (from != behind(0x801C36D0, 0x80140B2C) && from != behind(0x801C21F0, 0x80140B2C) && from != behind(0x801C2390, 0x80140B2C) && from != behind(0x801CE984, 0x80140B2C) && from != behind(0x801D0488, 0x80140B2C)) return;
     const uint32_t text = psx_mod_read_word(cpu->gpr[29] + 16);
     if (text < 0x80010000 || text >= 0x80200000) return;
     std::string line = page_at(text, (int)(cpu->gpr[7] & 0xFF)).text;
     tidy(line);
-    if (!line.empty()) drawn((int16_t)cpu->gpr[4], (int16_t)cpu->gpr[5], std::move(line), from == 0x801C2390);
+    if (!line.empty()) drawn((int16_t)cpu->gpr[4], (int16_t)cpu->gpr[5], std::move(line), from == behind(0x801C2390, 0x80140B2C));
 }
 
 /* The next letters are about to be written (8014C884, bof4_comfort.cpp). */

@@ -29,18 +29,18 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     /// <param name="dataRoot">Where the launcher keeps its own files. Default: COMPANION_DATA_ROOT, else the shared Companion folder.</param>
     /// <param name="gameFolder">The game folder to use instead of the saved one (the --game argument).</param>
-    public GameAdapter(string? dataRoot = null, string? gameFolder = null) : this(Prepare(dataRoot, gameFolder), GameOptions.Load(), GameOptions.Resource("game.toml")) { }
+    public GameAdapter(string? dataRoot = null, string? gameFolder = null) : this(Prepare(dataRoot, gameFolder), GameOptions.Load(), Country.Tomls()) { }
 
-    internal GameAdapter((string Root, string Folder) startup, GameOptions options, string gameToml)
-        : this(startup, options, gameToml, new Hacks(Path.Combine(startup.Root, GameId, "hacks"))) { }
+    internal GameAdapter((string Root, string Folder) startup, GameOptions options, params string[] gameTomls)
+        : this(startup, options, gameTomls, new Hacks(Path.Combine(startup.Root, GameId, "hacks"))) { }
 
-    private GameAdapter((string Root, string Folder) startup, GameOptions options, string gameToml, Hacks hacks)
+    private GameAdapter((string Root, string Folder) startup, GameOptions options, string[] gameTomls, Hacks hacks)
         : base(BuildDefinition(startup.Root, startup.Folder, options, hacks), new[] { Original }, startup.Root)
     {
         StartupFolder = startup.Folder;
         this.options = options;
         this.hacks = hacks;
-        disc = new(gameToml, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")), HostPlatform.Mobile ? null : Path.Combine(DataRoot, GameId, "disc"));
+        disc = new(gameTomls, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")), HostPlatform.Mobile ? null : Path.Combine(DataRoot, GameId, "disc"));
         if (OperatingSystem.IsLinux() && MoveGame.Note is not null) _ = Task.Run(() => FinishMove());     // it may wait for the Companion that moved the game to close
     }
 
@@ -86,7 +86,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var rows = new List<OptionDefinition>
         {
             OptionDefinition.FilePath(DiscId, DiscPage, "Your disc", "", PathPicker.File("PlayStation discs", "cue", "bin", "chd"),
-                HostPlatform.Mobile ? DiscCheck.Wanted + ". The app makes a copy of about 650 MB for itself." : DiscCheck.Wanted + ". It is only read, never changed."),
+                HostPlatform.Mobile ? DiscCheck.Any + ". The app makes a copy of about 650 MB for itself." : DiscCheck.Any + ". It is only read, never changed."),
             OptionDefinition.FolderPath(FolderId, DiscPage, "Game folder", folder, MoveGame.Note is null ? "The folder holding the game. Normally already set." : "The folder the game is in. To have it on another drive, press Move the game."),
         };
         rows.AddRange(HackRows(hacks));
@@ -264,6 +264,9 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (Text(values, DiscId) is { Length: > 0 } path) answer.Note(DiscId, disc.Look(path).Message);
         if (Cheating(values)) answer.Note(AchievementsId, "Nothing unlocks while Party health, AP, Enemies, Max stats, Small games pay or Add items and skills on the page Cheats is changed, or while small games play themselves.");
         CheckHackOptions(answer, values);
+        var country = CountryOf(values);
+        foreach (var entry in options.All.Where(entry => entry.NotIn.Contains(country.Id))) answer.Disable(entry.Id, "Only in the American game: it needs the English texts or the numbers of that disc.");
+        if (!country.American) answer.Disable(PlayId, "Hacks and translations are made for the American disc.");
         return answer;
     }
 
@@ -309,17 +312,22 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         // Someone may have put another copy of the game in place since the choice was made.
         if (!GameProcess.IsRunning(folder) && SelectionEdit(folder, Playing(values)?.Id) is { } selection) Commit(new[] { selection }, () => { });
         // The folder is named, so that nothing in the environment (RECOMP_DATA_DIR, RecompLauncher's own) sends the game to other settings and saves than these.
-        var arguments = new[] { "--no-launcher", "--disc", disc.Look(Text(values, DiscId)).Mount!, "--data-dir", folder };
+        var verdict = disc.Look(Text(values, DiscId));
+        var arguments = new[] { "--no-launcher", "--disc", verdict.Mount!, "--data-dir", folder };
         // A phone keeps no file by itself: the log is the way to see what happened there.
-        if (HostPlatform.Mobile) return new(HostPlatform.GameRoute, folder, arguments.Concat(new[] { "--log-file", Path.Combine(folder, "logs", "game.log") }).ToArray());
+        if (HostPlatform.Mobile) return new(verdict.Country.GameRoute, folder, arguments.Concat(new[] { "--log-file", Path.Combine(folder, "logs", "game.log") }).ToArray());
         var environment = new Dictionary<string, string> { ["BOF4_LOG"] = "1" };
         // A controller used in RecompLauncher's overlay must not play the game behind it. Only for the game: this Companion needs the controller too.
         if (RecompLauncherEnvironment.IsActive()) environment["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "0";
-        var program = RecompLauncherHome.Shipped(folder);
-        return new(Path.Combine(program, GameProcess.ExeName), program, arguments, environment);
+        var (programs, program) = (RecompLauncherHome.Shipped(folder), verdict.Country.ExeName);
+        if (!File.Exists(Path.Combine(programs, program))) throw new InvalidOperationException(TrF($"{program} is missing from the game folder. Unpack the download again, over the folder you have: your saves and settings stay."));
+        return new(Path.Combine(programs, program), programs, arguments, environment);
     }
 
-    private static string CardPath(string folder, int card) => NativeConfig.CardPath(folder, card);
+    private Country CountryOf(IReadOnlyDictionary<string, JsonElement> values) => disc.Look(Text(values, DiscId)).Country;
+
+    /// <summary>The memory card of the game this disc belongs to: the Japanese game has a save folder of its own.</summary>
+    private string CardPath(string folder, int card) => NativeConfig.CardPath(folder, card, disc.Look(SavedDisc(DataRoot)).Country);
 
     internal const string WriteTest = ".write-test";
     /// <summary>The game ends at once in a folder it cannot save in, and could not even write down why.</summary>

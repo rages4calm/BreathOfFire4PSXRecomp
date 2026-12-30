@@ -2,9 +2,10 @@
 """Make the player zip from a finished release build: dist/breathoffire4-<VERSION>-windows-x64.zip (+ .sha256).
 
     python tools/build.py --disc <your .cue> --mode release
+    python tools/build.py --disc <Japanese .cue> --mode release --region japan
     python tools/package.py
 
-The same two with --linux make the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
+The same three with --linux make the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
 
 UPSCALER names a folder with Real-ESRGAN (ncnn, Vulkan), which the Companion makes the HD pictures with: windows/ and linux/ with the
 program, models/ with realesrgan-x4plus-anime, licenses/. Both programs come from github.com/xinntao/Real-ESRGAN, release v0.2.5.0.
@@ -36,6 +37,10 @@ EXE = "BreathOfFire4PSXRecomp" + ("" if LINUX else ".exe")
 LAUNCHER = "Breath of Fire IV Companion" + ("" if LINUX else ".exe")
 
 GAME = [EXE, "BreathOfFire4PSXRecomp.execution.json", "libSDL3.so.0" if LINUX else "SDL3.dll", "game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
+OTHERS = {}                                        # the games of other countries: the build folder, and what goes in from it, the program first
+for country in ("japan",):
+    program = "BreathOfFire4" + country.capitalize()
+    OTHERS[ROOT / "build" / (f"release-{country}" + "-linux" * LINUX)] = [program + ("" if LINUX else ".exe"), program + ".execution.json", f"game_{country}.toml"]
 MODEL = "hd/models/realesrgan-x4plus-anime"
 HD = (["hd/realesrgan-ncnn-vulkan"] if LINUX else ["hd/realesrgan-ncnn-vulkan.exe", "hd/vcomp140.dll"]) + [MODEL + ".bin", MODEL + ".param"]
 PLAYERS = {"settings.toml", "bof4.ini", "input.ini", "controller-mappings.txt", "keybinds.ini"}      # an update must not replace these
@@ -127,7 +132,7 @@ def check(folder):
             bad.append(f"{rel}: has a login token in it")
         if b"dear imgui" in data.lower():        # the toolkit's own launcher; this project never ships it
             bad.append(f"{rel}: has recomp-ui in it")
-    for need in (*GAME, LAUNCHER, *HD, "recomplauncher.json", "archipelago/bof4.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
+    for need in (*GAME, *(f for files in OTHERS.values() for f in files), LAUNCHER, *HD, "recomplauncher.json", "archipelago/bof4.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
         if not (folder / need).is_file():
             bad.append(f"{need}: missing")
     if bad:
@@ -136,20 +141,21 @@ def check(folder):
 
 def main():
     version = (ROOT / "VERSION").read_text().strip()
-    built = (BUILD / "psx_game_version.txt").read_text().strip()
-    if version not in built:
-        sys.exit(f"the game in {BUILD} is version {built}, VERSION says {version}: build it again")
+    for build in (BUILD, *OTHERS):
+        built = (build / "psx_game_version.txt").read_text().strip()
+        if version not in built:
+            sys.exit(f"the game in {build} is version {built}, VERSION says {version}: build it again")
     name = f"breathoffire4-{version}-" + ("linux-x64" if LINUX else "windows-x64")
     stage, archive = ROOT / "dist" / name, ROOT / "dist" / (name + ".zip")
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
-    for f in GAME:
+    for build, f in [(build, f) for build, files in {BUILD: GAME, **OTHERS}.items() for f in files]:
         (stage / f).parent.mkdir(exist_ok=True)
-        shutil.copy2(BUILD / f, stage / f)
+        shutil.copy2(build / f, stage / f)
     (stage / "assets").mkdir()                     # the picture of the game's window; the toolkit looks for this name
     Image.open(ROOT / "assets/bof4.ico").convert("RGBA").save(stage / "assets/psxrecomp.png")
     if LINUX:
-        subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE)], check=True)
+        subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE), *(str(stage / files[0]) for files in OTHERS.values())], check=True)
         project, extra = "launcher/desktop/Game.Companion.Desktop.csproj", ["-r", "linux-x64", "--self-contained", "-p:PublishSingleFile=true"]
         (stage / "VERSION").write_text(version + "\n", newline="\n")        # packaging/linux/AppRun compares it
     else:

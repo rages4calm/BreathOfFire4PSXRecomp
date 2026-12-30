@@ -2,6 +2,7 @@
  * people's talk, what it tells about an enemy, where the menu saves, the order in the bag, and Shift, the game's own magic for travelling.
  *
  * Which bytes hold these numbers is from the documentation of bof4-recomp. */
+#include "bof4_where.h"
 #include <algorithm>
 #include <bitset>
 #include <cstdint>
@@ -17,36 +18,36 @@
 
 namespace {
 
-constexpr uint32_t kCountStep = 0x801D728C, kLeader = 0x801172AF;    /* somebody took a step; 1 when that means a battle. Who leads */
-constexpr uint32_t kDash = 0x801D930C, kDashButton = 0x80116D8C, kHolds = 0xE6, kHow = 0xD4, kLeads = 0x801172AF;    /* (who): does this step go fast; which button that is; what this one holds; how they go; who leads */
-constexpr uint32_t kWon = 0x801CCA50, kFade = 0x8011C99E;        /* a won battle: waits until the fade is over (4), then counts once */
-constexpr uint32_t kExp = 0x8011DF48, kZenny = 0x8011DF4C;       /* what the battle gives */
-constexpr uint32_t kShare = 0x801CDDB0, kShares = 0x801C8390;    /* shares the experience out; one word for each of six places */
-constexpr uint32_t kRyu = 0x8011A958, kFouLu = kRyu + 6 * 0x98;  /* their experience. The one who is away gets a share at once, never less than 1 */
-constexpr uint32_t kParty = 0x8011DFA4, kMembers = 0x8011DEDC;   /* who is in the party, whether fighting or waiting; how many */
-constexpr uint32_t kSaved = 0x8011A94C, kRecord = 0x98;          /* the characters: +0xA the level, +0x12 their state, 0x8000 is down */
-constexpr uint32_t kLess = 0x801D0AA0;                 /* a lower level learns more: for 0 to 5 levels below the highest */
+constexpr uint32_t kCountStep = us(0x801D728C), kLeader = us(0x801172AF);    /* somebody took a step; 1 when that means a battle. Who leads */
+constexpr uint32_t kDash = us(0x801D930C), kDashButton = us(0x80116D8C), kHolds = 0xE6, kHow = 0xD4, kLeads = us(0x801172AF);    /* (who): does this step go fast; which button that is; what this one holds; how they go; who leads */
+constexpr uint32_t kWon = us(0x801CCA50), kFade = us(0x8011C99E);        /* a won battle: waits until the fade is over (4), then counts once */
+constexpr uint32_t kExp = us(0x8011DF48), kZenny = us(0x8011DF4C);       /* what the battle gives */
+constexpr uint32_t kShare = us(0x801CDDB0), kShares = us(0x801C8390);    /* shares the experience out; one word for each of six places */
+constexpr uint32_t kRyu = us(0x8011A958), kFouLu = kRyu + 6 * 0x98;  /* their experience. The one who is away gets a share at once, never less than 1 */
+constexpr uint32_t kParty = us(0x8011DFA4), kMembers = us(0x8011DEDC);   /* who is in the party, whether fighting or waiting; how many */
+constexpr uint32_t kSaved = us(0x8011A94C), kRecord = 0x98;          /* the characters: +0xA the level, +0x12 their state, 0x8000 is down */
+constexpr uint32_t kLess = us(0x801D0AA0);                 /* a lower level learns more: for 0 to 5 levels below the highest */
 constexpr uint32_t kMost = 9999999;                    /* the most experience a member can have */
 
-constexpr uint32_t kMode = 0x80114850, kPhase = 0x8011DED4;      /* 5 is a battle; what the battle is doing */
-constexpr uint32_t kFrameWait = 0x801396D8;            /* where the game's main loop goes on after waiting for the next picture */
-constexpr uint32_t kBegins = 0x8013A15C;               /* what it does first then */
-constexpr uint32_t kClock = 0x8018F150;                /* one step of the play time, and of the time left where there is a limit */
-constexpr uint32_t kLetters = 0x8014C884, kBox = 0x8011DECC;     /* prints the next letters; the message box that is open */
-constexpr uint32_t kPace = 0x8011AD74, kPaces = 0x801745FC;      /* the text speed chosen in the game's menu; for each: steps between letters, and at +3 whether the next follows at once */
-constexpr uint32_t kScript = 0x801DC798, kNextWord = 0xB0;       /* (who): goes on with somebody's script; where in it they are */
-constexpr uint32_t kStepNumber = 0x8011B7A4, kMap = 0x8011C944;  /* what the scripts of a scene keep step by; which map this is */
-constexpr uint32_t kCameraLeft = 0x8011A92A, kFieldState = 0x80114870;       /* how many steps the camera's way still takes; 2: a message is open */
-constexpr uint32_t kEnemyBar = 0x801C2924, kWindow = 0x8011DE24; /* the bar beside an enemy that is chosen; its window: +8 and +10 where, +12 whose */
-constexpr uint32_t kEnemies = 0x801C6EC0, kEnemy = 0x1C8;        /* six of them: +0xB0 the HP left, +0x11D whether the bar is shown and not a ? */
-constexpr uint32_t kPrint = 0x80140A78, kNumber = 0x80141104, kFormat = 0x801AA660, kText = 0x8011A64C, kPacket = 0x80116CC0;
-constexpr uint32_t kPlace = 0x801D91F0;                /* (map): 1 = the world map; 2 = a place that has its own way to rest */
-constexpr uint32_t kSaveLine = 0x801EB292, kSaveChosen = 0x801AA40C, kSaveDrawn = 0x801AB668;        /* the main menu asks that twice: may Save be chosen, is it grey */
+constexpr uint32_t kMode = us(0x80114850), kPhase = us(0x8011DED4);      /* 5 is a battle; what the battle is doing */
+constexpr uint32_t kFrameWait = behind(0x801396D8, 0x801617B4);            /* where the game's main loop goes on after waiting for the next picture */
+constexpr uint32_t kBegins = us(0x8013A15C);               /* what it does first then */
+constexpr uint32_t kClock = us(0x8018F150);                /* one step of the play time, and of the time left where there is a limit */
+constexpr uint32_t kLetters = us(0x8014C884), kBox = us(0x8011DECC);     /* prints the next letters; the message box that is open */
+constexpr uint32_t kPace = us(0x8011AD74), kPaces = us(0x801745FC);      /* the text speed chosen in the game's menu; for each: steps between letters, and at +3 whether the next follows at once */
+constexpr uint32_t kScript = us(0x801DC798), kNextWord = 0xB0;       /* (who): goes on with somebody's script; where in it they are */
+constexpr uint32_t kStepNumber = us(0x8011B7A4), kMap = us(0x8011C944);  /* what the scripts of a scene keep step by; which map this is */
+constexpr uint32_t kCameraLeft = us(0x8011A92A), kFieldState = us(0x80114870);       /* how many steps the camera's way still takes; 2: a message is open */
+constexpr uint32_t kEnemyBar = us(0x801C2924), kWindow = us(0x8011DE24); /* the bar beside an enemy that is chosen; its window: +8 and +10 where, +12 whose */
+constexpr uint32_t kEnemies = us(0x801C6EC0), kEnemy = 0x1C8;        /* six of them: +0xB0 the HP left, +0x11D whether the bar is shown and not a ? */
+constexpr uint32_t kPrint = us(0x80140A78), kNumber = us(0x80141104), kFormat = us(0x801AA660), kText = us(0x8011A64C), kPacket = us(0x80116CC0);
+constexpr uint32_t kPlace = us(0x801D91F0);                /* (map): 1 = the world map; 2 = a place that has its own way to rest */
+constexpr uint32_t kSaveLine = us(0x801EB292), kSaveChosen = behind(0x801AA40C, 0x801D91F0), kSaveDrawn = behind(0x801AB668, 0x801D91F0);        /* the main menu asks that twice: may Save be chosen, is it grey */
 
-constexpr uint32_t kKnowsShift = 0x801F0D1C, kShiftList = 0x801F0D64, kDots = 0x800F96D0, kDotsWide = 0x800F9998;     /* on the world map: is Shift known; the list of places to go to; draws the places, those where the party has been in red */
-constexpr uint32_t kShiftTo = 0x801F16A0, kBeen = 0x8011B750;    /* (the cursor): the place under it where the party has been, or 0xFF; a bit for each */
-constexpr uint32_t kNowhere = 0x801172AE, kShift = 0x8011B893;   /* bit 1: no Shift here; bit 0: Shyde has taught it */
-constexpr uint32_t kSpots = 0x800FAE9C, kSpot = 20, kRoads = 0x800FA8A8, kRoad = 12, kLists = 0x800FB788, kHere = 0x8011B728, kStory = 0x8011B7D0;    /* the world map: its places, its roads, what shows them; the place the party is at */
+constexpr uint32_t kKnowsShift = us(0x801F0D1C), kShiftList = us(0x801F0D64), kDots = us(0x800F96D0), kDotsWide = us(0x800F9998);     /* on the world map: is Shift known; the list of places to go to; draws the places, those where the party has been in red */
+constexpr uint32_t kShiftTo = us(0x801F16A0), kBeen = us(0x8011B750);    /* (the cursor): the place under it where the party has been, or 0xFF; a bit for each */
+constexpr uint32_t kNowhere = us(0x801172AE), kShift = us(0x8011B893);   /* bit 1: no Shift here; bit 0: Shyde has taught it */
+constexpr uint32_t kSpots = us(0x800FAE9C), kSpot = 20, kRoads = us(0x800FA8A8), kRoad = 12, kLists = us(0x800FB788), kHere = us(0x8011B728), kStory = us(0x8011B7D0);    /* the world map: its places, its roads, what shows them; the place the party is at */
 
 /* The place of an option's value in its list, asked again only when something changed. */
 struct Choice {
@@ -256,12 +257,25 @@ int enemy_bar(CPUState *cpu) {
     return 1;
 }
 
+#ifdef BOF4_JAPAN
+/* The menu's line for it begins with "On the world map," in blue. */
+void save_line(bool anywhere) {
+    static const uint8_t line[] = {5, 4, 0xD9, 0x5D, 0xD6, 0xF3, 0xCC, 0xE1, 0xFB, 6, 0xA2, 0x20, 0xBB, 0x5D, 0xF6, 0x8A, 0x62, 0x67, 0x72, 0x61, 0x7C, 0x6A, 0};
+    constexpr uint32_t whole = sizeof line, rest = 12;
+    const bool now = psx_mod_read_byte(kSaveLine) == line[rest];
+    if (now == anywhere) return;
+    const uint8_t *const is = line + (now ? rest : 0);
+    for (uint32_t i = 0; i < whole - (now ? rest : 0); i++) if (psx_mod_read_byte(kSaveLine + i) != is[i]) return;
+    for (uint32_t i = 0; i < whole; i++) psx_mod_write_byte(kSaveLine + i, line[std::min(i + (anywhere ? rest : 0), whole - 1)]);
+}
+#else
 /* The menu's line for it is "Save game (World Map only)". */
 void save_line(bool anywhere) {
     static const char line[] = "Save game";
     for (uint32_t i = 0; line[i]; i++) if (psx_mod_read_byte(kSaveLine + i) != (uint8_t)line[i]) return;
     psx_mod_write_byte(kSaveLine + 9, anywhere ? 0 : ' ');
 }
+#endif
 
 /* A save holds the map and the place on it, whichever map it is: some have a statue that saves. */
 int place(CPUState *cpu) {
@@ -276,7 +290,7 @@ int place(CPUState *cpu) {
  * whose it is, an armor's whether it is a robe. Accessories and plain things stand in the game's own order. */
 void sort_bag() {
     struct Table { uint32_t bag, rows, size, power; };
-    static const Table kTables[] = {{0x8011AD98, 0, 0, 0}, {0x8011AF98, 0x8019A154, 14, 8}, {0x8011B198, 0x8019A624, 12, 6}, {0x8011B398, 0, 0, 0}};
+    static const Table kTables[] = {{us(0x8011AD98), 0, 0, 0}, {us(0x8011AF98), us(0x8019A154), 14, 8}, {us(0x8011B198), us(0x8019A624), 12, 6}, {us(0x8011B398), 0, 0, 0}};
     for (const Table &table : kTables) {
         struct Thing { uint8_t id, count; int kind, power; } things[128];
         int n = 0;
@@ -339,12 +353,12 @@ int near_only(CPUState *cpu) {        /* for whatever looks at where the party h
 }
 
 /* The first words of each: this code is loaded from the disc when it is needed, and other code can stand in its place. */
-constexpr uint32_t kDashIs[] = {0x3C028011, 0x944372AA, 0x27BDFFE8, 0xAFB00010}, kCountStepIs[] = {0x3C028011, 0x944272AA, 0x27BDFFE8, 0xAFB00010}, kShareIs[] = {0x00003021, 0x3C028012, 0x2444DED4, 0x90830008},
-                   kWonIs[] = {0x27BDFFE0, 0xAFBF001C, 0xAFB20018, 0xAFB10014}, kClockIs[] = {0x3C028012, 0x2445A94C, 0x8CA70444, 0x240203E7},
-                   kScriptIs[] = {0x27BDFFB0, 0xAFB20030, 0x00809021, 0xAFBF004C}, kEnemyBarIs[] = {0x27BDFFD8, 0xAFB20020, 0x3C128012, 0x8E47DE24},
-                   kKnowsShiftIs[] = {0x3C028011, 0x904272AE, 0x27BDFFE8, 0x30420002}, kShiftToIs[] = {0x27BDFFE8, 0x34038000, 0xAFBF0014, 0xAFB00010},
-                   kShiftListIs[] = {0x27BDFFD0, 0xAFB3001C, 0x00809821, 0x3C028010}, kDotsIs[] = {0x27BDFFD8, 0xAFB40020, 0x0080A021, 0xAFBF0024}, kDotsWideIs[] = {0x27BDFFB0, 0xAFB60040, 0x0080B021, 0x26C4000C},
-                   kPlaceIs[] = {0x27BDFFD8, 0x24020805, 0xA7A20000, 0x3402FFFF};
+constexpr uint32_t kDashIs[] = {code(0x801D930C, 0, 0x3C028011), code(0x801D930C, 1, 0x944372AA), code(0x801D930C, 2, 0x27BDFFE8), code(0x801D930C, 3, 0xAFB00010)}, kCountStepIs[] = {code(0x801D728C, 0, 0x3C028011), code(0x801D728C, 1, 0x944272AA), code(0x801D728C, 2, 0x27BDFFE8), code(0x801D728C, 3, 0xAFB00010)}, kShareIs[] = {code(0x801CDDB0, 0, 0x00003021), code(0x801CDDB0, 1, 0x3C028012), code(0x801CDDB0, 2, 0x2444DED4), code(0x801CDDB0, 3, 0x90830008)},
+                   kWonIs[] = {code(0x801CCA50, 0, 0x27BDFFE0), code(0x801CCA50, 1, 0xAFBF001C), code(0x801CCA50, 2, 0xAFB20018), code(0x801CCA50, 3, 0xAFB10014)}, kClockIs[] = {code(0x8018F150, 0, 0x3C028012), code(0x8018F150, 1, 0x2445A94C), code(0x8018F150, 2, 0x8CA70444), code(0x8018F150, 3, 0x240203E7)},
+                   kScriptIs[] = {code(0x801DC798, 0, 0x27BDFFB0), code(0x801DC798, 1, 0xAFB20030), code(0x801DC798, 2, 0x00809021), code(0x801DC798, 3, 0xAFBF004C)}, kEnemyBarIs[] = {code(0x801C2924, 0, 0x27BDFFD8), code(0x801C2924, 1, 0xAFB20020), code(0x801C2924, 2, 0x3C128012), code(0x801C2924, 3, 0x8E47DE24)},
+                   kKnowsShiftIs[] = {code(0x801F0D1C, 0, 0x3C028011), code(0x801F0D1C, 1, 0x904272AE), code(0x801F0D1C, 2, 0x27BDFFE8), code(0x801F0D1C, 3, 0x30420002)}, kShiftToIs[] = {code(0x801F16A0, 0, 0x27BDFFE8), code(0x801F16A0, 1, 0x34038000), code(0x801F16A0, 2, 0xAFBF0014), code(0x801F16A0, 3, 0xAFB00010)},
+                   kShiftListIs[] = {code(0x801F0D64, 0, 0x27BDFFD0), code(0x801F0D64, 1, 0xAFB3001C), code(0x801F0D64, 2, 0x00809821), code(0x801F0D64, 3, 0x3C028010)}, kDotsIs[] = {code(0x800F96D0, 0, 0x27BDFFD8), code(0x800F96D0, 1, 0xAFB40020), code(0x800F96D0, 2, 0x0080A021), code(0x800F96D0, 3, 0xAFBF0024)}, kDotsWideIs[] = {code(0x800F9998, 0, 0x27BDFFB0), code(0x800F9998, 1, 0xAFB60040), code(0x800F9998, 2, 0x0080B021), code(0x800F9998, 3, 0x26C4000C)},
+                   kPlaceIs[] = {code(0x801D91F0, 0, 0x27BDFFD8), code(0x801D91F0, 1, 0x24020805), code(0x801D91F0, 2, 0xA7A20000), code(0x801D91F0, 3, 0x3402FFFF)};
 
 int begins(CPUState *) {
     static uint32_t was = 0;
