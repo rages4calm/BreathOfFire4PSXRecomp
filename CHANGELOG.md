@@ -1,5 +1,9 @@
 # Changes in each version
 
+## 0.3.1
+
+- **Boss battles with HD pictures run at full speed again.** With HD pictures on, a big animated boss could slow the game to about half its speed and break up the sound, on any computer; a player with a very fast one sent us the log. The game kept too few finished pictures ready and built the same ones again and again. Measured in the battle with Khafu: 60 pictures a second now, 32 before. Without HD pictures nothing changes.
+
 ## 0.3.0
 
 - **The Japanese disc works now** (Breath of Fire IV: Utsurowazaru Mono, SLPS-02728), as a player asked ([#11](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/11)): choose it on the page **Disc** and press **Play**. It is a game of its own inside the
