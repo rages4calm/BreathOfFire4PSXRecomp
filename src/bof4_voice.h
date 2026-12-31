@@ -7,6 +7,7 @@
 struct CPUState;
 void bof4_voice_script();                                /* before the game writes the next letters of a box */
 void bof4_voice_line(CPUState *cpu);                     /* before it draws a whole line */
+bool bof4_voice_talking();                               /* a page is being read aloud right now */
 void bof4_voice_step();                                  /* every step of the game */
 void bof4_voice_close();
 std::vector<std::pair<std::string, std::string>> bof4_voices();   /* name in Windows, name for people */

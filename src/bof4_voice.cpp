@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -152,6 +153,7 @@ std::condition_variable s_wake;
 std::deque<std::string> s_queue;
 Settings s_settings;
 bool s_changed = false, s_quit = false;
+std::atomic<int> s_talking{0};                            /* over 0 while a text is being read. Windows says when that is over; elsewhere these are the steps it takes, about */
 std::thread s_thread;
 
 #ifdef _WIN32
@@ -207,12 +209,16 @@ void speaker() {
             voice->SetOutput(stream, TRUE);
         else { voice->Release(); voice = nullptr; std::fprintf(stderr, "bof4: %s cannot be written\n", file); }       /* never aloud in a test */
     }
+    const auto called = [] { return s_quit || !s_queue.empty(); };
     std::unique_lock<std::mutex> lock(s_lock);
     for (;;) {
-        s_wake.wait(lock, [] { return s_quit || !s_queue.empty(); });
+        while (voice && s_talking && !s_wake.wait_for(lock, std::chrono::milliseconds(50), called))
+            if (voice->WaitUntilDone(0) == S_OK) s_talking = 0;
+        s_wake.wait(lock, called);
         if (s_quit) break;
         const std::string text = std::move(s_queue.front());
         s_queue.pop_front();
+        if (!voice) s_talking = 0;
         const bool changed = s_changed;
         const Settings settings = s_settings;
         s_changed = false;
@@ -290,6 +296,7 @@ void speaker() {
             spoke = there = tell(text, settings);
             if (!there) std::fprintf(stderr, "bof4: no spd-say (speech-dispatcher) to read with\n");
         }
+        if (!there) s_talking = 0;
         lock.lock();
     }
     lock.unlock();
@@ -305,6 +312,8 @@ void speak(const std::string &text) {
     if (!s_thread.joinable()) s_thread = std::thread(speaker);
     if (!std::getenv("BOF4_VOICE_WAV")) s_queue.clear();
     s_queue.push_back(text);
+    static constexpr int kSteps[] = {30, 22, 16, 12};     /* tenths of a step for a letter: about 14 letters a second at normal speed */
+    s_talking = text.empty() ? 0 : 15 + (int)text.size() * kSteps[bof4_option_index("voice.speed") & 3] / 10;
     s_wake.notify_one();
 }
 
@@ -423,7 +432,12 @@ void bof4_voice_script() {
     say(text, true, (int16_t)psx_mod_read_half(psx_mod_read_word(kWindow) + 0xA) < 110);
 }
 
+bool bof4_voice_talking() { return s_talking > 0 && s_read.now(); }
+
 void bof4_voice_step() {
+#ifndef _WIN32
+    if (s_talking > 0) --s_talking;
+#endif
     static unsigned seen = ~0u;
     if (seen != bof4_options_generation) {
         seen = bof4_options_generation;

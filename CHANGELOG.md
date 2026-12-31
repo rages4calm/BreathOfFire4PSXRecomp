@@ -1,5 +1,11 @@
 # Changes in each version
 
+## Next version
+
+- **Talks can go on by themselves.** New row on the page **Comfort**: **Auto-advance text**, 1, 2, 3 or 5 seconds after a page is written out. Off by default. A button still goes on at once, questions wait for your answer, and with **Read text aloud** each page waits until the voice is done.
+  Asked for by hyperspeedgx, who also asked for it in [Breath of Fire III](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/41).
+- The Companion says two more settings in Brazilian Portuguese.
+
 ## 0.3.2
 
 - **No more short stops in sharp 3D (2x and up).** To keep the edges of tiles clean, we looked at their pictures once a second, and in some scenes up to 15 times a second. Each time the whole game waited until the graphics card had finished and handed over everything

@@ -247,6 +247,7 @@ The PlayStation read everything from a disc, bit by bit, behind a black picture.
 
 - **Always run.** The original makes you hold the button. Twice as fast, if you like.
 - **Text** fast or instant, **battles** 2x to 4x. The music keeps its speed.
+- **Talks that go on by themselves,** if you just want to watch: **Auto-advance text**, 1 to 5 seconds after each page. Questions still wait for you.
 - **Save anywhere** in the game's own menu, not only on the world map.
 - **Shift from the start:** the game's own way to travel at once is taught late. Here it can be open from the beginning, for places you have been to.
 - **Bag in order**, by who carries it and what is strongest.

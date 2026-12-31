@@ -58,6 +58,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 |---|---|---|
 | Battle speed | **Original** · 2x · 3x · 4x | How fast attacks and magic play out. Choosing commands and the music keep their speed. |
 | Text speed | **Original** · Fast · Instant | How fast people talk. Original is what you choose in the game's own menu. Pauses in a scene stay as they were written. |
+| Auto-advance text | **Off** · After 1 second · After 2 seconds · After 3 seconds · After 5 seconds | Talks go on by themselves, this long after a page is written out. A button still goes on at once, and questions wait for your answer. With Read text aloud it waits for the voice first. |
 | Enemy HP | **Original** · Always a bar · Bar and number | What you see of an enemy while you choose whom to attack. The game shows a bar, and a ? for some. |
 | Loading | Original · **Fast** | Fast leaves out the wait for the disc drive, so the start, doors, menus and battles come sooner. Speech and movies keep their time. Original waits as long as the PlayStation did. The game counts on while it waits, so random battles can come at other steps. |
 | Transitions | Original · **Quick** | Quick makes the dark at doors and around the menu shorter and turns pages faster, and a button ends messages in battle and the night at an inn or in the tent. Scenes of the story keep their time. |
