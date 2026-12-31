@@ -40,7 +40,8 @@ With a controller connected, the buttons on the screen go away when you use it. 
 - Switch your phone's **power saving** off, and let a hot phone cool.
 - **Smooth motion** and **Rewind** cost speed on older phones. Both are off as shipped.
 - Choppy music usually means the phone cannot keep up, so the same steps help.
-- **Draw on a second core** (Display) may help a lot, and is off on phones because nobody has tried it on a real one yet. Choose **On**, start the game again, and please tell us how it goes. If the picture is wrong, choose **Off** in the Companion.
+- **Draw on a second core** (Display) helps a lot: on an Ayn Thor (Snapdragon 8 Gen 2) it ended the stutter in the opening and when a dragon appears ([#14](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/14)). **Automatic** switches it on by itself, from the next start after the game was slow. You need not wait for that: choose **On** and start the game again. If the picture is wrong, choose **Off** in the Companion.
+- **3D sharpness** of 2x or 3x is plenty on a screen of that size. The player with the Ayn Thor would not go over 4x.
 
 Still slow? Play for a few minutes where it is slow, close the game, then Companion, **Tools**, **Problem report**. It says how fast the game ran, how hot the phone was and how much memory was free. You choose who gets it.
 

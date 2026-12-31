@@ -122,9 +122,9 @@ This is a PC game now, not an emulator with a disc in it. **With the original se
 | Settings | Full speed, sound without gaps, on a processor up to |
 |---|---|
 | Original, as it starts | about **7 times slower** than ours |
-| Wide picture, 2x, Smooth motion, Steady 3D, HD pictures, light, plants, grass and wind, all at once | about **4 times slower** than ours |
+| Wide picture, 2x, Smooth motion, Steady 3D, HD pictures, light, plants, grass and wind, all at once | about **4 times slower** than ours, **3 times** in the heaviest scenes |
 
-Ours is a Core Ultra 7 265F with a GeForce RTX 5070. We slowed its processor down on purpose, at the Cliff. The graphics card was not slowed down, so an old one may reach its limit sooner.
+Ours is a Core Ultra 7 265F with a GeForce RTX 5070. We slowed its processor down on purpose, at the Cliff, and in the light of Fou-Lu's first scene, the heaviest we know. With the original picture the game itself gets slower there, by a third; in a wide one it keeps its full pace, and that is more work. The graphics card was not slowed down, so an old one may reach its limit sooner.
 
 | What costs the most | Works hardest |
 |---|---|

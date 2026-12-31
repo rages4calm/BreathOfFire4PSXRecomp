@@ -4,8 +4,8 @@ project(BreathOfFire4Recomp C CXX)
 # This project never uses recomp-ui. The launcher is the Companion Launcher.
 set(PSX_RECOMP_UI OFF CACHE BOOL "Never used in this project" FORCE)
 
-# The other grouping of what is drawn, HLE, marks menus and letters as part of the world, and then they glow with it.
-set(PSX_GL_BATCH_IMPL LLE CACHE STRING "OpenGL textured batching: LLE or HLE" FORCE)
+# LLE hands every see-through piece to the graphics card by itself: 300 jobs for one picture of the spell Eraser, 15 with HLE, for the same picture.
+set(PSX_GL_BATCH_IMPL HLE CACHE STRING "OpenGL textured batching: LLE or HLE" FORCE)
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared engine")
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
 if(PSX_TITLE_MANIFEST MATCHES "title_([a-z]+)\\.toml$")   # the toolkit knows one name for the list of disc-loaded code; the Japanese game has its own

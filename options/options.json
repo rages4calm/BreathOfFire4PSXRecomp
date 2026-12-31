@@ -46,7 +46,7 @@
     {"id": "video.antialiasing", "page": "display", "label": "Smooth scaling", "kind": "bool", "store": "settings", "default": "false",
       "help": "Softens the finished picture when it is stretched to the window. Off keeps hard pixel edges." },
     {"id": "screen.drawing", "page": "display", "label": "Draw on a second core", "kind": "choice", "store": "game", "default": "auto",
-      "help": "One core of the processor draws the picture while another runs the game, so the game waits less. The picture stays the same. Automatic: on a computer, on from the next start after the game was slow or the sound had gaps; on a phone, off. A change needs a restart.",
+      "help": "One core of the processor draws the picture while another runs the game, so the game waits less. The picture stays the same. Automatic: on from the next start after the game was slow or the sound had gaps. A change needs a restart.",
       "choices": [["auto", "Automatic"], ["on", "On"], ["off", "Off"]]},
     {"id": "picture.shape", "page": "picture", "label": "Picture shape", "kind": "choice", "store": "game", "default": "4:3",
       "help": "Wider shows more of the maps and battles at both sides. Menus and movies stay as they are.",

@@ -17,7 +17,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Colour | 0% · 50% · 75% · **100%** · 115% · 130% · 150% | How strong all colours are. 0% is black and white. |
 | Whole-step size | **Off** · On | Makes the picture 2, 3, 4... times as big and never in between, so all pixels are the same size. Leaves a black border. |
 | Smooth scaling | **Off** · On | Softens the finished picture when it is stretched to the window. Off keeps hard pixel edges. |
-| Draw on a second core | **Automatic** · On · Off | One core of the processor draws the picture while another runs the game, so the game waits less. The picture stays the same. Automatic: on a computer, on from the next start after the game was slow or the sound had gaps; on a phone, off. A change needs a restart. |
+| Draw on a second core | **Automatic** · On · Off | One core of the processor draws the picture while another runs the game, so the game waits less. The picture stays the same. Automatic: on from the next start after the game was slow or the sound had gaps. A change needs a restart. |
 
 ## Picture
 

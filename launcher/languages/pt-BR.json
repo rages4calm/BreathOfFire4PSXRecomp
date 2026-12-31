@@ -136,7 +136,7 @@
   "After 3 seconds": "Após 3 segundos",
   "After 5 seconds": "Após 5 segundos",
   "Draw on a second core": "Desenhar em um segundo núcleo",
-  "One core of the processor draws the picture while another runs the game, so the game waits less. The picture stays the same. Automatic: on a computer, on from the next start after the game was slow or the sound had gaps; on a phone, off. A change needs a restart.": "Um núcleo do processador desenha a imagem enquanto outro roda o jogo, e o jogo espera menos. A imagem fica igual. Automático: em um computador, ligado a partir do próximo início depois que o jogo ficou lento ou o som falhou; em um celular, desligado. A mudança precisa de um reinício.",
+  "One core of the processor draws the picture while another runs the game, so the game waits less. The picture stays the same. Automatic: on from the next start after the game was slow or the sound had gaps. A change needs a restart.": "Um núcleo do processador desenha a imagem enquanto outro roda o jogo, e o jogo espera menos. A imagem fica igual. Automático: ligado a partir do próximo início depois que o jogo ficou lento ou o som falhou. A mudança precisa de um reinício.",
   "Enemy HP": "HP dos inimigos",
   "What you see of an enemy while you choose whom to attack. The game shows a bar, and a ? for some.": "O que você vê de um inimigo enquanto escolhe quem atacar. O jogo mostra uma barra, e um ? para alguns.",
   "Always a bar": "Sempre uma barra",

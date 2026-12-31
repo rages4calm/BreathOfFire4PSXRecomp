@@ -1,7 +1,13 @@
 # Changes in each version
 
-## Next version
+## 0.3.3
 
+- **Great spells no longer overload the graphics card.** Eraser is made of hundreds of see-through pieces, and we handed each one over by itself: about 300 jobs for one picture, where a calm scene has 20. That cost the same at every setting, so turning the settings down did not help. Now
+  pieces that belong together go together: 15 jobs, and the graphics card is done in about a sixth of the time. Every place with see-through pieces gains from this, fights most of all. The picture is the same: more than 1,000 pictures compared, dot by dot.
+- **Short delays in the graphics driver stay unheard.** With **Draw on a second core**, the game now runs up to six pictures ahead instead of two before it waits. A driver that is busy for a tenth of a second, as with an effect it sees for the first time, used to stop the game and its music for about as long.
+- **Draw on a second core: Automatic now works on phones too.** Zanshou tried it on an Ayn Thor and the stutter was gone ([#14](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/14)). Thank you!
+- **Problem reports say more:** your processor and memory, and how long the game waited for the picture. With that we can tell your processor, your graphics card and a mistake of ours apart.
+- hyperspeedgx told us about Eraser and Fou-Lu's first scene, with saves and logs, which is how we found it ([#12](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/12)). That scene is the heaviest we know, and [what your computer needs](README.md#what-your-computer-needs) now says what it takes.
 - **Talks can go on by themselves.** New row on the page **Comfort**: **Auto-advance text**, 1, 2, 3 or 5 seconds after a page is written out. Off by default. A button still goes on at once, questions wait for your answer, and with **Read text aloud** each page waits until the voice is done.
   Asked for by hyperspeedgx, who also asked for it in [Breath of Fire III](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/41).
 - The Companion says two more settings in Brazilian Portuguese.
