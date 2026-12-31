@@ -115,6 +115,27 @@ the launcher or **while you play with Esc**. It is built on [psxrecomp](https://
 **Not together:** the randomizer and Archipelago, and achievements with either of them. **You don't have to remember this:** what does not fit
 your choice is **greyed out and says why**. Each hack, translation, seed and room has saves of its own.
 
+### What your computer needs
+
+This is a PC game now, not an emulator with a disc in it. **With the original settings it runs on quite old computers too. Every extra is work the PlayStation never did**, so how many you can switch on depends on your processor and your graphics card, as with any PC game.
+
+| Settings | Full speed, sound without gaps, on a processor up to |
+|---|---|
+| Original, as it starts | about **7 times slower** than ours |
+| Wide picture, 2x, Smooth motion, Steady 3D, HD pictures, light, plants, grass and wind, all at once | about **4 times slower** than ours |
+
+Ours is a Core Ultra 7 265F with a GeForce RTX 5070. We slowed its processor down on purpose, at the Cliff. The graphics card was not slowed down, so an old one may reach its limit sooner.
+
+| What costs the most | Works hardest |
+|---|---|
+| **Smooth motion** | Processor and graphics card: twice as many pictures |
+| **Steady 3D** | Processor |
+| **3D sharpness** from 4x up | Graphics card |
+| **Sunlight and shadows**, **Living grass and water** | Graphics card |
+| **HD pictures** | Graphics card and memory |
+
+If it is not smooth, [start here](#getting-it-running).
+
 ### The Japanese disc
 
 Choose a Japanese disc, SLPS-02728, on the page **Disc** and press **Play**: the Companion sees which game it is and starts the right program. The text is that disc's own, in Japanese. The picture options, sound,
@@ -377,9 +398,9 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **The game does not start, or the window stays black.** Update your graphics driver; the game needs OpenGL 3.3. Then make a [problem report](#the-project).
 
-**It runs slowly.** Turn off **Sunlight and shadows** and **Living grass and water** first, then lower **3D sharpness**, then turn off **Smooth motion**. If that does not help, send a [problem report](#the-project): it says how fast the game ran and where it was slow.
+**It runs slowly.** Turn off **Sunlight and shadows** and **Living grass and water** first, then lower **3D sharpness**, then turn off **Smooth motion** and **Steady 3D**. Set **Draw on a second core** (page **Display**) to **On**. More: [what your computer needs](#what-your-computer-needs). If that does not help, send a [problem report](#the-project): it says how fast the game ran and where it was slow.
 
-**The sound crackles or drops out.** On **Automatic**, the **Sound delay** (page **Sound**) grows when that happens and stays so for the next start. If it still drops out, choose **180 ms**. If that does not help either, the computer cannot keep up: see the answer before this one.
+**The sound crackles or drops out.** On **Automatic**, the **Sound delay** (page **Sound**) grows when that happens and stays so for the next start. If it still drops out, choose **180 ms**. If **Full screen** (page **Display**) is on **Exclusive**, try **Full screen** instead. If neither helps, see the answer before this one.
 
 **Is there a version for Android, Mac or Steam Deck?** Android: yes, but it is new: [what to know first](#android). The Linux version is for the Steam Deck too, and nobody has tried it on one yet. There is none for Mac, iPhone or consoles.
 

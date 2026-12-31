@@ -4,7 +4,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
 
+#include "bof4_options.h"
 #include "bof4_touch.h"
 #include "mod_plugins.h"
 #include "psx_sdl.h"
@@ -46,6 +50,58 @@ void add(Count &c, int speed, double longest) {
     c.slow += speed < kSlow;
     if (speed < c.worst) { c.worst = speed; c.mode = psx_mod_read_half(kMode); c.map = psx_mod_read_half(kMap); }
 }
+
+/* The picture can be drawn on a core of its own (docs/RENDER_THREAD.md of the toolkit), which reads these variables right after the session has started. The core that
+ * runs the game then has about a tenth less to do. On Windows a third thread hands the finished picture to the screen: where the driver waits for the screen (exclusive
+ * full screen), a picture that is a little late no longer holds up the game and its sound. We could try it on one graphics card only, so Automatic takes it where it is
+ * needed: from the start after one in which the game was slow or the sound had gaps. Phones: not until players have tried it. Variables from outside count more; ours are
+ * marked, as a restarted game finds them still set.
+ * Automatic goes back to the old way when the game did not live through its first quarter of a minute three times in a row: a graphics driver may not like it. */
+constexpr char kNeeded[] = "screen.drawing_needed";    /* lines of bof4.ini, no options: "1" once the game was slow here, */
+constexpr char kTried[] = "screen.drawing_tried";      /* and how many starts did not come far since, or "fine" */
+constexpr int kTries = 3, kFineAfter = 15;             /* seconds */
+#if defined(__ANDROID__)
+constexpr bool kAutomatic = false;
+#else
+constexpr bool kAutomatic = true;
+#endif
+bool s_trial = false;
+
+void put(const char *name, const char *value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+void draw_on_second_core() {
+    if (std::getenv("PSX_RENDER_THREAD") && !std::getenv("BOF4_DRAWING")) return;
+    const int choice = bof4_option_index("screen.drawing");     /* automatic, on, off */
+    bool on = choice ? choice == 1 : kAutomatic && !std::strcmp(bof4_note_get(kNeeded), "1");
+    if (on && !choice && std::strcmp(bof4_note_get(kTried), "fine")) {
+        const int before = std::atoi(bof4_note_get(kTried));
+        if (before >= kTries) { on = false; std::printf("bof4: drawing on a second core did not work here, so it stays off (Display, Draw on a second core)\n"); }
+        else { s_trial = true; bof4_note_set(kTried, std::to_string(before + 1).c_str()); }
+    }
+    put("BOF4_DRAWING", "1");
+    put("PSX_RENDER_THREAD", on ? "1" : "0");
+#ifdef _WIN32
+    put("PSX_PRESENT_THREAD", on ? "1" : "0");
+#endif
+}
+/* This minute the game was slow for three seconds, or the sound had two gaps. */
+void needed() {
+    static bool told = false;
+    if (told || !kAutomatic || bof4_option_index("screen.drawing")) return;
+    told = true;
+    if (!std::strcmp(bof4_note_get(kNeeded), "1")) return;
+    bof4_note_set(kNeeded, "1");
+    std::printf("[speed] slow here: from the next start on the picture is drawn on a second core\n");
+    std::fflush(stdout);
+}
+struct Register {
+    Register() { psx_mod_register_session_start(draw_on_second_core); }
+} s_register;
 }  // namespace
 
 /* Once for every step of the game. */
@@ -65,8 +121,10 @@ void bof4_speed_step() {
     const int speed = (int)(s_made * 100000.0 / (s_time * kRate) + 0.5);
     const double longest = s_gap;
     s_time = 0; s_made = 0; s_gap = 0;
+    if (static int lived = 0; s_trial && ++lived >= kFineAfter) { s_trial = false; bof4_note_set(kTried, "fine"); }
     if (speed > kFast) return;
     add(s_long, speed, longest); add(s_minute, speed, longest);
+    if (s_minute.slow >= 3 || s_minute.dry >= 2) needed();
     if (s_minute.seconds >= 60) { if (s_minute.slow >= 3 || s_minute.dry >= 3) say(s_minute, "slow"); s_minute = {}; }
     if (s_long.seconds >= 600) { say(s_long, "ten minutes"); bof4_sound_delay(s_delay, s_long.dry == 0); s_long = {}; }
 }

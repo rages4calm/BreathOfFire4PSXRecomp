@@ -40,6 +40,7 @@ With a controller connected, the buttons on the screen go away when you use it. 
 - Switch your phone's **power saving** off, and let a hot phone cool.
 - **Smooth motion** and **Rewind** cost speed on older phones. Both are off as shipped.
 - Choppy music usually means the phone cannot keep up, so the same steps help.
+- **Draw on a second core** (Display) may help a lot, and is off on phones because nobody has tried it on a real one yet. Choose **On**, start the game again, and please tell us how it goes. If the picture is wrong, choose **Off** in the Companion.
 
 Still slow? Play for a few minutes where it is slow, close the game, then Companion, **Tools**, **Problem report**. It says how fast the game ran, how hot the phone was and how much memory was free. You choose who gets it.
 

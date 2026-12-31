@@ -1,5 +1,17 @@
 # Changes in each version
 
+## 0.3.2
+
+- **No more short stops in sharp 3D (2x and up).** To keep the edges of tiles clean, we looked at their pictures once a second, and in some scenes up to 15 times a second. Each time the whole game waited until the graphics card had finished and handed over everything
+  it had drawn. On our PC that is a thousandth of a second. In exclusive full screen or on a phone it can be long enough to see and hear. Now it never happens: counted in 78 places of the game, before and after. The edges are the same.
+- **A second core for computers that need it.** Running the game, drawing the picture and handing it to the screen take turns on one core of the processor. Now each can have its own (on Linux the last two share one): a picture that comes a little late does not hold up the
+  game and its sound, and the core that runs the game has about a tenth less to do. The picture stays the same. New row on the page **Display**: **Draw on a second core**. **Automatic** switches it on by itself, from the next start after the game was slow or the sound had
+  gaps. On phones it is off, because nobody has tried it on a real one yet: if your phone slows down, choose **On**, restart the game and [tell us](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/new/choose) how it goes.
+- A player told us of gaps in the sound at the Cliff and in Fou-Lu's first scene, which led us to both ([#12](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/12)).
+- **Shadows, see-through parts and Smooth motion are drawn in fewer steps**: 5 to 23% less work for the core that draws, depending on the place.
+- **If the second core does not work with your graphics driver**, Automatic goes back by itself after three starts that ended within seconds. **Off** does the same by hand.
+- **New in the README:** [what your computer needs, and which settings cost the most](README.md#what-your-computer-needs).
+
 ## 0.3.1
 
 - **Boss battles with HD pictures run at full speed again.** With HD pictures on, a big animated boss could slow the game to about half its speed and break up the sound, on any computer; a player with a very fast one sent us the log. The game kept too few finished pictures ready and built the same ones again and again. Measured in the battle with Khafu: 60 pictures a second now, 32 before. Without HD pictures nothing changes.

@@ -28,10 +28,14 @@ struct Key { std::array<uint8_t, 8> uv; uint32_t colours, count; auto operator<=
 std::map<Key, std::array<uint8_t, 8>> s_known;
 std::set<Key> s_done;                                  /* already moved: some lists are sent twice */
 
+/* The game loads its tiles, so they lie in our own memory. gpu_vram_peek would have everything the graphics card has drawn fetched back first: 1 ms here, but in
+ * exclusive full screen the driver keeps up to three pictures waiting, and the game stood still until they were shown. */
+uint16_t dot(int x, int y) { return x >= 0 && x < 1024 && y >= 0 && y < 512 ? gpu_get_vram()[y * 1024 + x] : 0; }
+
 int light(int x, int y, uint32_t clut, uint32_t page) {
     const int deep = (int)(page >> 7 & 3), px = (int)(page & 15) * 64, py = (int)(page >> 4 & 1) * 256;
-    uint16_t c = gpu_vram_peek(px + (deep >= 2 ? x : deep ? x / 2 : x / 4), py + y);
-    if (deep < 2) c = gpu_vram_peek((int)(clut & 63) * 16 + (deep ? c >> (x & 1) * 8 & 255 : c >> (x & 3) * 4 & 15), (int)(clut >> 6 & 511));
+    uint16_t c = dot(px + (deep >= 2 ? x : deep ? x / 2 : x / 4), py + y);
+    if (deep < 2) c = dot((int)(clut & 63) * 16 + (deep ? c >> (x & 1) * 8 & 255 : c >> (x & 3) * 4 & 15), (int)(clut >> 6 & 511));
     return c ? (c & 31) + (c >> 5 & 31) + (c >> 10 & 31) : -kStep;      /* 0 is a hole: whatever is behind would show */
 }
 

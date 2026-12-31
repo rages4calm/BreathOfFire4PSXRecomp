@@ -205,7 +205,7 @@ void set_value(const Bof4Option &o, const std::string &value) {
     if (o.own) {
         const int done = bof4_option_set(o.id, value.c_str());
         if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
-        if (!std::strcmp(o.id, "archipelago.enabled") || !std::strcmp(o.id, "sound.delay")) { m.restart = true; m.note = "Starts working after a restart."; }
+        if (!std::strcmp(o.id, "archipelago.enabled") || !std::strcmp(o.id, "sound.delay") || !std::strcmp(o.id, "screen.drawing")) { m.restart = true; m.note = "Starts working after a restart."; }
         if (!std::strcmp(o.id, "picture.shape")) stretch();
         if (done == 2) m.note = "Not saved: bof4.ini is in use or write-protected.";
         return;

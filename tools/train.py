@@ -98,7 +98,7 @@ def main():
         state, chosen, pictures = jobs[n]
         work = top / str(n)
         work.mkdir()
-        done = play(exe, disc, work, state, chosen, pictures, n, env={"LLVM_PROFILE_FILE": str(top / f"{n}.profraw")})
+        done = play(exe, disc, work, state, chosen, pictures, n, env={"LLVM_PROFILE_FILE": str(top / f"{n}.profraw"), **({"PSX_RENDER_THREAD": "1", "PSX_PRESENT_THREAD": "1"} if n % 2 else {})})      # both ways of drawing
         print(f"{state.stem if state else 'power-on'}: {done.returncode}", flush=True)
         return done.returncode
 
