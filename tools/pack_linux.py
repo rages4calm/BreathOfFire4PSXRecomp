@@ -4,7 +4,6 @@ Turns the staged Linux folder into a zip and an AppImage. The system this runs o
 files are programs is read from the files themselves (ELF or #!) and written into both archives.
 """
 import hashlib
-import io
 import os
 import subprocess
 import sys

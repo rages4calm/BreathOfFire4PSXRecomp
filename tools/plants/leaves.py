@@ -3,7 +3,7 @@
 # Second: how light it is by itself (ribs, veins, rims). Nothing of any game is in here.
 import bpy,math,random,sys
 import numpy as np
-from mathutils import Vector,Quaternion
+from mathutils import Vector
 OUT=sys.argv[sys.argv.index('--')+1]+'/'; CELL=(2.0,1.2); PX=96; N=6
 bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; s.world=bpy.data.worlds.new('w'); random.seed(7)
 R=random.uniform; V=[];F=[];L=[]                          # places, faces, lightness
