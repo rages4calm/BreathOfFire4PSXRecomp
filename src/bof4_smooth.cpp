@@ -18,6 +18,7 @@
 #include "bof4_light.h"
 #include "bof4_options.h"
 #include "bof4_room.h"
+#include "bof4_scene.h"
 #include "bof4_walls.h"
 #include "cpu_state.h"
 #include "func_override.h"
@@ -90,8 +91,14 @@ bool camera_cut() {
     return cut;
 }
 
+void look();
+/* The squares of the map in a picture, by name: those that came alone in a packet. */
+struct Seen { uint32_t at, corner[4]; };
+std::unordered_map<uint64_t, Seen> s_seen, s_seen_before;
+
 void square_done() {
     const uint32_t end = psx_mod_read_word(kMapPacket);
+    if (s_square && end == s_first + kFace) s_seen[s_square] = {s_first, {psx_mod_read_word(s_first + 8), psx_mod_read_word(s_first + 20), psx_mod_read_word(s_first + 32), psx_mod_read_word(s_first + 44)}};
     if (s_square && s_drawer != kModel && end > s_first) s_ground[s_square] = {half(s_first + 8), half(s_first + 10)};
     if (s_square && end > s_first && end - s_first <= 8 * kFace) name_faces(s_first, end, s_square);
     s_first = end;
@@ -140,7 +147,7 @@ bool room_fits() {
 }
 
 template <uint32_t drawer> int map_part(CPUState *cpu) {
-    if (drawer == kFloors) { more_pieces(); bof4_light_map(); }
+    if (drawer == kFloors) { more_pieces(); bof4_light_map(); look(); }
     if (!psx_mod_draw_interpolation_active() || s_drawer) return 0;
     const uint8_t effect = psx_mod_read_byte(kEffect);
     if (!effect) psx_mod_write_byte(kEffect, 1);
@@ -654,6 +661,150 @@ void rest(uint32_t list) {
     s_named.clear();
 }
 
+/* --- walls that turn away ------------------------------------------------------------------------------------------------- */
+
+/* While the view turns, a narrow wall can be in sight in one picture and show its back in the next. The game leaves it out then, rightly,
+ * but half way between the two it is still to be seen, and without it there was a white line down to the sky for a sixtieth of a second.
+ * So it stays in the list for one more picture, pressed flat to a line: the picture itself shows nothing of it, the one in between has it
+ * half closed. */
+Bof4Look s_look{}, s_look_before{};                    /* the cameras of this picture and the last one */
+bool s_looked = false;
+void look() {                                          /* the game begins to draw the map: only now is the camera sure */
+    if (s_looked) return;
+    s_looked = true;
+    s_look_before = s_look;
+    s_look = bof4_scene_look();
+}
+
+/* Says exactly where a corner is that we have written in whole dots. Only a word that comes from the toolkit itself is taken, so the one
+ * that lies there is asked for first: one of our own making is refused without a word, and the corner stays at its whole dot. */
+}
+void bof4_exact(uint32_t at, double x, double y, double far) {
+    PGXPNativeWord exact{};
+    const uint32_t value = psx_mod_read_word(at);
+    if (!pgxp_active() || !pgxp_native_capture_words(&at, &value, &exact, 1)) return;
+    exact.source = 0;
+    exact.word.value = value;
+    exact.word.x16 = (int32_t)std::lround(x * 65536), exact.word.y16 = (int32_t)std::lround(y * 65536);
+    exact.word.z = (uint16_t)std::clamp(far, 0.0, 65535.0);
+    exact.word.projection = {};
+    exact.word.flags = PGXP_F_VXY | PGXP_F_DX | PGXP_F_DY;
+    if (exact.word.z) exact.word.flags |= PGXP_F_VZ;
+    exact.word.valid = 1;
+    pgxp_native_publish_words(&at, &exact, 1);
+}
+namespace {
+
+struct Exact { double x, y, far; };                    /* far 0: not known */
+/* Where a corner of the last picture is now, if its exact place is known ("Steady 3D"): back into the world with the old camera, and out again with the new one. */
+Exact seen_now(uint32_t at) {
+    PGXPNativeWord word{};
+    const uint32_t value = psx_mod_read_word(at);
+    if (!pgxp_active() || !s_look.good || !s_look_before.good || !pgxp_native_capture_words(&at, &value, &word, 1)) return {};
+    if ((word.word.flags & (PGXP_F_VXY | PGXP_F_VZ)) != (PGXP_F_VXY | PGXP_F_VZ) || !word.word.z) return {};
+    const auto &o = s_look_before.m, &n = s_look.m;
+    const double far = word.word.z;
+    const double seen[3] = {(word.word.x16 / 65536.0 - 160) / s_look_before.width * far - s_look_before.move[0], (word.word.y16 / 65536.0 - 120) / s_look_before.width * far - s_look_before.move[1], far - s_look_before.move[2]};
+    double in[3], out[3];
+    const double whole = o[0][0] * (o[1][1] * o[2][2] - o[1][2] * o[2][1]) - o[0][1] * (o[1][0] * o[2][2] - o[1][2] * o[2][0]) + o[0][2] * (o[1][0] * o[2][1] - o[1][1] * o[2][0]);
+    if (std::abs(whole) < 1e-6) return {};
+    for (int i = 0; i < 3; i++) {
+        const int j = (i + 1) % 3, k = (i + 2) % 3;
+        in[i] = s_look_before.at[i] - s_look.at[i];
+        for (int r = 0; r < 3; r++) { const int s = (r + 1) % 3, q = (r + 2) % 3; in[i] += (o[s][j] * o[q][k] - o[s][k] * o[q][j]) / whole * seen[r]; }
+    }
+    for (int i = 0; i < 3; i++) out[i] = n[i][0] * in[0] + n[i][1] * in[1] + n[i][2] * in[2] + s_look.move[i];
+    if (out[2] < 32 || out[2] > 65535) return {};
+    return {160 + out[0] / out[2] * s_look.width, 120 + out[1] / out[2] * s_look.width, out[2]};
+}
+
+/* Puts four corners on one line, the one that goes along between them, so that each moves as little as it can. */
+void flat(Exact *c) {
+    double x = 0, y = 0, xx = 0, xy = 0, yy = 0;
+    for (int i = 0; i < 4; i++) x += c[i].x / 4, y += c[i].y / 4;
+    for (int i = 0; i < 4; i++) xx += (c[i].x - x) * (c[i].x - x), xy += (c[i].x - x) * (c[i].y - y), yy += (c[i].y - y) * (c[i].y - y);
+    const double turn = std::atan2(2 * xy, xx - yy) / 2, along = std::cos(turn), down = std::sin(turn);
+    for (int i = 0; i < 4; i++) {
+        const double far = (c[i].x - x) * along + (c[i].y - y) * down;
+        c[i].x = x + far * along, c[i].y = y + far * down;
+    }
+}
+
+void turned_away(uint32_t list) {
+    constexpr double kNarrow = 40;                         /* dots; wider ones do not turn round within one picture */
+    const auto corner = [](uint32_t word) { return Exact{(double)(int16_t)word, (double)(int16_t)(word >> 16), 0}; };
+    const auto side = [](const Exact *c, int i, int j, int k) { return (c[j].x - c[i].x) * (c[k].y - c[i].y) - (c[k].x - c[i].x) * (c[j].y - c[i].y); };
+    const auto apart = [](const Exact &a, const Exact &b) { return std::hypot(a.x - b.x, a.y - b.y); };
+    struct Gone { uint64_t name; uint32_t was; Exact now[4]; };
+    static std::vector<Gone> gone;
+    gone.clear();
+    const double edge = psx_mod_widescreen_view_x_margin();
+    for (const auto &[name, was] : s_seen_before) {
+        if (s_seen.count(name)) continue;
+        Gone g{name, was.at, {}};
+        Exact c[4];
+        double longest = 1;
+        bool sight = false, known = true;
+        for (int i = 0; i < 4; i++) {
+            c[i] = corner(was.corner[i]);
+            for (int j = 0; j < i; j++) longest = std::max(longest, apart(c[i], c[j]));
+            sight |= c[i].x > -edge && c[i].x < 320 + edge && c[i].y > 0 && c[i].y < 240;
+        }
+        if (!sight || (std::abs(side(c, 0, 1, 2)) + std::abs(side(c, 1, 2, 3))) / 2 / longest > kNarrow) continue;
+        for (uint32_t i = 0; i < 4 && known; i++) {
+            const uint32_t at = was.at + 8 + 12 * i;
+            known = psx_mod_read_word(at) == was.corner[i] && (g.now[i] = seen_now(at)).far > 0;      /* else that picture has been written over */
+        }
+        if (!known || side(g.now, 0, 1, 2) > 0 || side(g.now, 1, 2, 3) < 0) continue;        /* not its back: left out for another reason */
+        flat(g.now);
+        gone.push_back(g);
+    }
+    if (gone.empty()) return;
+
+    /* It is drawn before the same thing as last time. */
+    static std::unordered_map<uint32_t, uint64_t> names;
+    static std::unordered_map<uint32_t, std::vector<const Gone *>> before;
+    names.clear();
+    before.clear();
+    for (const auto &[name, was] : s_seen_before) names[was.at & 0xFFFFFF] = name;
+    size_t left = 0;
+    for (const Gone &g : gone) {
+        uint32_t at = g.was;
+        for (int i = 0; i < 2000; i++) {
+            const uint32_t next = psx_mod_read_word(at) & 0xFFFFFF;
+            if (next == 0xFFFFFF || next < 0x10000) break;
+            at = us(0x80000000) | (next & 0xFFFFFC);
+            const auto name = names.find(next);
+            const auto it = name == names.end() ? s_seen.end() : s_seen.find(name->second);
+            if (it != s_seen.end()) { before[it->second.at & 0xFFFFFF].push_back(&g); ++left; break; }
+        }
+    }
+    uint32_t last = us(0x80000000) | (list & 0xFFFFFC);
+    for (int i = 0; i < 20000 && left; i++) {
+        const uint32_t next = psx_mod_read_word(last) & 0xFFFFFF;
+        if (next == 0xFFFFFF) break;
+        if (const auto it = before.find(next); it != before.end())
+            for (const Gone *g : it->second) {
+                --left;
+                const uint32_t mine = psx_mod_read_word(kPacket);
+                if (mine + kFace + 0x100 > bof4_room_end()) return;
+                psx_mod_write_word(kPacket, mine + kFace);
+                for (uint32_t k = 1; k < kFace / 4; k++) psx_mod_write_word(mine + 4 * k, psx_mod_read_word(g->was + 4 * k));
+                for (uint32_t k = 0; k < 4; k++) {
+                    const uint32_t to = mine + 8 + 12 * k;
+                    const Exact &c = g->now[k];
+                    psx_mod_write_word(to, (uint32_t)(uint16_t)(int16_t)std::clamp(std::floor(c.x), -1023.0, 1023.0) | (uint32_t)(uint16_t)(int16_t)std::clamp(std::floor(c.y), -1023.0, 1023.0) << 16);
+                    bof4_exact(to, c.x, c.y, c.far);
+                }
+                psx_mod_write_word(mine, 12u << 24 | (psx_mod_read_word(last) & 0xFFFFFF));
+                psx_mod_write_word(last, (psx_mod_read_word(last) & 0xFF000000) | (mine & 0xFFFFFF));
+                last = mine;
+                name_faces(mine, mine + kFace, g->name);
+            }
+        last = us(0x80000000) | (next & 0xFFFFFC);
+    }
+}
+
 /* --- the picture ------------------------------------------------------------------------------------------------------ */
 
 /* The two dots are in the corner of the picture on screen, so that copy looks like a change to it, though it changes
@@ -666,7 +817,7 @@ void tail(bool empty) {
 }
 
 int send(CPUState *cpu) {
-    if (!room_fits()) return 1;                         /* the last picture stays for one more */
+    if (!room_fits()) { s_seen.clear(); s_looked = false; return 1; }     /* the last picture stays for one more */
     bof4_walls_send(cpu, cpu->gpr[4]);
     bof4_picture_send(cpu->gpr[4]);
     s_lent = 0;
@@ -678,6 +829,10 @@ int send(CPUState *cpu) {
     static uint32_t place = 0;
     const uint32_t now = (uint32_t)psx_mod_read_half(kMode) << 16 | psx_mod_read_half(kMap);
     sky();
+    turned_away(cpu->gpr[4]);
+    s_seen_before.swap(s_seen);
+    s_seen.clear();
+    s_looked = false;
     rest(cpu->gpr[4]);
     psx_mod_draw_interpolation_config(4096, 0, 0);
     const bool cut = camera_cut();
@@ -686,6 +841,7 @@ int send(CPUState *cpu) {
         psx_mod_draw_interpolation_cut();              /* another map, a battle begins, or the camera is somewhere else at once */
         s_groups.clear();
         s_places.clear();
+        s_seen_before.clear();
     }
     if (s_groups.size() > 512) std::erase_if(s_groups, [](const auto &g) { return g.second.picture + 1 < s_picture; });
     place = now;

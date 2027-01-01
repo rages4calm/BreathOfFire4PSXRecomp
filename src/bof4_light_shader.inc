@@ -1,8 +1,9 @@
 /* Sunlight and shadows: runs over the finished picture, with the distance of every dot (bof4_light.cpp gives it the sun and the camera). */
 /* Where people are in the picture: each is an upright card that faces the camera, a little before the place they stand on. */
 const char kPeople[] = R"GLSL(
-vec4 g_who[9];
-void people() { g_who = vec4[9](u_whoa, u_whob, u_whoc, u_whod, u_whoe, u_whof, u_whog, u_whoh, u_whoi); }
+int g_people = 0;
+void people() { g_people = int(texelFetch(u_who, ivec2(0), 0).x); }
+vec4 who(int i) { return texelFetch(u_who, ivec2(i + 1, 0), 0); }
 /* 1: this dot belongs to one of them */
 float person(vec2 uv, float sz) {
     vec3 eye = vec3(u_place0.w, u_place1.w, u_place2.w), way = vec3(u_place0.z, u_place1.z, u_place2.z) + vec3(u_place0.x, u_place1.x, u_place2.x) * (uv.x - u_proj.y) * u_proj.w * u_proj.x - vec3(u_place0.y, u_place1.y, u_place2.y) * (uv.y - u_proj.z) * u_proj.x;
@@ -11,8 +12,8 @@ float person(vec2 uv, float sz) {
     vec2 up = vec2(0.0, sign(-u_place2.y) * 0.34 / 240.0);       /* a third of a dot of the old picture. The ground and roofs get farther away upwards, someone who stands there does not */
     float above = texture(u_depth, uv + up).r - sz, below = sz - texture(u_depth, uv - up).r;
     if (min(above, below) > 0.2 && max(above, below) < 12.0) return 0.0;
-    for (int i = 0; i < 9; ++i) {
-        vec4 w = g_who[i];
+    for (int i = 0; i < g_people; ++i) {
+        vec4 w = who(i);
         if (p.z - w.z > 3.4 * abs(w.w) + 12.0) continue;       /* a roof over somebody's head */
         if (abs(w.w) < 1.0 || abs(dot(p.xy - w.xy, right)) > abs(w.w) * 1.2 || abs(p.z - w.z) < 3.0) continue;        /* at the height of the feet it can just as well be the ground */
         if (abs(dot(w.xy - eye.xy, on) / dot(way.xy, on) - 40.0 - sz) < 12.0 + 0.6 * max(u_sun.w - 1.0, 0.0)) return 1.0;       /* w - 1: how far the camera went since the last picture */
@@ -45,6 +46,7 @@ vec3 place(vec2 uv, float sz) {
     vec4 v = vec4((uv.x - u_proj.y) * u_proj.w * u_proj.x * sz, -(uv.y - u_proj.z) * u_proj.x * sz, sz, 1.0);
     return vec3(dot(u_place0, v), dot(u_place1, v), dot(u_place2, v));
 }
+const float AWAY = 0.20;              /* how much light a side has that is turned away from the sun */
 const float U = 2.0;                  /* the distance counts in the game's own units, a place on the map in halves of them */
 float far(vec2 uv) { return texture(u_depth, uv).r; }
 float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -86,19 +88,19 @@ void main() {
         if (i == 0 || max(abs(x), abs(y)) < i0 * 0.05) ground = max(ground, n.z);         /* at the foot of a wall a dot can be both */
     }
     people();
-    float level = min(max(abs(r0 - sz), abs(far(v_uv + dx * 3.0) - sz)), max(abs(l0 - sz), abs(far(v_uv - dx * 3.0) - sz)));
-    float flat_ = max(person(v_uv, sz), g_who[8].w != 0.0 ? step(level, 1.0) * smoothstep(0.30, 0.18, abs(n.z)) * step(ground, 0.5) : 0.0);     /* where there are more than nine, the others are known by standing upright */
+    float flat_ = person(v_uv, sz);
     float open_ = sea_ ? 1.0 : texture(u_open, (p.xy + 64.0) / 32768.0).g;
     if (sea_) flat_ = 0.0;
     float per = 1.0 / length(u_shade2.xyz), a = noise(gl_FragCoord.xy) * 6.2831853;
 
     vec3 s = to_sun(p + vec3(normalize(u_sun.xy), 0.0) * 5.0 * smoothstep(0.6, 0.9, ground));     /* right at the foot of a wall the ground is behind it, but by less than "near" */
     vec2 wide = vec2(length(u_shade0.xyz), length(u_shade1.xyz)) * mix(6.0, 26.0, flat_);
-    float light = 0.0, near = mix(22.0, 9.0, clamp(max(dot(n, -u_sun.xyz) * 1.4, smoothstep(0.6, 0.9, ground)), 0.0, 1.0));      /* a slanting piece needs more room before it shades itself */
+    float towards = dot(n, -u_sun.xyz);
+    float light = 0.0, near = mix(9.0 / pow(clamp(towards, 0.12, 1.0), 1.5), 9.0, smoothstep(0.6, 0.9, ground));      /* the more the sun only grazes a piece, the more room it needs before it shades itself: there a small dent throws a long shadow */
     for (int i = 0; i < 24; ++i) {
         float r = sqrt((float(i) + 0.5) / 24.0), t = float(i) * 2.3999632 + a;
         float behind = (s.z - texture(u_sunmap, s.xy + r * wide * vec2(cos(t), sin(t))).r) * per;
-        light += mix(max(step(behind, near), smoothstep(1150.0, 1500.0, behind)), max(exp(-max(behind - 6.0, 0.0) * 0.012), smoothstep(1150.0, 1500.0, behind)), flat_);
+        light += mix(max(1.0 - smoothstep(near, near * 3.0 - 17.5, behind), smoothstep(1150.0, 1500.0, behind)), max(exp(-max(behind - 6.0, 0.0) * 0.012), smoothstep(1150.0, 1500.0, behind)), flat_);
     }
     light /= 24.0;
     /* characters are not in the sun's picture: each stands as an upright card that is turned to the sun, in the shape it has on the screen */
@@ -107,8 +109,8 @@ void main() {
         vec2 away = normalize(u_sun.xy), side = vec2(-away.y, away.x);
         vec2 right = normalize(vec2(u_place0.x, u_place1.x));
         if (dot(side, right) < 0.0) side = -side;
-        for (int i = 0; i < 9; ++i) {
-            vec4 w = g_who[i];
+        for (int i = 0; i < g_people; ++i) {
+            vec4 w = who(i);
             if (w.w < 1.0) continue;                      /* w: how wide they are to one side; less than 0 for those without a shadow */
             vec2 d = p.xy - w.xy;
             float t = dot(d, away) / length(u_sun.xy), u = dot(d, side), h = p.z - w.z - u_sun.z * t;
@@ -125,8 +127,10 @@ void main() {
             light *= 1.0 - hit / 8.0 * smoothstep(w.w * 1.15, w.w * 0.85, abs(u));        /* who stands close by has a shadow of their own */
         }
     }
-    float nl = mix(clamp(dot(n, -u_sun.xyz) * 1.25, 0.0, 1.0), 0.82, flat_);
+    float nl = mix(clamp(towards * 1.25, 0.0, 1.0), 0.82, flat_);
     light = max(light * mix(0.35, 1.0, nl), 0.14 * flat_);          /* people in the shade stay easy to see */
+    /* A side turned away from the sun gets none, whatever stands before it: one even tone, no shadows. The sun's picture can't tell: a thin piece lets it through, a thick one doesn't, and that made triangles on rocks. */
+    light = mix(AWAY, light, max(smoothstep(0.0, 0.22, towards), flat_));
 
     /* where two things meet it is darker */
     float dark = 0.0, reach = 70.0, uvr = reach * U / (sz * u_proj.x);

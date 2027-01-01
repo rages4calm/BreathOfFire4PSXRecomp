@@ -1,5 +1,16 @@
 # Changes in each version
 
+## 0.3.4
+
+- **Sunlight and shadows: bright pieces on rocks no longer come and go.** The light knew of nine people at once, and when the ninth place was taken it guessed: whatever stands upright is a person. So whole sides of rocks were lit like people, until somebody moved and it changed back. Now it knows
+  of 25 and guesses nothing.
+- **Sunlight and shadows: no more dark triangles and blades on rocks.** On the sides of a rock that are turned away from the sun, our light guessed from how thick the rock is, and that drew hard triangles. And where the sun only grazes a rock, small dents threw shadows much too long. Now a side
+  turned away has one even tone, and dents stay quiet. Shadows of houses, trees and people are as before.
+- **Smooth motion: no more white line between walls while the view turns.** A narrow wall can be in sight in one picture and show its back in the next. In the picture we draw in between it was missing, and for a sixtieth of a second you saw the sky through the gap. Worst at the Cliff. The game's own
+  pictures are the same as before, dot for dot.
+- **The open sea around the ship goes along evenly with Steady 3D.** The corners of its squares were still rounded to whole dots.
+- Autentist sent us a screenshot of the Cliff with a full problem report ([#15](https://github.com/rages4calm/BreathOfFire4PSXRecomp/issues/15)). Thank you!
+
 ## 0.3.3
 
 - **Great spells no longer overload the graphics card.** Eraser is made of hundreds of see-through pieces, and we handed each one over by itself: about 300 jobs for one picture, where a calm scene has 20. That cost the same at every setting, so turning the settings down did not help. Now

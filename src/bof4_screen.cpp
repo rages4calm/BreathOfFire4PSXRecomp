@@ -200,22 +200,14 @@ const char kSunNeeds[] =
     "  input u_mask mask\n"
     "  input u_sunmap title:sun\n"
     "  input u_open title:open\n"
+    "  input u_who title:who\n"
     "  uniform u_place0 0 0 0 0\n"
     "  uniform u_place1 0 0 0 0\n"
     "  uniform u_place2 0 0 0 0\n"
     "  uniform u_shade0 0 0 0 0\n"
     "  uniform u_shade1 0 0 0 0\n"
     "  uniform u_shade2 0 0 0 0\n"
-    "  uniform u_sun 0 0 0 0\n"
-    "  uniform u_whoa 0 0 0 0\n"
-    "  uniform u_whob 0 0 0 0\n"
-    "  uniform u_whoc 0 0 0 0\n"
-    "  uniform u_whod 0 0 0 0\n"
-    "  uniform u_whoe 0 0 0 0\n"
-    "  uniform u_whof 0 0 0 0\n"
-    "  uniform u_whog 0 0 0 0\n"
-    "  uniform u_whoh 0 0 0 0\n"
-    "  uniform u_whoi 0 0 0 0\n";        /* with these there are 16, more are not possible */
+    "  uniform u_sun 0 0 0 0\n";
 
 struct Chain {
     std::string folder, text = "pfx 1\n", last = "source";

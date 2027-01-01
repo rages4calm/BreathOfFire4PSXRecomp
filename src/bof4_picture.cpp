@@ -567,14 +567,7 @@ public:
 
 void write_corner(uint32_t at, const Corner &c) {
     psx_mod_write_word(at, point((int)std::floor(c.x), (int)std::floor(c.y)));
-    if (!pgxp_active()) return;
-    PGXPNativeWord exact{};
-    exact.word.value = psx_mod_read_word(at);
-    exact.word.x16 = (int32_t)std::lround(c.x * 65536), exact.word.y16 = (int32_t)std::lround(c.y * 65536);
-    exact.word.z = (uint16_t)std::min(c.z, 65535.0);
-    exact.word.flags = PGXP_F_VXY | PGXP_F_VZ | PGXP_F_DX | PGXP_F_DY;
-    exact.word.valid = 1;
-    pgxp_native_publish_words(&at, &exact, 1);
+    bof4_exact(at, c.x, c.y, 0);                       /* no distance: the sunlight would light this water only as far as the map goes, with an edge out at sea */
 }
 
 /* All squares in sight. side, ahead: how many to each side of the middle one, and into the distance. */

@@ -46,7 +46,7 @@ struct Mesh {
 };
 std::mutex s_lock;
 Mesh s_mesh;
-constexpr int kWho = 9;                                /* so many people and other upright pictures the light knows of */
+constexpr int kWho = 25;                               /* so many people and other upright pictures the light knows of: the toolkit has room for 32 values, 7 are taken */
 unsigned s_made = 0;                                   /* counts the meshes */
 bool s_drawn;                                          /* there is a map in this picture */
 uint16_t s_tables[64][2];
@@ -330,7 +330,7 @@ Mesh make() {
 #define DECLARE(type, name) type p_##name = nullptr;
 GL_FUNCTIONS(DECLARE)
 
-struct Gl { GLuint program = 0, vao = 0, buffer = 0, frame = 0, depth = 0, atlas = 0, open = 0; GLint to_sun = -1; unsigned drawn = 0, context = 0; bool failed = false; int side = 4096; } s_gl;
+struct Gl { GLuint program = 0, vao = 0, buffer = 0, frame = 0, depth = 0, atlas = 0, open = 0, who = 0; GLint to_sun = -1; unsigned drawn = 0, context = 0; bool failed = false; int side = 4096; } s_gl;
 
 void prepare() {
     bool ok = true;
@@ -348,7 +348,7 @@ void prepare() {
     p_glLinkProgram(s_gl.program);
     s_gl.to_sun = p_glGetUniformLocation(s_gl.program, "s");
     p_glGenVertexArrays(1, &s_gl.vao); p_glGenBuffers(1, &s_gl.buffer); p_glGenFramebuffers(1, &s_gl.frame);
-    glGenTextures(1, &s_gl.depth); glGenTextures(1, &s_gl.atlas); glGenTextures(1, &s_gl.open);
+    glGenTextures(1, &s_gl.depth); glGenTextures(1, &s_gl.atlas); glGenTextures(1, &s_gl.open); glGenTextures(1, &s_gl.who);
 }
 
 void draw_sun(const Mesh &m) {
@@ -386,14 +386,33 @@ void draw_sun(const Mesh &m) {
     glDisable(GL_POLYGON_OFFSET_FILL);
 }
 
+/* Everybody in the picture that is being shown, one dot each: how many there are, then where they stand and how wide they are. */
+unsigned who_picture() {
+    float dots[kWho + 1][4] = {};
+    int there = 0;
+    for (int i = 0; i < kWho; ++i) {
+        const char name[] = {'u', '_', 'w', 'h', 'o', (char)('a' + i), 0};
+        float one[4];
+        if (psx_host_get_post_uniform(name, one) && one[3] != 0) std::copy(one, one + 4, dots[++there]);
+    }
+    dots[0][0] = (float)there;
+    p_glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, s_gl.who);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glPixelStorei(GL_UNPACK_ROW_LENGTH, 0); p_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, kWho + 1, 1, 0, GL_RGBA, GL_FLOAT, dots);
+    for (const GLenum way : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) glTexParameteri(GL_TEXTURE_2D, way, GL_NEAREST);
+    return s_gl.who;
+}
+
 unsigned sun_picture(const char *name, int, int, void *) {
-    const bool open = !std::strcmp(name, "open");
-    if ((!open && std::strcmp(name, "sun")) || s_gl.failed) return 0;
+    const bool open = !std::strcmp(name, "open"), who = !std::strcmp(name, "who");
+    if ((!open && !who && std::strcmp(name, "sun")) || s_gl.failed) return 0;
     if (const unsigned now = psx_host_gl_context_number(); now != s_gl.context) { s_gl = {}; s_gl.context = now; }
     std::lock_guard<std::mutex> hold(s_lock);
     if (s_mesh.corners.empty()) return 0;
     if (!s_gl.program) prepare();
     if (s_gl.failed) return 0;
+    if (who) return who_picture();
     if (s_gl.drawn != s_made) {
         p_glActiveTexture(GL_TEXTURE0);
         for (const GLenum cap : {GL_BLEND, GL_CULL_FACE, GL_SCISSOR_TEST, GL_STENCIL_TEST}) glDisable(cap);

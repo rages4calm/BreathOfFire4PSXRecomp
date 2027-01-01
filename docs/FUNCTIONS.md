@@ -783,7 +783,9 @@ What smooth motion has to know **(ours)**: the records of things are reused, so 
 (on the sandflier, all of them); what stays is the model and the place. The faces of a model and the squares of a map can be told
 apart by their number in the model or by their cell and the square's number in it. The camera needs a cut when the middle of the
 ground goes more than 48 dots and more than twice as far as before. A stove in a shop of Sarai has a face with page 0 and thus
-shows a piece of the finished picture; the others hide it.
+shows a piece of the finished picture; the others hide it. While the view turns, a narrow wall can be in sight in one picture and
+show its back in the next, where the game leaves it out. Half way between it is still to be seen, so `turned_away()` in
+`src/bof4_smooth.cpp` keeps it in the list for one more picture, pressed flat to a line.
 
 Some pictures are made from the picture before. `8018FEC4` draws the turn into a fight: two quads that show the last picture
 again, turned a little more each time and in one colour (`8011DED9`: bit 1 the enemies are first, red; bit 0 the party is,
@@ -881,6 +883,13 @@ lie under the open sky is a list in the same file. What the light has to mind:
 
 - **People are drawn before the map**, and only then is the camera of this picture sure. Their place in the world is worked out in
   `bof4_light_list()`, at the very end. With the camera of the picture before, everyone was off by half a step while walking, and flashed.
+- **People** come to the light in a small picture, one dot for each (`who_picture()`), 25 at most. It never guesses from the shape who is
+  a person: a rock that faces the camera looks just like one.
+- **Sides turned away from the sun** get one even tone. What the sun sees cannot tell how dark they are: a thin piece lets the light
+  through and a thick one does not, which drew triangles on the rocks of the Cliff (map `0414`). And the more the light only grazes a
+  side, the more room it needs before it shades itself: there a small dent throws a long shadow.
+- **What the map has is not always what is drawn:** treetops over somebody are left out. So the distance has to come from the
+  picture, never from the map.
 - **The pictures in between** (smooth motion) mix the camera and the places, but not how far a person's picture is away. `u_sun.w` is 1 plus
   how far the camera went, and a person may be off by that much more.
 - **Where the map has no more squares** there is one plain colour behind it. If that is water (`sea()` in the shader: blue or green, and the
